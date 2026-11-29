@@ -8,6 +8,7 @@ import 'package:intl/intl.dart';
 
 import '../../core/app_icons.dart';
 import '../../core/budget_cycle.dart';
+import '../../core/currency.dart';
 import '../../core/layout/desktop.dart';
 import '../../core/layout/masonry.dart';
 import '../../core/money.dart';
@@ -20,6 +21,7 @@ import '../../core/widgets/app_surfaces.dart';
 import '../../core/widgets/custom_icon_badge.dart';
 import '../../core/widgets/money_text.dart';
 import '../../core/widgets/motion.dart';
+import '../../data/currency_conversion.dart';
 import '../../data/database.dart';
 import '../../data/mode_providers.dart';
 import '../../data/providers.dart';
@@ -1424,9 +1426,25 @@ class _AccountsStrip extends ConsumerWidget {
     final hideZero = !ref.dashShown(me, 'zero');
     final showTotal = ref.dashOption(me, 'total') == 'show';
 
+    final rates = {
+      for (final r
+          in ref.watch(currencyRatesProvider).valueOrNull ??
+              const <CurrencyRateRow>[])
+        r.currencyCode: r.rateToBaseMicros,
+    };
+
     return accounts.when(
       data: (all) {
         Money balanceOf(AccountRow a) => closing?[a.id] ?? a.currentBalance;
+        // The total is in the main currency: a dollar account counts at its
+        // rate, as in Total money — never its dollars as euros (#218).
+        Money inBase(AccountRow a) {
+          final rate = a.currencyCode == null ? null : rates[a.currencyCode];
+          return rate == null
+              ? balanceOf(a)
+              : convertUsingRate(balanceOf(a), rate);
+        }
+
         final list = [
           for (final a in all)
             if (!hideZero || !balanceOf(a).isZero) a,
@@ -1438,7 +1456,7 @@ class _AccountsStrip extends ConsumerWidget {
           children: [
             if (showTotal)
               BalanceText(
-                list.fold(const Money.zero(), (sum, a) => sum + balanceOf(a)),
+                list.fold(const Money.zero(), (sum, a) => sum + inBase(a)),
                 style: theme.textTheme.labelLarge?.copyWith(
                   fontWeight: FontWeight.w700,
                 ),
@@ -1545,6 +1563,7 @@ class _AccountRow extends StatelessWidget {
           alignment: Alignment.centerRight,
           child: BalanceText(
             balance,
+            currency: _ownCurrency(account),
             style: theme.textTheme.titleMedium?.copyWith(
               fontWeight: FontWeight.w700,
             ),
@@ -1554,6 +1573,12 @@ class _AccountRow extends StatelessWidget {
     );
   }
 }
+
+/// An account kept in another currency shows its balance in that currency
+/// — a dollar account in dollars, not the main currency's € (#218). Null
+/// is the main currency.
+Currency? _ownCurrency(AccountRow a) =>
+    a.currencyCode == null ? null : currencyForCode(a.currencyCode);
 
 class _AccountCard extends StatelessWidget {
   const _AccountCard({required this.account, required this.balance});
@@ -1621,6 +1646,7 @@ class _AccountCard extends StatelessWidget {
                           alignment: Alignment.centerLeft,
                           child: BalanceText(
                             balance,
+                            currency: _ownCurrency(account),
                             style: theme.textTheme.titleMedium?.copyWith(
                               fontWeight: FontWeight.w700,
                             ),

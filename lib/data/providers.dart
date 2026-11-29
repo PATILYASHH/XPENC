@@ -84,6 +84,13 @@ final categoriesProvider =
       (ref, kind) => ref.watch(dbProvider).watchCategories(kind),
     );
 
+/// The subcategories of a kind used most lately, most used first — the
+/// category picker's Frequent row (GitHub #218). Read once per sheet.
+final frequentSubcategoryIdsProvider = FutureProvider.autoDispose
+    .family<List<int>, CategoryKind>(
+      (ref, kind) => ref.watch(dbProvider).frequentSubcategoryIds(kind),
+    );
+
 final archivedCategoriesProvider = StreamProvider<List<CategoryRow>>(
   (ref) => ref.watch(dbProvider).watchArchivedCategories(),
 );
@@ -1439,6 +1446,12 @@ final showCalendarDayTotalsProvider = Provider<bool>((ref) {
 /// Which day the week starts on — see [WeekStart].
 final weekStartProvider = Provider<WeekStart>((ref) {
   return ref.watch(settingsProvider).valueOrNull?.weekStart ?? WeekStart.monday;
+});
+
+/// Calendar day cells show figures instead of dots (GitHub #218) — see
+/// `Settings.calendarShowsAmounts`.
+final calendarShowsAmountsProvider = Provider<bool>((ref) {
+  return ref.watch(settingsProvider).valueOrNull?.calendarShowsAmounts ?? false;
 });
 
 /// The format Share opens on — whatever was sent last (see [ShareFormat]).

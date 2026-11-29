@@ -29,6 +29,7 @@ class GeneralSettingsScreen extends ConsumerWidget {
     final showSymbol = ref.watch(showCurrencySymbolProvider);
     final moreScreenViewMode = ref.watch(moreScreenViewModeProvider);
     final weekStart = ref.watch(weekStartProvider);
+    final calendarAmounts = ref.watch(calendarShowsAmountsProvider);
 
     return Scaffold(
       appBar: AppTopBar(title: const Tr('Appearance')),
@@ -102,7 +103,7 @@ class GeneralSettingsScreen extends ConsumerWidget {
                   title: const Tr('Show currency symbol'),
                   subtitle: Text(
                     showSymbol
-                        ? tr('Amounts show {0}', [currency.symbol])
+                        ? tr('Amounts show {0}', [currency.shownSymbol])
                         : tr('Amounts show plain numbers — use this if your '
                               'currency symbol is missing'),
                     style: theme.textTheme.bodySmall?.copyWith(
@@ -178,6 +179,52 @@ class GeneralSettingsScreen extends ConsumerWidget {
                           selected: {weekStart},
                           onSelectionChanged: (s) =>
                               ref.read(dbProvider).setWeekStart(s.first),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Divider(height: 1, indent: 60),
+                // GitHub #218: figures on each day, or the private dots.
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          const AppIcon(Icons.calendar_view_month_outlined),
+                          const SizedBox(width: 16),
+                          Expanded(
+                            child: Tr(
+                              'Days show',
+                              style: theme.textTheme.bodyLarge,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      SizedBox(
+                        width: double.infinity,
+                        child: SegmentedButton<bool>(
+                          key: const Key('calendar-days-show'),
+                          showSelectedIcon: false,
+                          segments: const [
+                            ButtonSegment(value: false, label: Tr('Dots')),
+                            ButtonSegment(value: true, label: Tr('Amounts')),
+                          ],
+                          selected: {calendarAmounts},
+                          onSelectionChanged: (s) => ref
+                              .read(dbProvider)
+                              .setCalendarShowsAmounts(s.first),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Tr(
+                        'Dots give nothing away to someone glancing at your '
+                        'screen. Amounts stay dots while amounts are hidden.',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: cs.onSurfaceVariant,
                         ),
                       ),
                     ],

@@ -420,14 +420,23 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
         .leadingBlanks(_shownMonth);
     final cellCount = leadingBlanks + daysInMonth;
     final today = _dateOnly(DateTime.now());
+    // Figures instead of dots when asked for (GitHub #218) — never while
+    // amounts are hidden, which is what the dots were for (#28).
+    final amounts =
+        ref.watch(calendarShowsAmountsProvider) &&
+        !ref.watch(hideAmountsProvider);
+    // The day, two lines of figures and a transfer dot; the lines grow
+    // with the system font size.
+    final line = MediaQuery.textScalerOf(context).scale(_amountFontSize) * 1.3;
 
     return GridView.builder(
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
       itemCount: cellCount,
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: 7,
         childAspectRatio: 0.8,
+        mainAxisExtent: amounts ? 26 + 4 + 2 * line + 9 : null,
         crossAxisSpacing: 4,
         mainAxisSpacing: 4,
       ),
@@ -449,10 +458,13 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
           dueColor: dueColor,
           isToday: date == today,
           isSelected: _selectedDay == date,
+          amounts: amounts,
         );
       },
     );
   }
+
+  static const _amountFontSize = 10.0;
 
   Widget _dayCell(
     ThemeData theme, {
@@ -463,6 +475,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
     required Color? dueColor,
     required bool isToday,
     required bool isSelected,
+    required bool amounts,
   }) {
     final cs = theme.colorScheme;
     final inMoney = (income != null && !income.isZero) ? income : null;
@@ -518,10 +531,21 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
             ],
           ),
           const SizedBox(height: 4),
+          if (amounts) ...[
+            // The day's money in over its money out, small and compact
+            // ("1.2K") — a transfer, which is neither, keeps its dot.
+            if (inMoney != null) _cellAmount(theme, inMoney, AppColors.income),
+            if (outMoney != null)
+              _cellAmount(theme, outMoney, AppColors.expense),
+            if (hasTransfer) ...[
+              const SizedBox(height: 2),
+              _cellDot(AppColors.transfer),
+            ],
+          ]
           // A plain dot per direction, not the amount itself — keeps the grid
           // readable at a glance and, unlike a printed figure, gives away
           // nothing if the screen is glimpsed by someone else (GitHub #28).
-          if (dots.isNotEmpty)
+          else if (dots.isNotEmpty)
             Row(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -535,6 +559,25 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
       ),
     );
   }
+
+  /// One line of a day cell's figures: shrinks to fit, never wraps.
+  Widget _cellAmount(ThemeData theme, Money amount, Color color) => SizedBox(
+    width: double.infinity,
+    child: FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Text(
+        MoneyFormat.compactBare(amount),
+        maxLines: 1,
+        style: theme.textTheme.labelSmall?.copyWith(
+          color: color,
+          fontSize: _amountFontSize,
+          fontWeight: FontWeight.w600,
+          height: 1.3,
+          fontFeatures: kTabularFigures,
+        ),
+      ),
+    ),
+  );
 
   Widget _cellDot(Color color) => Container(
     width: 5,

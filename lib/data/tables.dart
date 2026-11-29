@@ -1573,6 +1573,12 @@ class Settings extends Table {
   TextColumn get weekStart =>
       textEnum<WeekStart>().withDefault(const Constant('monday'))();
 
+  /// The Calendar's day cells show each day's money in and out as figures
+  /// instead of a dot per direction (GitHub #218). Off by default: dots
+  /// give nothing away to someone glancing at the screen (#28).
+  BoolColumn get calendarShowsAmounts =>
+      boolean().withDefault(const Constant(false))();
+
   /// The mode that's ON, if any — see [Modes]. At most one at a time.
   IntColumn get activeModeId => integer().nullable()();
 

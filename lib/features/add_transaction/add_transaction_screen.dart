@@ -3698,6 +3698,18 @@ class _CategoryPickerSheetState extends ConsumerState<_CategoryPickerSheet> {
     // The list of cells to render, and the header, depend on the level.
     final Widget header;
     final List<Widget> cells;
+    // Top level only: the subcategories used most lately, one tap away
+    // instead of two (GitHub #218). Only ones this picker offers.
+    var frequent = const <CategoryRow>[];
+    if (drillParent == null) {
+      final byId = {for (final c in cats) c.id: c};
+      frequent = [
+        for (final id
+            in ref.watch(frequentSubcategoryIdsProvider(_kind)).valueOrNull ??
+                const <int>[])
+          if (byId.containsKey(id)) byId[id]!,
+      ];
+    }
     if (drillParent == null) {
       header = Padding(
         padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
@@ -3813,22 +3825,62 @@ class _CategoryPickerSheetState extends ConsumerState<_CategoryPickerSheet> {
       ];
     }
 
+    Widget grid(List<Widget> children) => GridView.count(
+      shrinkWrap: true,
+      primary: false,
+      physics: const NeverScrollableScrollPhysics(),
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+      crossAxisCount: 4,
+      mainAxisSpacing: 16,
+      crossAxisSpacing: 12,
+      // A little shorter when an envelope-balance line is also
+      // rendered under the label, so it never clips.
+      childAspectRatio: widget.envelopeAccountId == null ? 0.78 : 0.64,
+      children: children,
+    );
+    Widget label(String text) => Padding(
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
+      child: Text(
+        text,
+        style: theme.textTheme.labelSmall?.copyWith(
+          color: theme.colorScheme.onSurfaceVariant,
+          fontWeight: FontWeight.w700,
+          letterSpacing: 1.1,
+        ),
+      ),
+    );
+
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         header,
         Flexible(
-          child: GridView.count(
+          child: ListView(
             shrinkWrap: true,
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-            crossAxisCount: 4,
-            mainAxisSpacing: 16,
-            crossAxisSpacing: 12,
-            // A little shorter when an envelope-balance line is also
-            // rendered under the label, so it never clips.
-            childAspectRatio: widget.envelopeAccountId == null ? 0.78 : 0.64,
-            children: cells,
+            padding: EdgeInsets.zero,
+            children: [
+              if (frequent.isNotEmpty) ...[
+                label(tr('FREQUENT')),
+                KeyedSubtree(
+                  key: const Key('category-picker-frequent'),
+                  child: grid([
+                    for (final c in frequent)
+                      _cell(
+                        theme,
+                        categoryId: c.id,
+                        iconKey: c.iconKey,
+                        colorValue: c.colorValue,
+                        label: c.name,
+                        onTap: () => Navigator.of(context).pop(c.id),
+                        onLongPress: _editCategory(c),
+                      ),
+                  ]),
+                ),
+                label(tr('ALL')),
+              ],
+              grid(cells),
+            ],
           ),
         ),
       ],

@@ -107,6 +107,7 @@ void main() {
       txIconBackground: TxIconBackground.category,
       contactsPermissionAsked: false,
       weekStart: WeekStart.monday,
+      calendarShowsAmounts: false,
       budgetingMode: BudgetingMode.budgets,
       rtaEnabled: false,
       showRunningBalance: false,

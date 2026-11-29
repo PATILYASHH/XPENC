@@ -181,6 +181,11 @@ class MoneyFormat {
   /// `₹12.5L` — for tight spaces like chart labels.
   static String compact(Money m) => _compact.format(m.rupees).trim();
 
+  /// `12.5K` — [compact] with no symbol ever, for a figure too small to
+  /// carry one (a Calendar day cell, GitHub #218).
+  static String compactBare(Money m) =>
+      NumberFormat.compact(locale: _localeFor(_currency)).format(m.rupees);
+
   /// `+₹500.00` / `-₹500.00` — for signed ledger rows.
   static String signed(Money m) {
     final sign = m.isNegative ? '-' : '+';

@@ -12367,6 +12367,20 @@ class $SettingsTable extends Settings
         requiredDuringInsert: false,
         defaultValue: const Constant('monday'),
       ).withConverter<WeekStart>($SettingsTable.$converterweekStart);
+  static const VerificationMeta _calendarShowsAmountsMeta =
+      const VerificationMeta('calendarShowsAmounts');
+  @override
+  late final GeneratedColumn<bool> calendarShowsAmounts = GeneratedColumn<bool>(
+    'calendar_shows_amounts',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("calendar_shows_amounts" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
   static const VerificationMeta _activeModeIdMeta = const VerificationMeta(
     'activeModeId',
   );
@@ -12488,6 +12502,7 @@ class $SettingsTable extends Settings
     txIconColor,
     contactsPermissionAsked,
     weekStart,
+    calendarShowsAmounts,
     activeModeId,
     showRunningBalance,
     shareFormat,
@@ -13128,6 +13143,15 @@ class $SettingsTable extends Settings
         ),
       );
     }
+    if (data.containsKey('calendar_shows_amounts')) {
+      context.handle(
+        _calendarShowsAmountsMeta,
+        calendarShowsAmounts.isAcceptableOrUnknown(
+          data['calendar_shows_amounts']!,
+          _calendarShowsAmountsMeta,
+        ),
+      );
+    }
     if (data.containsKey('active_mode_id')) {
       context.handle(
         _activeModeIdMeta,
@@ -13512,6 +13536,10 @@ class $SettingsTable extends Settings
           data['${effectivePrefix}week_start'],
         )!,
       ),
+      calendarShowsAmounts: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}calendar_shows_amounts'],
+      )!,
       activeModeId: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}active_mode_id'],
@@ -13977,6 +14005,11 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
   /// Which day the week starts on — see [WeekStart].
   final WeekStart weekStart;
 
+  /// The Calendar's day cells show each day's money in and out as figures
+  /// instead of a dot per direction (GitHub #218). Off by default: dots
+  /// give nothing away to someone glancing at the screen (#28).
+  final bool calendarShowsAmounts;
+
   /// The mode that's ON, if any — see [Modes]. At most one at a time.
   final int? activeModeId;
 
@@ -14072,6 +14105,7 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
     this.txIconColor,
     required this.contactsPermissionAsked,
     required this.weekStart,
+    required this.calendarShowsAmounts,
     this.activeModeId,
     required this.showRunningBalance,
     required this.shareFormat,
@@ -14263,6 +14297,7 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
         $SettingsTable.$converterweekStart.toSql(weekStart),
       );
     }
+    map['calendar_shows_amounts'] = Variable<bool>(calendarShowsAmounts);
     if (!nullToAbsent || activeModeId != null) {
       map['active_mode_id'] = Variable<int>(activeModeId);
     }
@@ -14407,6 +14442,7 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
           : Value(txIconColor),
       contactsPermissionAsked: Value(contactsPermissionAsked),
       weekStart: Value(weekStart),
+      calendarShowsAmounts: Value(calendarShowsAmounts),
       activeModeId: activeModeId == null && nullToAbsent
           ? const Value.absent()
           : Value(activeModeId),
@@ -14570,6 +14606,9 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
       weekStart: $SettingsTable.$converterweekStart.fromJson(
         serializer.fromJson<String>(json['weekStart']),
       ),
+      calendarShowsAmounts: serializer.fromJson<bool>(
+        json['calendarShowsAmounts'],
+      ),
       activeModeId: serializer.fromJson<int?>(json['activeModeId']),
       showRunningBalance: serializer.fromJson<bool>(json['showRunningBalance']),
       shareFormat: $SettingsTable.$convertershareFormat.fromJson(
@@ -14709,6 +14748,7 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
       'weekStart': serializer.toJson<String>(
         $SettingsTable.$converterweekStart.toJson(weekStart),
       ),
+      'calendarShowsAmounts': serializer.toJson<bool>(calendarShowsAmounts),
       'activeModeId': serializer.toJson<int?>(activeModeId),
       'showRunningBalance': serializer.toJson<bool>(showRunningBalance),
       'shareFormat': serializer.toJson<String>(
@@ -14802,6 +14842,7 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
     Value<int?> txIconColor = const Value.absent(),
     bool? contactsPermissionAsked,
     WeekStart? weekStart,
+    bool? calendarShowsAmounts,
     Value<int?> activeModeId = const Value.absent(),
     bool? showRunningBalance,
     ShareFormat? shareFormat,
@@ -14916,6 +14957,7 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
     contactsPermissionAsked:
         contactsPermissionAsked ?? this.contactsPermissionAsked,
     weekStart: weekStart ?? this.weekStart,
+    calendarShowsAmounts: calendarShowsAmounts ?? this.calendarShowsAmounts,
     activeModeId: activeModeId.present ? activeModeId.value : this.activeModeId,
     showRunningBalance: showRunningBalance ?? this.showRunningBalance,
     shareFormat: shareFormat ?? this.shareFormat,
@@ -15152,6 +15194,9 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
           ? data.contactsPermissionAsked.value
           : this.contactsPermissionAsked,
       weekStart: data.weekStart.present ? data.weekStart.value : this.weekStart,
+      calendarShowsAmounts: data.calendarShowsAmounts.present
+          ? data.calendarShowsAmounts.value
+          : this.calendarShowsAmounts,
       activeModeId: data.activeModeId.present
           ? data.activeModeId.value
           : this.activeModeId,
@@ -15255,6 +15300,7 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
           ..write('txIconColor: $txIconColor, ')
           ..write('contactsPermissionAsked: $contactsPermissionAsked, ')
           ..write('weekStart: $weekStart, ')
+          ..write('calendarShowsAmounts: $calendarShowsAmounts, ')
           ..write('activeModeId: $activeModeId, ')
           ..write('showRunningBalance: $showRunningBalance, ')
           ..write('shareFormat: $shareFormat')
@@ -15348,6 +15394,7 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
     txIconColor,
     contactsPermissionAsked,
     weekStart,
+    calendarShowsAmounts,
     activeModeId,
     showRunningBalance,
     shareFormat,
@@ -15443,6 +15490,7 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
           other.txIconColor == this.txIconColor &&
           other.contactsPermissionAsked == this.contactsPermissionAsked &&
           other.weekStart == this.weekStart &&
+          other.calendarShowsAmounts == this.calendarShowsAmounts &&
           other.activeModeId == this.activeModeId &&
           other.showRunningBalance == this.showRunningBalance &&
           other.shareFormat == this.shareFormat);
@@ -15533,6 +15581,7 @@ class SettingsCompanion extends UpdateCompanion<SettingRow> {
   final Value<int?> txIconColor;
   final Value<bool> contactsPermissionAsked;
   final Value<WeekStart> weekStart;
+  final Value<bool> calendarShowsAmounts;
   final Value<int?> activeModeId;
   final Value<bool> showRunningBalance;
   final Value<ShareFormat> shareFormat;
@@ -15621,6 +15670,7 @@ class SettingsCompanion extends UpdateCompanion<SettingRow> {
     this.txIconColor = const Value.absent(),
     this.contactsPermissionAsked = const Value.absent(),
     this.weekStart = const Value.absent(),
+    this.calendarShowsAmounts = const Value.absent(),
     this.activeModeId = const Value.absent(),
     this.showRunningBalance = const Value.absent(),
     this.shareFormat = const Value.absent(),
@@ -15710,6 +15760,7 @@ class SettingsCompanion extends UpdateCompanion<SettingRow> {
     this.txIconColor = const Value.absent(),
     this.contactsPermissionAsked = const Value.absent(),
     this.weekStart = const Value.absent(),
+    this.calendarShowsAmounts = const Value.absent(),
     this.activeModeId = const Value.absent(),
     this.showRunningBalance = const Value.absent(),
     this.shareFormat = const Value.absent(),
@@ -15799,6 +15850,7 @@ class SettingsCompanion extends UpdateCompanion<SettingRow> {
     Expression<int>? txIconColor,
     Expression<bool>? contactsPermissionAsked,
     Expression<String>? weekStart,
+    Expression<bool>? calendarShowsAmounts,
     Expression<int>? activeModeId,
     Expression<bool>? showRunningBalance,
     Expression<String>? shareFormat,
@@ -15914,6 +15966,8 @@ class SettingsCompanion extends UpdateCompanion<SettingRow> {
       if (contactsPermissionAsked != null)
         'contacts_permission_asked': contactsPermissionAsked,
       if (weekStart != null) 'week_start': weekStart,
+      if (calendarShowsAmounts != null)
+        'calendar_shows_amounts': calendarShowsAmounts,
       if (activeModeId != null) 'active_mode_id': activeModeId,
       if (showRunningBalance != null)
         'show_running_balance': showRunningBalance,
@@ -16006,6 +16060,7 @@ class SettingsCompanion extends UpdateCompanion<SettingRow> {
     Value<int?>? txIconColor,
     Value<bool>? contactsPermissionAsked,
     Value<WeekStart>? weekStart,
+    Value<bool>? calendarShowsAmounts,
     Value<int?>? activeModeId,
     Value<bool>? showRunningBalance,
     Value<ShareFormat>? shareFormat,
@@ -16111,6 +16166,7 @@ class SettingsCompanion extends UpdateCompanion<SettingRow> {
       contactsPermissionAsked:
           contactsPermissionAsked ?? this.contactsPermissionAsked,
       weekStart: weekStart ?? this.weekStart,
+      calendarShowsAmounts: calendarShowsAmounts ?? this.calendarShowsAmounts,
       activeModeId: activeModeId ?? this.activeModeId,
       showRunningBalance: showRunningBalance ?? this.showRunningBalance,
       shareFormat: shareFormat ?? this.shareFormat,
@@ -16432,6 +16488,11 @@ class SettingsCompanion extends UpdateCompanion<SettingRow> {
         $SettingsTable.$converterweekStart.toSql(weekStart.value),
       );
     }
+    if (calendarShowsAmounts.present) {
+      map['calendar_shows_amounts'] = Variable<bool>(
+        calendarShowsAmounts.value,
+      );
+    }
     if (activeModeId.present) {
       map['active_mode_id'] = Variable<int>(activeModeId.value);
     }
@@ -16537,6 +16598,7 @@ class SettingsCompanion extends UpdateCompanion<SettingRow> {
           ..write('txIconColor: $txIconColor, ')
           ..write('contactsPermissionAsked: $contactsPermissionAsked, ')
           ..write('weekStart: $weekStart, ')
+          ..write('calendarShowsAmounts: $calendarShowsAmounts, ')
           ..write('activeModeId: $activeModeId, ')
           ..write('showRunningBalance: $showRunningBalance, ')
           ..write('shareFormat: $shareFormat')
@@ -42883,6 +42945,7 @@ typedef $$SettingsTableCreateCompanionBuilder =
       Value<int?> txIconColor,
       Value<bool> contactsPermissionAsked,
       Value<WeekStart> weekStart,
+      Value<bool> calendarShowsAmounts,
       Value<int?> activeModeId,
       Value<bool> showRunningBalance,
       Value<ShareFormat> shareFormat,
@@ -42973,6 +43036,7 @@ typedef $$SettingsTableUpdateCompanionBuilder =
       Value<int?> txIconColor,
       Value<bool> contactsPermissionAsked,
       Value<WeekStart> weekStart,
+      Value<bool> calendarShowsAmounts,
       Value<int?> activeModeId,
       Value<bool> showRunningBalance,
       Value<ShareFormat> shareFormat,
@@ -43448,6 +43512,11 @@ class $$SettingsTableFilterComposer
         builder: (column) => ColumnWithTypeConverterFilters(column),
       );
 
+  ColumnFilters<bool> get calendarShowsAmounts => $composableBuilder(
+    column: $table.calendarShowsAmounts,
+    builder: (column) => ColumnFilters(column),
+  );
+
   ColumnFilters<int> get activeModeId => $composableBuilder(
     column: $table.activeModeId,
     builder: (column) => ColumnFilters(column),
@@ -43912,6 +43981,11 @@ class $$SettingsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<bool> get calendarShowsAmounts => $composableBuilder(
+    column: $table.calendarShowsAmounts,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<int> get activeModeId => $composableBuilder(
     column: $table.activeModeId,
     builder: (column) => ColumnOrderings(column),
@@ -44361,6 +44435,11 @@ class $$SettingsTableAnnotationComposer
   GeneratedColumnWithTypeConverter<WeekStart, String> get weekStart =>
       $composableBuilder(column: $table.weekStart, builder: (column) => column);
 
+  GeneratedColumn<bool> get calendarShowsAmounts => $composableBuilder(
+    column: $table.calendarShowsAmounts,
+    builder: (column) => column,
+  );
+
   GeneratedColumn<int> get activeModeId => $composableBuilder(
     column: $table.activeModeId,
     builder: (column) => column,
@@ -44517,6 +44596,7 @@ class $$SettingsTableTableManager
                 Value<int?> txIconColor = const Value.absent(),
                 Value<bool> contactsPermissionAsked = const Value.absent(),
                 Value<WeekStart> weekStart = const Value.absent(),
+                Value<bool> calendarShowsAmounts = const Value.absent(),
                 Value<int?> activeModeId = const Value.absent(),
                 Value<bool> showRunningBalance = const Value.absent(),
                 Value<ShareFormat> shareFormat = const Value.absent(),
@@ -44605,6 +44685,7 @@ class $$SettingsTableTableManager
                 txIconColor: txIconColor,
                 contactsPermissionAsked: contactsPermissionAsked,
                 weekStart: weekStart,
+                calendarShowsAmounts: calendarShowsAmounts,
                 activeModeId: activeModeId,
                 showRunningBalance: showRunningBalance,
                 shareFormat: shareFormat,
@@ -44699,6 +44780,7 @@ class $$SettingsTableTableManager
                 Value<int?> txIconColor = const Value.absent(),
                 Value<bool> contactsPermissionAsked = const Value.absent(),
                 Value<WeekStart> weekStart = const Value.absent(),
+                Value<bool> calendarShowsAmounts = const Value.absent(),
                 Value<int?> activeModeId = const Value.absent(),
                 Value<bool> showRunningBalance = const Value.absent(),
                 Value<ShareFormat> shareFormat = const Value.absent(),
@@ -44787,6 +44869,7 @@ class $$SettingsTableTableManager
                 txIconColor: txIconColor,
                 contactsPermissionAsked: contactsPermissionAsked,
                 weekStart: weekStart,
+                calendarShowsAmounts: calendarShowsAmounts,
                 activeModeId: activeModeId,
                 showRunningBalance: showRunningBalance,
                 shareFormat: shareFormat,

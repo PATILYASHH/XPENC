@@ -286,7 +286,7 @@ class AppDatabase extends _$AppDatabase {
       );
 
   @override
-  int get schemaVersion => 102;
+  int get schemaVersion => 103;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -971,6 +971,10 @@ class AppDatabase extends _$AppDatabase {
       if (from < 102) {
         // A tag can come pre-picked on every new transaction (#217).
         await _addColumnIfMissing(m, tags, tags.addToNew);
+      }
+      if (from < 103) {
+        // Calendar days can show their amounts instead of dots (#218).
+        await _addColumnIfMissing(m, settings, settings.calendarShowsAmounts);
       }
     },
     beforeOpen: (details) async {
@@ -4255,6 +4259,39 @@ class AppDatabase extends _$AppDatabase {
             )
             ..orderBy([(c) => OrderingTerm(expression: c.sortOrder)]))
           .watch();
+
+  /// The subcategories of [kind] picked most over the last [days] days,
+  /// most used first (the latest use breaks a tie), at most [limit] — the
+  /// category picker's Frequent row (GitHub #218). Top-level categories
+  /// are one tap away already, and archived ones aren't offered.
+  Future<List<int>> frequentSubcategoryIds(
+    CategoryKind kind, {
+    int days = 90,
+    int limit = 4,
+    DateTime? now,
+  }) async {
+    final since = (now ?? DateTime.now()).subtract(Duration(days: days));
+    final uses = transactions.id.count();
+    final latest = transactions.date.max();
+    final q =
+        selectOnly(transactions).join([
+            innerJoin(
+              categories,
+              categories.id.equalsExp(transactions.categoryId),
+            ),
+          ])
+          ..addColumns([transactions.categoryId, uses, latest])
+          ..where(
+            transactions.date.isBiggerOrEqualValue(since) &
+                categories.parentId.isNotNull() &
+                categories.kind.equalsValue(kind) &
+                categories.isArchived.equals(false),
+          )
+          ..groupBy([transactions.categoryId])
+          ..orderBy([OrderingTerm.desc(uses), OrderingTerm.desc(latest)])
+          ..limit(limit);
+    return [for (final r in await q.get()) r.read(transactions.categoryId)!];
+  }
 
   Stream<List<TransactionRow>> watchTransactions({int? limit}) {
     final q = select(transactions)
@@ -7672,6 +7709,10 @@ class AppDatabase extends _$AppDatabase {
 
   Future<void> setWeekStart(WeekStart value) =>
       update(settings).write(SettingsCompanion(weekStart: Value(value)));
+
+  Future<void> setCalendarShowsAmounts(bool value) => update(
+    settings,
+  ).write(SettingsCompanion(calendarShowsAmounts: Value(value)));
 
   // ── Font ──────────────────────────────────────────────────────────────────
 
