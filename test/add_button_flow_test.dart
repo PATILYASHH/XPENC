@@ -13,9 +13,9 @@ import 'package:xpenc/data/tables.dart';
 import 'package:xpenc/features/add_transaction/add_transaction_screen.dart';
 import 'package:xpenc/features/quick_entry/type_it_screen.dart';
 
-/// The ➕ in the real shell: a tap opens Add Transaction — or, once a
-/// template exists, the "blank or template" sheet, whose either choice must
-/// still land on Add Transaction.
+/// The ➕ in the real shell: a tap opens the choice sheet — Type it, from
+/// scratch, templates — with or without templates saved (GitHub #216), and
+/// every choice must land on its page.
 void main() {
   Future<AppDatabase> seed({required bool withTemplate}) async {
     final db = AppDatabase(NativeDatabase.memory());
@@ -71,7 +71,7 @@ void main() {
           )
         : find.byIcon(Icons.add_rounded);
 
-    testWidgets('$style: ➕ with no templates opens Add Transaction', (
+    testWidgets('$style: ➕ with no templates still offers Type it (#216)', (
       tester,
     ) async {
       final db = (await tester.runAsync(() => seed(withTemplate: false)))!;
@@ -79,6 +79,26 @@ void main() {
       await pumpShell(tester, db);
 
       await tester.tap(addButton());
+      await settle(tester);
+      expect(find.byType(AddTransactionScreen), findsNothing);
+      expect(find.text('TEMPLATES'), findsNothing);
+      await tester.tap(find.byKey(const Key('add-choice-type-it')));
+      await settle(tester);
+      expect(find.byType(TypeItScreen), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await unmount(tester);
+    });
+
+    testWidgets('$style: ➕ with no templates → Start from scratch', (
+      tester,
+    ) async {
+      final db = (await tester.runAsync(() => seed(withTemplate: false)))!;
+      addTearDown(db.close);
+      await pumpShell(tester, db);
+
+      await tester.tap(addButton());
+      await settle(tester);
+      await tester.tap(find.text('Start from scratch'));
       await settle(tester);
       expect(find.byType(AddTransactionScreen), findsOneWidget);
       expect(tester.takeException(), isNull);

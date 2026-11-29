@@ -245,11 +245,12 @@ void main() {
       await unmount(tester);
     });
 
+    // A tap is the ➕'s choice sheet (GitHub #216), never voice add.
     testWidgets('$style: one tap still opens Add', (tester) async {
       await pumpShell(tester);
       await tester.tap(addButton());
       await settle(tester);
-      expect(find.byType(AddTransactionScreen), findsOneWidget);
+      expect(find.byKey(const Key('add-choice-type-it')), findsOneWidget);
       expect(find.byType(VoiceAddBar), findsNothing);
       await unmount(tester);
     });
@@ -261,7 +262,7 @@ void main() {
       await tester.tap(addButton());
       await settle(tester);
       expect(find.byType(VoiceAddBar), findsNothing);
-      expect(find.byType(AddTransactionScreen), findsOneWidget);
+      expect(find.byKey(const Key('add-choice-type-it')), findsOneWidget);
       await unmount(tester);
     });
   }

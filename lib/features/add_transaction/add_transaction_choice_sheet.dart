@@ -13,9 +13,9 @@ import '../../core/widgets/nav_bar_inset.dart';
 import '../../core/l10n/l10n.dart';
 
 /// The ➕ button's entry point (GitHub #125): type it in a few words (GitHub
-/// #213), "start from scratch" or pick a saved template to prefill from. Only ever called when
-/// [hasTransactionTemplatesProvider] is true — a user with no templates yet
-/// still gets the old one-tap-straight-to-`/add` behaviour, unchanged.
+/// #213), "start from scratch" or pick a saved template to prefill from.
+/// Opened on every tap, templates or not: gating it on templates hid Type
+/// it from anyone who had none (GitHub #216).
 ///
 /// [revealFrom] is the ➕ the sheet was opened from: the page picked grows
 /// out of it, as a plain tap's does.

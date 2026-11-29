@@ -260,7 +260,6 @@ class AppShell extends ConsumerWidget {
     final add = _AddButton(
       holdEnabled: ref.watch(holdMenuEnabledProvider),
       actions: ref.watch(holdMenuActionsProvider),
-      hasTemplates: ref.watch(shownTemplatesProvider).isNotEmpty,
       glass: glass,
     );
 
@@ -395,9 +394,7 @@ class AppShell extends ConsumerWidget {
           extendBody: glass || tablet || floating,
           // The page's corner holds a PC's ➕ and a tablet's whole rail.
           floatingActionButton: desktop
-              ? _DesktopAddButton(
-                  hasTemplates: ref.watch(shownTemplatesProvider).isNotEmpty,
-                )
+              ? const _DesktopAddButton()
               : rail,
           bottomNavigationBar: desktop || rail != null
               ? null
@@ -594,9 +591,7 @@ class _FloatingBar extends StatelessWidget {
 /// Opens what the bar's ➕ does on a tap; the hold menu is a touch gesture
 /// and has no place under a mouse.
 class _DesktopAddButton extends StatelessWidget {
-  const _DesktopAddButton({required this.hasTemplates});
-
-  final bool hasTemplates;
+  const _DesktopAddButton();
 
   @override
   Widget build(BuildContext context) {
@@ -605,9 +600,7 @@ class _DesktopAddButton extends StatelessWidget {
       tooltip: tr('New transaction'),
       backgroundColor: cs.secondary,
       foregroundColor: Colors.white,
-      onPressed: () => hasTemplates
-          ? openAddTransactionChoiceSheet(context)
-          : context.push('/add'),
+      onPressed: () => openAddTransactionChoiceSheet(context),
       child: const AppIcon(Icons.add_rounded, size: 28, color: Colors.white),
     );
   }
@@ -680,7 +673,6 @@ class _AddButton extends ConsumerStatefulWidget {
   const _AddButton({
     required this.holdEnabled,
     required this.actions,
-    required this.hasTemplates,
     this.glass = false,
   });
 
@@ -692,11 +684,6 @@ class _AddButton extends ConsumerStatefulWidget {
 
   /// Index-aligned with `holdMenuSlotAngles`; `null` = empty slot.
   final List<QuickActionSpec?> actions;
-
-  /// Whether a plain tap should show the "blank or template" choice sheet
-  /// (GitHub #125) instead of jumping straight to `/add` — see
-  /// [hasTransactionTemplatesProvider].
-  final bool hasTemplates;
 
   @override
   ConsumerState<_AddButton> createState() => _AddButtonState();
@@ -915,35 +902,22 @@ class _AddButtonState extends ConsumerState<_AddButton> {
     return box.localToGlobal(box.size.center(Offset.zero));
   }
 
-  /// Add Transaction swells out of the ➕ on a soft spring, and folds back
-  /// into it on Back.
+  /// The choice sheet (Type it, from scratch, templates) — always, so Type
+  /// it is there with no templates saved (GitHub #216). The page picked
+  /// swells out of the ➕ on a soft spring, and folds back into it on Back.
   void _open() {
     final centre = _centre();
-    final color = Theme.of(context).colorScheme.secondary;
-    final radius = widget.glass ? _LiquidTabBar.height / 2 : 26.0;
-    if (widget.hasTemplates) {
-      openAddTransactionChoiceSheet(
-        context,
-        revealFrom: centre == null
-            ? null
-            : GlassRevealSpec(
-                centre,
-                radius: radius,
-                color: color,
-                icon: Icons.add_rounded,
-              ),
-      );
-      return;
-    }
-    if (centre != null) {
-      GlassReveal.from(
-        centre,
-        radius: radius,
-        color: color,
-        icon: Icons.add_rounded,
-      );
-    }
-    context.push('/add');
+    openAddTransactionChoiceSheet(
+      context,
+      revealFrom: centre == null
+          ? null
+          : GlassRevealSpec(
+              centre,
+              radius: widget.glass ? _LiquidTabBar.height / 2 : 26.0,
+              color: Theme.of(context).colorScheme.secondary,
+              icon: Icons.add_rounded,
+            ),
+    );
   }
 
   /// With no radial menu, the button takes the long press itself (see
