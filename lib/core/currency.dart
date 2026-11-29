@@ -1,3 +1,5 @@
+import 'l10n/l10n.dart';
+
 /// A currency the app can display amounts in. Money is always **stored** as an
 /// integer number of minor units (hundredths); a currency only changes how that
 /// number is *rendered* — its symbol, how many decimals to show, and (via
@@ -20,7 +22,34 @@ class Currency {
   /// How many fraction digits to show. Most currencies use 2; yen-like ones 0;
   /// a few Gulf currencies 3.
   final int decimalDigits;
+
+  /// [symbol] as the interface writes it. A symbol spelt in Arabic or
+  /// Cyrillic letters is noise in an interface written in neither — "د.ا"
+  /// in English (GitHub #215) — so the code stands in: "JOD 99.991", as
+  /// English writes it. A sign of its own (₹ ₽ ৳ ﷼) shows everywhere, and
+  /// a currency the person made keeps the symbol they typed.
+  String get shownSymbol {
+    final languages = _arabicLetter.hasMatch(symbol)
+        ? _arabicScript
+        : _cyrillicLetter.hasMatch(symbol)
+        ? _cyrillicScript
+        : null;
+    if (languages == null || languages.contains(L10n.code)) return symbol;
+    return isBuiltInCurrency(code) ? code : symbol;
+  }
+
+  /// Whether [shownSymbol] is the code standing in for the symbol — an
+  /// amount then needs a space after it ("JOD 99.991", not "JOD99.991").
+  bool get showsCodeForSymbol => symbol != code && shownSymbol == code;
 }
+
+/// Languages the app may be shown in that are written in each script.
+const _arabicScript = {'ar', 'fa', 'ur', 'ps', 'sd', 'ckb', 'ug'};
+const _cyrillicScript = {'ru', 'uk', 'be', 'bg', 'mk', 'sr', 'kk', 'ky', 'mn'};
+
+/// A letter (not a currency sign such as ؋ or ﷼) of each script.
+final _arabicLetter = RegExp(r'(?=\p{L})\p{Script=Arabic}', unicode: true);
+final _cyrillicLetter = RegExp(r'(?=\p{L})\p{Script=Cyrillic}', unicode: true);
 
 /// The out-of-the-box currency. Kept as the default everywhere so nothing has
 /// to be configured before the first frame, and so existing users (whose

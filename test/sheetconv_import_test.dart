@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:xpenc/core/currency.dart';
 import 'package:xpenc/data/database.dart';
 import 'package:xpenc/data/tables.dart';
 
@@ -138,5 +139,41 @@ void main() {
     final dining = cats.firstWhere((c) => c.name == 'Dining');
     expect(cats.firstWhere((c) => c.id == dining.parentId).name, 'Food');
     expect((await db.watchSettings().first).appMode, AppMode.pro);
+  });
+
+  test('a 1Money export keeps Arabic, emoji, both sides of its "TO ACCOUNT '
+      '/ TO CATEGORY" column and its currency (#215)', () async {
+    // Made by tool/sheetconv_1money_fixture.js from a UTF-8 CSV.
+    await importFixture('1money');
+
+    // Salary and Gifts sat in the account columns but are categories.
+    // Cash: −12.50 + 100 transfer in. Bank: −4 + 900 + 50 − 100.
+    expect(await balances(), {'Cash': 8750, 'Bank': 84600});
+
+    final cats = await db.select(db.categories).get();
+    CategoryRow cat(String name, CategoryKind kind) =>
+        cats.firstWhere((c) => c.name == name && c.kind == kind);
+    final food = cat('🍔 Food', CategoryKind.expense);
+    cat('Salary', CategoryKind.income);
+    cat('Gifts', CategoryKind.income);
+
+    final txs = await db.select(db.transactions).get();
+    expect(txs, hasLength(5));
+    expect(txs.where((t) => t.type == TxType.transfer), hasLength(1));
+    final lunch = txs.singleWhere((t) => t.categoryId == food.id);
+    expect(lunch.note, 'غداء مع العائلة');
+    expect(txs.map((t) => t.note), contains('Taxi ✨'));
+
+    expect((await db.watchSettings().first).currencyCode, 'JOD');
+  });
+
+  test("the converter offers exactly the app's currencies (#215)", () {
+    final core = File('website/js/sheetconv-core.js').readAsStringSync();
+    final start = core.indexOf('var CURRENCIES = [');
+    final list = core.substring(start, core.indexOf('];', start));
+    final codes = RegExp(
+      r"\['([A-Z]{3})',",
+    ).allMatches(list).map((m) => m[1]!).toList();
+    expect(codes, [for (final c in kCurrencies) c.code]);
   });
 }

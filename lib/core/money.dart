@@ -128,9 +128,14 @@ class MoneyFormat {
   // lakhs (12,34,567), everyone else in thousands (1,234,567).
   static String _localeFor(Currency c) => c.code == 'INR' ? 'en_IN' : 'en_US';
 
+  /// [Currency.shownSymbol] as an amount's prefix: a code standing in for a
+  /// symbol keeps a (non-breaking) space before the digits — "JOD 99.991".
+  static String _prefixOf(Currency c) =>
+      c.showsCodeForSymbol ? '${c.code} ' : c.shownSymbol;
+
   static NumberFormat _buildWithSymbol(Currency c) => NumberFormat.currency(
         locale: _localeFor(c),
-        symbol: c.symbol,
+        symbol: _prefixOf(c),
         decimalDigits: c.decimalDigits,
       );
 
@@ -143,7 +148,7 @@ class MoneyFormat {
   static NumberFormat _buildCompact(Currency c, bool showSymbol) =>
       NumberFormat.compactCurrency(
         locale: _localeFor(c),
-        symbol: showSymbol ? c.symbol : '',
+        symbol: showSymbol ? _prefixOf(c) : '',
       );
 
   /// `₹12,50,000.00` — or the bare number when the symbol is hidden.
@@ -184,7 +189,8 @@ class MoneyFormat {
 
   /// `₹ ` — for an amount [TextField]'s `prefixText`. Empty when the symbol
   /// is hidden, so the field never shows a stale currency the user turned off.
-  static String get inputPrefix => _showSymbol ? '${_currency.symbol} ' : '';
+  static String get inputPrefix =>
+      _showSymbol ? '${_currency.shownSymbol} ' : '';
 
   /// Formats [amount] using [currency]'s own symbol/decimal digits, without
   /// touching the app-wide [configure]d currency — for displaying a foreign-

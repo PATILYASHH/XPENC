@@ -23,6 +23,39 @@
 
   var MODES = ['basic', 'medium', 'pro'];
 
+  // The currencies the app itself offers (kCurrencies in
+  // lib/core/currency.dart), so a file made here opens in any of them
+  // (GitHub #215). test/sheetconv_import_test.dart checks the two match.
+  var CURRENCIES = [
+    ['AFN', 'Afghan Afghani'], ['ALL', 'Albanian Lek'], ['DZD', 'Algerian Dinar'], ['ARS', 'Argentine Peso'],
+    ['AMD', 'Armenian Dram'], ['AUD', 'Australian Dollar'], ['AZN', 'Azerbaijani Manat'], ['BHD', 'Bahraini Dinar'],
+    ['BDT', 'Bangladeshi Taka'], ['BYN', 'Belarusian Ruble'], ['BTN', 'Bhutanese Ngultrum'],
+    ['BOB', 'Bolivian Boliviano'], ['BAM', 'Bosnia-Herzegovina Mark'], ['BWP', 'Botswanan Pula'],
+    ['BRL', 'Brazilian Real'], ['BGN', 'Bulgarian Lev'], ['KHR', 'Cambodian Riel'], ['CAD', 'Canadian Dollar'],
+    ['XAF', 'Central African CFA Franc'], ['CLP', 'Chilean Peso'], ['CNY', 'Chinese Yuan'],
+    ['COP', 'Colombian Peso'], ['CRC', 'Costa Rican Colón'], ['HRK', 'Croatian Kuna'], ['CZK', 'Czech Koruna'],
+    ['DKK', 'Danish Krone'], ['DOP', 'Dominican Peso'], ['EGP', 'Egyptian Pound'], ['ETB', 'Ethiopian Birr'],
+    ['EUR', 'Euro'], ['GEL', 'Georgian Lari'], ['GHS', 'Ghanaian Cedi'], ['GTQ', 'Guatemalan Quetzal'],
+    ['HNL', 'Honduran Lempira'], ['HKD', 'Hong Kong Dollar'], ['HUF', 'Hungarian Forint'],
+    ['ISK', 'Icelandic Króna'], ['INR', 'Indian Rupee'], ['IDR', 'Indonesian Rupiah'], ['IRR', 'Iranian Rial'],
+    ['IQD', 'Iraqi Dinar'], ['ILS', 'Israeli New Shekel'], ['JMD', 'Jamaican Dollar'], ['JPY', 'Japanese Yen'],
+    ['JOD', 'Jordanian Dinar'], ['KZT', 'Kazakhstani Tenge'], ['KES', 'Kenyan Shilling'], ['KWD', 'Kuwaiti Dinar'],
+    ['LAK', 'Lao Kip'], ['LBP', 'Lebanese Pound'], ['LKR', 'Sri Lankan Rupee'], ['MOP', 'Macanese Pataca'],
+    ['MKD', 'Macedonian Denar'], ['MYR', 'Malaysian Ringgit'], ['MVR', 'Maldivian Rufiyaa'],
+    ['MUR', 'Mauritian Rupee'], ['MXN', 'Mexican Peso'], ['MDL', 'Moldovan Leu'], ['MNT', 'Mongolian Tögrög'],
+    ['MAD', 'Moroccan Dirham'], ['MMK', 'Myanmar Kyat'], ['NPR', 'Nepalese Rupee'], ['TWD', 'New Taiwan Dollar'],
+    ['NZD', 'New Zealand Dollar'], ['NGN', 'Nigerian Naira'], ['NOK', 'Norwegian Krone'], ['OMR', 'Omani Rial'],
+    ['PKR', 'Pakistani Rupee'], ['PAB', 'Panamanian Balboa'], ['PYG', 'Paraguayan Guaraní'], ['PEN', 'Peruvian Sol'],
+    ['PHP', 'Philippine Peso'], ['PLN', 'Polish Złoty'], ['QAR', 'Qatari Riyal'], ['RON', 'Romanian Leu'],
+    ['RUB', 'Russian Ruble'], ['RWF', 'Rwandan Franc'], ['SAR', 'Saudi Riyal'], ['RSD', 'Serbian Dinar'],
+    ['SGD', 'Singapore Dollar'], ['ZAR', 'South African Rand'], ['KRW', 'South Korean Won'],
+    ['GBP', 'British Pound'], ['SEK', 'Swedish Krona'], ['CHF', 'Swiss Franc'], ['TZS', 'Tanzanian Shilling'],
+    ['THB', 'Thai Baht'], ['TND', 'Tunisian Dinar'], ['TRY', 'Turkish Lira'], ['UGX', 'Ugandan Shilling'],
+    ['UAH', 'Ukrainian Hryvnia'], ['AED', 'UAE Dirham'], ['USD', 'US Dollar'], ['UYU', 'Uruguayan Peso'],
+    ['UZS', 'Uzbekistani Som'], ['VND', 'Vietnamese Dong'], ['XOF', 'West African CFA Franc'],
+    ['ZMW', 'Zambian Kwacha']
+  ];
+
   // ── Field catalogue ───────────────────────────────────────────────────────
   // `hints` are matched against a normalised header (lowercase, letters and
   // digits only). Exact matches win over "contains" matches.
@@ -45,6 +78,12 @@
       hints: ['account', 'accounts', 'acct', 'accountname', 'bank', 'wallet', 'paidfrom', 'paymentmode', 'paymentmethod', 'mode', 'source', 'paidvia', 'via', 'method', 'fromaccount', 'from'] },
     { key: 'toAccount', label: 'To account (transfers)', mode: 'medium',
       hints: ['toaccount', 'to', 'destination', 'transferto', 'target', 'toacct'] },
+    // 1Money's export (GitHub #215): FROM ACCOUNT → "TO ACCOUNT / TO
+    // CATEGORY", one column that is a category on income and expense rows
+    // and the other account on a transfer. Read with the Account column —
+    // see flowSides.
+    { key: 'flowTo', label: 'To account / To category (1Money)', mode: 'basic',
+      hints: ['toaccounttocategory', 'toaccountorcategory', 'tocategorytoaccount', 'toaccountcategory'] },
     { key: 'payee', label: 'Payee / Merchant', mode: 'medium',
       hints: ['payee', 'merchant', 'shop', 'vendor', 'store', 'paidto', 'party', 'partyname', 'receiver', 'beneficiary', 'place'] },
     { key: 'tags', label: 'Tags', mode: 'medium',
@@ -124,7 +163,35 @@
 
   function clip(s, max) {
     s = String(s || '').trim();
-    return s.length > max ? s.slice(0, max).trim() : s;
+    if (s.length <= max) return s;
+    // Never cut an emoji (a surrogate pair) in half — the app would get a
+    // lone surrogate (GitHub #215).
+    var end = max;
+    var c = s.charCodeAt(end - 1);
+    if (c >= 0xD800 && c <= 0xDBFF) end--;
+    return s.slice(0, end).trim();
+  }
+
+  /**
+   * A dropped file's bytes as text, for SheetJS to read as a string — or
+   * null for a workbook (xlsx, ods, xls), which SheetJS decodes itself.
+   * SheetJS reads a CSV handed over as bytes as Latin-1 unless it starts
+   * with a BOM, so Arabic notes and emoji in a 1Money export came out as
+   * "Ø§Ù„…" (GitHub #215). UTF-8 with or without a BOM, UTF-16 with one;
+   * a file that isn't valid UTF-8 is an old Windows-1252 export.
+   */
+  function decodeText(bytes) {
+    if (!bytes || !bytes.length) return '';
+    if (bytes[0] === 0x50 && bytes[1] === 0x4B) return null; // zip: xlsx, ods
+    if (bytes[0] === 0xD0 && bytes[1] === 0xCF && bytes[2] === 0x11 && bytes[3] === 0xE0) return null; // xls
+    if (typeof TextDecoder === 'undefined') return null;
+    if (bytes[0] === 0xFF && bytes[1] === 0xFE) return new TextDecoder('utf-16le').decode(bytes);
+    if (bytes[0] === 0xFE && bytes[1] === 0xFF) return new TextDecoder('utf-16be').decode(bytes);
+    try {
+      return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+    } catch (e) {
+      return new TextDecoder('windows-1252').decode(bytes);
+    }
   }
 
   function titleCase(s) {
@@ -461,6 +528,65 @@
     return out.sort(function (a, b) { return b.count - a.count; });
   }
 
+  // ── From → to columns (1Money, GitHub #215) ───────────────────────────────
+  //
+  // 1Money writes every row as FROM ACCOUNT → "TO ACCOUNT / TO CATEGORY":
+  // money out goes from an account to a category, a transfer from one
+  // account to another. `mapping.account` is the From column and
+  // `mapping.flowTo` the To column; each row's type says which is which.
+
+  function rowKind(row, mapping, typeMap) {
+    var t = mapping.type >= 0 ? cellText(row[mapping.type]) : '';
+    if (!t) return 'auto';
+    return (typeMap && typeMap[t.toLowerCase()]) || guessKind(t);
+  }
+
+  /** Lower-cased names the file uses as accounts: the From side of money
+   *  out and transfers, the To side of transfers. */
+  function flowAccounts(rows, mapping, typeMap) {
+    var known = {};
+    if (!(mapping.flowTo >= 0) || !(mapping.account >= 0)) return known;
+    rows.forEach(function (r) {
+      var kind = rowKind(r, mapping, typeMap);
+      var from = cellText(r[mapping.account]).toLowerCase();
+      var to = cellText(r[mapping.flowTo]).toLowerCase();
+      if ((kind === 'expense' || kind === 'transfer') && from) known[from] = true;
+      if (kind === 'transfer' && to) known[to] = true;
+    });
+    return known;
+  }
+
+  /** One row's {account, category, toAccount} for a movement of [kind].
+   *  On an income row the account may sit on either side, so a side the
+   *  file uses as an account elsewhere ([known]) is the account. */
+  function flowSides(row, mapping, kind, known) {
+    var from = mapping.account >= 0 ? cellText(row[mapping.account]) : '';
+    var to = cellText(row[mapping.flowTo]);
+    if (kind === 'transfer') return { account: from, category: '', toAccount: to };
+    if (kind === 'income' && known[to.toLowerCase()] && !known[from.toLowerCase()]) {
+      return { account: to, category: from, toAccount: '' };
+    }
+    return { account: from, category: to, toAccount: '' };
+  }
+
+  /** Every account name a from → to file uses, in order of first use. */
+  function flowAccountNames(rows, mapping, typeMap) {
+    var known = flowAccounts(rows, mapping, typeMap);
+    var seen = {}, list = [];
+    function add(n) {
+      var k = n.toLowerCase();
+      if (n && !seen[k]) { seen[k] = true; list.push(n); }
+    }
+    rows.forEach(function (r) {
+      var kind = rowKind(r, mapping, typeMap);
+      if (kind === 'skip') return;
+      var s = flowSides(r, mapping, kind === 'auto' ? 'expense' : kind, known);
+      add(s.account);
+      add(s.toAccount);
+    });
+    return list;
+  }
+
   // ── Analysis & mode suggestion ────────────────────────────────────────────
 
   function distinct(rows, col) {
@@ -503,10 +629,22 @@
       });
       if (total === 0 || known / total < 0.5) mapping.type = -1;
     }
-    var accounts = distinct(rows, mapping.account);
+    var flowing = mapping.flowTo >= 0;
+    var accounts = flowing ? flowAccountNames(rows, mapping) : distinct(rows, mapping.account);
     var toAccounts = distinct(rows, mapping.toAccount);
     var persons = distinct(rows, mapping.person);
     var categories = distinct(rows, mapping.category);
+    if (flowing) {
+      var known = flowAccounts(rows, mapping);
+      var cats = {};
+      rows.forEach(function (r) {
+        var kind = rowKind(r, mapping);
+        if (kind !== 'income' && kind !== 'expense') return;
+        var c = flowSides(r, mapping, kind, known).category;
+        if (c) cats[kind + '|' + c.toLowerCase()] = true;
+      });
+      categories = Object.keys(cats);
+    }
     var tVals = typeValues(rows, mapping.type);
     var kindCounts = { transfer: 0, personOut: 0, personIn: 0 };
     tVals.forEach(function (t) {
@@ -523,6 +661,10 @@
       reasons.push({ mode: mode, text: why });
     }
 
+    if (flowing) {
+      reasons.push({ mode: 'basic', text: 'This looks like a 1Money export — each row\'s type says whether "' +
+        clip(headerText(headers[mapping.flowTo]), 40) + '" is a category or the account a transfer went to.' });
+    }
     if (personRows > 0 || (persons.length > 0 && mapping.type >= 0)) {
       bump('pro', personRows > 0
         ? personRows + ' row' + (personRows === 1 ? '' : 's') + ' look like money lent or borrowed — Pro keeps a ledger per person.'
@@ -659,7 +801,7 @@
   /**
    * Collects the account names the sheet uses (for the account editor).
    */
-  function collectAccounts(rows, mapping, mode, defaultAccountName) {
+  function collectAccounts(rows, mapping, mode, defaultAccountName, typeMap) {
     var names = {};
     var list = [];
     function add(n) {
@@ -670,6 +812,10 @@
     }
     add(defaultAccountName || 'Cash');
     if (modeRank(mode) >= modeRank('medium')) {
+      if (mapping.flowTo >= 0) {
+        flowAccountNames(rows, mapping, typeMap).forEach(add);
+        return list;
+      }
       if (mapping.account >= 0) rows.forEach(function (r) { add(cellText(r[mapping.account])); });
       if (mapping.toAccount >= 0) rows.forEach(function (r) { add(cellText(r[mapping.toAccount])); });
     }
@@ -845,6 +991,17 @@
       return tx.id;
     }
 
+    // From → to columns (1Money). The From column is the Account mapping
+    // even in Basic, where it names no account: an income row's category
+    // may sit there.
+    var flowing = map.flowTo >= 0;
+    var flowMap = {
+      account: opts.mapping && typeof opts.mapping.account === 'number' ? opts.mapping.account : -1,
+      flowTo: map.flowTo,
+      type: map.type,
+    };
+    var knownAccounts = flowing ? flowAccounts(rows, flowMap, typeMap) : {};
+
     rows.forEach(function (row, i) {
       if (isEmptyRow(row)) return;
       var rawDate = row[map.date];
@@ -862,7 +1019,8 @@
       var catRaw = map.category >= 0 ? cellText(row[map.category]) : '';
       var payee = map.payee >= 0 ? clip(cellText(row[map.payee]), 80) : '';
       var tagsRaw = map.tags >= 0 ? cellText(row[map.tags]) : '';
-      var accId = multiAccount && map.account >= 0 ? accountId(cellText(row[map.account]) || defaultAccountName) : defaultAccountId;
+      // A from → to row picks its account per movement, below.
+      var accIdOfRow = !flowing && multiAccount && map.account >= 0 ? accountId(cellText(row[map.account]) || defaultAccountName) : defaultAccountId;
 
       // Which kind(s) of movement this row is, with an absolute paise amount.
       var typeRaw = map.type >= 0 ? cellText(row[map.type]) : '';
@@ -911,15 +1069,18 @@
 
       var ok = false;
       moves.forEach(function (m) {
+        var side = flowing ? flowSides(row, flowMap, m.kind, knownAccounts) : null;
+        var accId = side && multiAccount ? accountId(side.account || defaultAccountName) : accIdOfRow;
         if (m.kind === 'income' || m.kind === 'expense') {
+          var cat = m.cat != null ? m.cat : side ? side.category : catRaw;
           pushTx(i, {
             type: m.kind, amount: m.paise, account_id: accId, to_account_id: null,
-            category_id: categoryId(m.cat != null ? m.cat : catRaw, m.kind), person_id: null, date: dateIso,
+            category_id: categoryId(cat, m.kind), person_id: null, date: dateIso,
             note: note || null, payee: payee || null,
           }, tagsRaw, m.tag);
           ok = true;
         } else if (m.kind === 'transfer') {
-          var toName = map.toAccount >= 0 ? cellText(row[map.toAccount]) : '';
+          var toName = side ? side.toAccount : map.toAccount >= 0 ? cellText(row[map.toAccount]) : '';
           if (!toName) { skip(i, 'Transfer with no "To account"'); return; }
           var toId = accountId(toName);
           if (toId === accId) { skip(i, 'Transfer to the same account'); return; }
@@ -1054,6 +1215,7 @@
     FORMAT_VERSION: FORMAT_VERSION,
     SCHEMA_VERSION: SCHEMA_VERSION,
     MODES: MODES,
+    CURRENCIES: CURRENCIES,
     FIELDS: FIELDS,
     FIELD_BY_KEY: FIELD_BY_KEY,
     KINDS: KINDS,
@@ -1063,6 +1225,9 @@
     modeRank: modeRank,
     norm: norm,
     cellText: cellText,
+    clip: clip,
+    decodeText: decodeText,
+    flowSides: flowSides,
     isEmptyRow: isEmptyRow,
     headerText: headerText,
     ROLES: ROLES,

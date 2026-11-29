@@ -482,10 +482,7 @@ class _AddAccountSheetState extends ConsumerState<AddAccountSheet> {
             const Spacer(),
             Flexible(
               child: Text(
-                selected == null
-                    ? '${ref.watch(currencyProvider).symbol} '
-                          '${ref.watch(currencyProvider).code}'
-                    : '${selected.symbol} ${selected.code}',
+                _currencyLabel(selected ?? ref.watch(currencyProvider)),
                 textAlign: TextAlign.right,
                 overflow: TextOverflow.ellipsis,
                 style: theme.textTheme.bodyMedium?.copyWith(
@@ -560,3 +557,8 @@ class _AddAccountSheetState extends ConsumerState<AddAccountSheet> {
     );
   }
 }
+
+/// "₹ INR" — or "JOD" alone where the code stands in for the symbol
+/// ([Currency.shownSymbol]), never "JOD JOD".
+String _currencyLabel(Currency c) =>
+    c.showsCodeForSymbol ? c.code : '${c.shownSymbol} ${c.code}';

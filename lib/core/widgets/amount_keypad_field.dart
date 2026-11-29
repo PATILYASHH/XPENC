@@ -333,7 +333,7 @@ class AmountKeypadDisplayBox extends StatelessWidget {
     final prefix = !showPrefix
         ? ''
         : currency != null
-        ? (MoneyFormat.showSymbol ? '${currency!.symbol} ' : '')
+        ? (MoneyFormat.showSymbol ? '${currency!.shownSymbol} ' : '')
         : MoneyFormat.inputPrefix;
     return GestureDetector(
       behavior: HitTestBehavior.opaque,

@@ -693,14 +693,8 @@
     var STORE_KEY = 'xpenc.sheetconv.v1';
     var MAX_STORE_CHARS = 3500000; // stay well under a typical 5 MB localStorage quota
 
-    var CURRENCIES = [
-      ['INR', 'Indian Rupee (₹)'], ['USD', 'US Dollar ($)'], ['EUR', 'Euro (€)'], ['GBP', 'British Pound (£)'],
-      ['AED', 'UAE Dirham'], ['SAR', 'Saudi Riyal'], ['QAR', 'Qatari Riyal'], ['SGD', 'Singapore Dollar'],
-      ['AUD', 'Australian Dollar'], ['CAD', 'Canadian Dollar'], ['NZD', 'New Zealand Dollar'], ['JPY', 'Japanese Yen'],
-      ['CHF', 'Swiss Franc'], ['NPR', 'Nepalese Rupee'], ['LKR', 'Sri Lankan Rupee'], ['BDT', 'Bangladeshi Taka'],
-      ['PKR', 'Pakistani Rupee'], ['MYR', 'Malaysian Ringgit'], ['IDR', 'Indonesian Rupiah'], ['PHP', 'Philippine Peso'],
-      ['ZAR', 'South African Rand'], ['NGN', 'Nigerian Naira'], ['KES', 'Kenyan Shilling'],
-    ];
+    // Every currency the app offers (GitHub #215), not a short list.
+    var CURRENCIES = SC.CURRENCIES;
 
     // All state for the current session. Persisted (minus the workbook) to
     // localStorage so a refresh doesn't lose the mapping work.
@@ -732,7 +726,10 @@
     function money(paise, signed) {
       try {
         if (!moneyFmt || moneyFmt.cur !== S.currency) {
-          moneyFmt = new Intl.NumberFormat(S.currency === 'INR' ? 'en-IN' : undefined, { style: 'currency', currency: S.currency, maximumFractionDigits: 2 });
+          // The currency's own decimals, at most the two the app stores —
+          // a lone max of 2 under JOD's default 3 throws in older browsers.
+          var digits = Math.min(2, new Intl.NumberFormat('en', { style: 'currency', currency: S.currency }).resolvedOptions().maximumFractionDigits);
+          moneyFmt = new Intl.NumberFormat(S.currency === 'INR' ? 'en-IN' : undefined, { style: 'currency', currency: S.currency, minimumFractionDigits: digits, maximumFractionDigits: digits });
           moneyFmt.cur = S.currency;
         }
         var s = moneyFmt.format(Math.abs(paise) / 100);
@@ -795,7 +792,14 @@
       reader.onerror = function () { fail("Couldn't read that file."); };
       reader.onload = function (ev) {
         try {
-          var wb = XLSX.read(new Uint8Array(ev.target.result), { type: 'array', cellDates: false, cellStyles: true });
+          // A CSV is decoded here (UTF-8, UTF-16 or Windows-1252) — handed
+          // over as bytes, SheetJS reads it as Latin-1 and Arabic or emoji
+          // turn to "Ø§Ù…" (GitHub #215). Workbooks stay bytes.
+          var bytes = new Uint8Array(ev.target.result);
+          var text = SC.decodeText(bytes);
+          var wb = text != null
+            ? XLSX.read(text, { type: 'string', cellDates: false, cellStyles: true })
+            : XLSX.read(bytes, { type: 'array', cellDates: false, cellStyles: true });
           var sheets = {}, names = [], fills = {};
           wb.SheetNames.forEach(function (n) {
             var ws = wb.Sheets[n];
@@ -1199,7 +1203,7 @@
     function labelOf(k) { var f = SC.KINDS.filter(function (x) { return x.key === k; })[0]; return f ? f.label : k; }
 
     function renderAccountTable(m) {
-      var names = SC.collectAccounts(dataRows(), m, S.mode, S.defaultAccountName);
+      var names = SC.collectAccounts(dataRows(), m, S.mode, S.defaultAccountName, S.typeMap);
       var t = $('accTable'); clear(t);
       var hr = el('tr');
       ['Account', 'Type', 'Opening balance'].forEach(function (h) { hr.appendChild(el('th', null, h)); });

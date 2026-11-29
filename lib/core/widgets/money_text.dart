@@ -225,7 +225,9 @@ class MoneyText extends StatelessWidget {
             imageFilter: ui.ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
             child: Text(
               MoneyFormat.showSymbol
-                  ? '${displayCurrency.symbol}$_decoy'
+                  ? '${displayCurrency.shownSymbol}'
+                        '${displayCurrency.showsCodeForSymbol ? ' ' : ''}'
+                        '$_decoy'
                   : _decoy,
               style: textStyle,
             ),
@@ -235,7 +237,7 @@ class MoneyText extends StatelessWidget {
     }
     final text = hidden
         ? (MoneyFormat.showSymbol
-            ? '${displayCurrency.symbol} $_maskGlyph'
+            ? '${displayCurrency.shownSymbol} $_maskGlyph'
             : _maskGlyph)
         : compact
             ? MoneyFormat.compact(amount)
