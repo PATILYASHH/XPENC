@@ -136,6 +136,13 @@ class _TagTile extends ConsumerWidget {
     final theme = Theme.of(context);
     final color = Color(tag.colorValue);
     final smart = SmartTags.isSmart(tag.name);
+    final notes = [
+      if (smart)
+        tr('Smart · today "{0}"', [
+          SmartTags.resolve(tag.name, DateTime.now()),
+        ]),
+      if (tag.addToNew) tr('On new transactions'),
+    ];
 
     return AppListTile(
       contentPadding: const EdgeInsets.only(left: 16, right: 4),
@@ -160,11 +167,9 @@ class _TagTile extends ConsumerWidget {
         overflow: TextOverflow.ellipsis,
         style: theme.textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w500),
       ),
-      subtitle: smart
+      subtitle: notes.isNotEmpty
           ? Text(
-              tr('Smart · today "{0}"', [
-                SmartTags.resolve(tag.name, DateTime.now()),
-              ]),
+              notes.join(' · '),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: theme.textTheme.bodySmall?.copyWith(
@@ -258,9 +263,14 @@ class _TagEditorSheet extends ConsumerStatefulWidget {
 class _TagEditorSheetState extends ConsumerState<_TagEditorSheet> {
   late final TextEditingController _nameController;
   late int _colorValue;
+  late bool _addToNew;
   bool _submitting = false;
 
   bool get _isEdit => widget.existing != null;
+
+  /// A mode's own tag starts that mode's transactions from the mode's
+  /// editor instead (see `Tags.addToNew`).
+  bool get _isModeTag => widget.existing?.modeId != null;
 
   @override
   void initState() {
@@ -268,6 +278,7 @@ class _TagEditorSheetState extends ConsumerState<_TagEditorSheet> {
     _nameController = TextEditingController(text: widget.existing?.name ?? '')
       ..addListener(() => setState(() {}));
     _colorValue = widget.existing?.colorValue ?? _presetColors.first;
+    _addToNew = widget.existing?.addToNew ?? false;
   }
 
   /// Drops `{part}` in at the cursor (or over the selection), as long as the
@@ -317,9 +328,18 @@ class _TagEditorSheetState extends ConsumerState<_TagEditorSheet> {
       final int id;
       if (_isEdit) {
         id = widget.existing!.id;
-        await db.updateTag(id: id, name: name, colorValue: _colorValue);
+        await db.updateTag(
+          id: id,
+          name: name,
+          colorValue: _colorValue,
+          addToNew: _isModeTag ? null : _addToNew,
+        );
       } else {
-        id = await db.addTag(name: name, colorValue: _colorValue);
+        id = await db.addTag(
+          name: name,
+          colorValue: _colorValue,
+          addToNew: _addToNew,
+        );
       }
       if (!mounted) return;
       Navigator.of(context).pop(id);
@@ -384,6 +404,20 @@ class _TagEditorSheetState extends ConsumerState<_TagEditorSheet> {
               runSpacing: 14,
               children: [for (final c in _presetColors) _colorDot(theme, c)],
             ),
+            if (!_isModeTag) ...[
+              const SizedBox(height: 12),
+              AppSwitchListTile(
+                key: const Key('tag-add-to-new'),
+                contentPadding: EdgeInsets.zero,
+                value: _addToNew,
+                onChanged: (v) => setState(() => _addToNew = v),
+                title: const Tr('Add to new transactions'),
+                subtitle: const Tr(
+                  'Already picked on every new one — take it off there when '
+                  "it doesn't fit.",
+                ),
+              ),
+            ],
             const SizedBox(height: 28),
             FilledButton(
               onPressed: _submitting ? null : _save,

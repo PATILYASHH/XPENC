@@ -172,7 +172,7 @@ class CaptureService {
         appliedRuleId: rule.id,
         modeId: modeId,
       );
-      await db.applyModeTags(txId, modeId);
+      await db.applyStartingTags(txId, modeId);
       return true;
     } on ArgumentError {
       return false;

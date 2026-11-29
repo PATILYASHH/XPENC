@@ -127,7 +127,7 @@ class _TypeItScreenState extends ConsumerState<TypeItScreen> {
         payee: draft.payee,
         modeId: mode?.id,
       );
-      await db.applyModeTags(id, mode?.id);
+      await db.applyStartingTags(id, mode?.id);
     } on ArgumentError catch (e) {
       if (mounted) setState(() => _saving = false);
       messenger.showSnackBar(

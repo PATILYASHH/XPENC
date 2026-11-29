@@ -1719,6 +1719,12 @@ class Tags extends Table {
   /// Same as [Categories.modeId]: a tag made just for one mode.
   IntColumn get modeId => integer().nullable().references(Modes, #id)();
 
+  /// Comes pre-picked on every new transaction (GitHub #217) — a smart
+  /// "{month}" or "{year}" tag most of all. Everyday tags only; a mode's
+  /// own tags start its transactions through [ModeTags]. See
+  /// `AppDatabase.startingTagIds`.
+  BoolColumn get addToNew => boolean().withDefault(const Constant(false))();
+
   @override
   List<Set<Column>> get uniqueKeys => [
     {name},

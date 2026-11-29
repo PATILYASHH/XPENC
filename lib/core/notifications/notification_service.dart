@@ -886,7 +886,7 @@ Future<void> _postQuickAddReply(
       date: DateTime.now(),
       modeId: modeId,
     );
-    await db.applyModeTags(txId, modeId);
+    await db.applyStartingTags(txId, modeId);
     final account = await db.watchAccount(accountId).first;
     await result(
       tr(

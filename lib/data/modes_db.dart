@@ -106,11 +106,15 @@ extension ModesDb on AppDatabase {
     };
   }
 
-  /// Adds [modeId]'s auto-tags to a transaction that just joined it outside
-  /// the Add screen (quick add, a bank message), keeping the ones it had.
-  Future<void> applyModeTags(int txId, int? modeId) async {
-    if (modeId == null) return;
-    final auto = await modeTagIds(modeId);
+  /// Gives a transaction just made outside the Add screen (Type it, quick
+  /// add, a bank message) the tags a new one starts with — every "Add to
+  /// new transactions" tag (GitHub #217) and, in a mode, [modeId]'s
+  /// auto-tags — keeping the ones it had.
+  Future<void> applyStartingTags(int txId, int? modeId) async {
+    final auto = {
+      ...await startingTagIds(),
+      if (modeId != null) ...await modeTagIds(modeId),
+    };
     if (auto.isEmpty) return;
     await setTransactionTags(txId, {
       ...await tagIdsForTransaction(txId),

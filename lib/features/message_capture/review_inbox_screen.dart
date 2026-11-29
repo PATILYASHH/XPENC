@@ -563,7 +563,7 @@ class _ApproveSheetState extends ConsumerState<_ApproveSheet> {
         payee: _merchant,
         modeId: modeId,
       );
-      await db.applyModeTags(txId, modeId);
+      await db.applyStartingTags(txId, modeId);
     } on ArgumentError catch (e) {
       messenger.showSnackBar(
         SnackBar(

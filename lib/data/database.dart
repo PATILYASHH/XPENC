@@ -286,7 +286,7 @@ class AppDatabase extends _$AppDatabase {
       );
 
   @override
-  int get schemaVersion => 101;
+  int get schemaVersion => 102;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -967,6 +967,10 @@ class AppDatabase extends _$AppDatabase {
         // (#165 HDFC, #211 Federal Bank). Rules already there keep their
         // on/off; there was no way to delete one before this version.
         await _seedSenderRules();
+      }
+      if (from < 102) {
+        // A tag can come pre-picked on every new transaction (#217).
+        await _addColumnIfMissing(m, tags, tags.addToNew);
       }
     },
     beforeOpen: (details) async {
@@ -2373,17 +2377,41 @@ class AppDatabase extends _$AppDatabase {
     tags,
   )..orderBy([(t) => OrderingTerm(expression: t.name)])).watch();
 
-  Future<int> addTag({required String name, required int colorValue}) => into(
-    tags,
-  ).insert(TagsCompanion.insert(name: name, colorValue: colorValue));
+  Future<int> addTag({
+    required String name,
+    required int colorValue,
+    bool addToNew = false,
+  }) => into(tags).insert(
+    TagsCompanion.insert(
+      name: name,
+      colorValue: colorValue,
+      addToNew: Value(addToNew),
+    ),
+  );
 
+  /// [addToNew] left out keeps what the tag had.
   Future<void> updateTag({
     required int id,
     required String name,
     required int colorValue,
+    bool? addToNew,
   }) => (update(tags)..where((t) => t.id.equals(id))).write(
-    TagsCompanion(name: Value(name), colorValue: Value(colorValue)),
+    TagsCompanion(
+      name: Value(name),
+      colorValue: Value(colorValue),
+      addToNew: addToNew == null ? const Value.absent() : Value(addToNew),
+    ),
   );
+
+  /// The tags every new transaction starts with (GitHub #217): everyday
+  /// tags switched to "Add to new transactions". A mode's own tags never —
+  /// [ModeTags] starts a mode's transactions.
+  Future<Set<int>> startingTagIds() async => {
+    for (final t in await (select(
+      tags,
+    )..where((t) => t.addToNew.equals(true) & t.modeId.isNull())).get())
+      t.id,
+  };
 
   /// A tag is never "in use" the way an account or category is — dropping it
   /// just untags whatever carried it, nothing about those transactions
@@ -2498,6 +2526,8 @@ class AppDatabase extends _$AppDatabase {
           name: name,
           colorValue: tag.colorValue,
           modeId: tag.modeId,
+          // What a smart tag reads as is a plain tag: it starts nothing.
+          addToNew: false,
         ),
       );
       out.add(newId);

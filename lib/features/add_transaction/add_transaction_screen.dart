@@ -428,6 +428,7 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
       // the guard on `_accountId` below means it never overwrites a
       // selection the user already made while this was loading.
       _seedLastUsedAccount();
+      _seedStartingTags();
       // Paying a planned cost joins that cost's mode, ON or not.
       if (widget.plannedCostId != null) {
         _loadPlannedCost();
@@ -554,6 +555,15 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
       _mode = mode;
       _inMode = modeId != null;
     });
+  }
+
+  /// "Add to new transactions" tags (GitHub #217) come pre-picked on a
+  /// brand-new one — never on an edit, a copy or a template, which bring
+  /// their own. Added to, so a mode's auto-tags landing first stay.
+  Future<void> _seedStartingTags() async {
+    final starting = await ref.read(dbProvider).startingTagIds();
+    if (!mounted || starting.isEmpty) return;
+    setState(() => _tagIds = {..._tagIds, ...starting});
   }
 
   Future<void> _seedLastUsedAccount() async {

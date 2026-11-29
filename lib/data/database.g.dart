@@ -17063,7 +17063,6 @@ class PendingTxnRow extends DataClass implements Insertable<PendingTxnRow> {
   /// attached receipt lives in, so an approved card needs no second copy:
   /// this path is used directly as the new transaction's `imagePath`.
   final String? sourceImagePath;
-
   const PendingTxnRow({
     required this.id,
     required this.source,
@@ -18848,8 +18847,29 @@ class $TagsTable extends Tags with TableInfo<$TagsTable, TagRow> {
       'REFERENCES modes (id)',
     ),
   );
+  static const VerificationMeta _addToNewMeta = const VerificationMeta(
+    'addToNew',
+  );
   @override
-  List<GeneratedColumn> get $columns => [id, name, colorValue, modeId];
+  late final GeneratedColumn<bool> addToNew = GeneratedColumn<bool>(
+    'add_to_new',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("add_to_new" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    name,
+    colorValue,
+    modeId,
+    addToNew,
+  ];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -18887,6 +18907,12 @@ class $TagsTable extends Tags with TableInfo<$TagsTable, TagRow> {
         modeId.isAcceptableOrUnknown(data['mode_id']!, _modeIdMeta),
       );
     }
+    if (data.containsKey('add_to_new')) {
+      context.handle(
+        _addToNewMeta,
+        addToNew.isAcceptableOrUnknown(data['add_to_new']!, _addToNewMeta),
+      );
+    }
     return context;
   }
 
@@ -18916,6 +18942,10 @@ class $TagsTable extends Tags with TableInfo<$TagsTable, TagRow> {
         DriftSqlType.int,
         data['${effectivePrefix}mode_id'],
       ),
+      addToNew: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}add_to_new'],
+      )!,
     );
   }
 
@@ -18932,11 +18962,18 @@ class TagRow extends DataClass implements Insertable<TagRow> {
 
   /// Same as [Categories.modeId]: a tag made just for one mode.
   final int? modeId;
+
+  /// Comes pre-picked on every new transaction (GitHub #217) — a smart
+  /// "{month}" or "{year}" tag most of all. Everyday tags only; a mode's
+  /// own tags start its transactions through [ModeTags]. See
+  /// `AppDatabase.startingTagIds`.
+  final bool addToNew;
   const TagRow({
     required this.id,
     required this.name,
     required this.colorValue,
     this.modeId,
+    required this.addToNew,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -18947,6 +18984,7 @@ class TagRow extends DataClass implements Insertable<TagRow> {
     if (!nullToAbsent || modeId != null) {
       map['mode_id'] = Variable<int>(modeId);
     }
+    map['add_to_new'] = Variable<bool>(addToNew);
     return map;
   }
 
@@ -18958,6 +18996,7 @@ class TagRow extends DataClass implements Insertable<TagRow> {
       modeId: modeId == null && nullToAbsent
           ? const Value.absent()
           : Value(modeId),
+      addToNew: Value(addToNew),
     );
   }
 
@@ -18971,6 +19010,7 @@ class TagRow extends DataClass implements Insertable<TagRow> {
       name: serializer.fromJson<String>(json['name']),
       colorValue: serializer.fromJson<int>(json['colorValue']),
       modeId: serializer.fromJson<int?>(json['modeId']),
+      addToNew: serializer.fromJson<bool>(json['addToNew']),
     );
   }
   @override
@@ -18981,6 +19021,7 @@ class TagRow extends DataClass implements Insertable<TagRow> {
       'name': serializer.toJson<String>(name),
       'colorValue': serializer.toJson<int>(colorValue),
       'modeId': serializer.toJson<int?>(modeId),
+      'addToNew': serializer.toJson<bool>(addToNew),
     };
   }
 
@@ -18989,11 +19030,13 @@ class TagRow extends DataClass implements Insertable<TagRow> {
     String? name,
     int? colorValue,
     Value<int?> modeId = const Value.absent(),
+    bool? addToNew,
   }) => TagRow(
     id: id ?? this.id,
     name: name ?? this.name,
     colorValue: colorValue ?? this.colorValue,
     modeId: modeId.present ? modeId.value : this.modeId,
+    addToNew: addToNew ?? this.addToNew,
   );
   TagRow copyWithCompanion(TagsCompanion data) {
     return TagRow(
@@ -19003,6 +19046,7 @@ class TagRow extends DataClass implements Insertable<TagRow> {
           ? data.colorValue.value
           : this.colorValue,
       modeId: data.modeId.present ? data.modeId.value : this.modeId,
+      addToNew: data.addToNew.present ? data.addToNew.value : this.addToNew,
     );
   }
 
@@ -19012,13 +19056,14 @@ class TagRow extends DataClass implements Insertable<TagRow> {
           ..write('id: $id, ')
           ..write('name: $name, ')
           ..write('colorValue: $colorValue, ')
-          ..write('modeId: $modeId')
+          ..write('modeId: $modeId, ')
+          ..write('addToNew: $addToNew')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(id, name, colorValue, modeId);
+  int get hashCode => Object.hash(id, name, colorValue, modeId, addToNew);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -19026,7 +19071,8 @@ class TagRow extends DataClass implements Insertable<TagRow> {
           other.id == this.id &&
           other.name == this.name &&
           other.colorValue == this.colorValue &&
-          other.modeId == this.modeId);
+          other.modeId == this.modeId &&
+          other.addToNew == this.addToNew);
 }
 
 class TagsCompanion extends UpdateCompanion<TagRow> {
@@ -19034,17 +19080,20 @@ class TagsCompanion extends UpdateCompanion<TagRow> {
   final Value<String> name;
   final Value<int> colorValue;
   final Value<int?> modeId;
+  final Value<bool> addToNew;
   const TagsCompanion({
     this.id = const Value.absent(),
     this.name = const Value.absent(),
     this.colorValue = const Value.absent(),
     this.modeId = const Value.absent(),
+    this.addToNew = const Value.absent(),
   });
   TagsCompanion.insert({
     this.id = const Value.absent(),
     required String name,
     required int colorValue,
     this.modeId = const Value.absent(),
+    this.addToNew = const Value.absent(),
   }) : name = Value(name),
        colorValue = Value(colorValue);
   static Insertable<TagRow> custom({
@@ -19052,12 +19101,14 @@ class TagsCompanion extends UpdateCompanion<TagRow> {
     Expression<String>? name,
     Expression<int>? colorValue,
     Expression<int>? modeId,
+    Expression<bool>? addToNew,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
       if (name != null) 'name': name,
       if (colorValue != null) 'color_value': colorValue,
       if (modeId != null) 'mode_id': modeId,
+      if (addToNew != null) 'add_to_new': addToNew,
     });
   }
 
@@ -19066,12 +19117,14 @@ class TagsCompanion extends UpdateCompanion<TagRow> {
     Value<String>? name,
     Value<int>? colorValue,
     Value<int?>? modeId,
+    Value<bool>? addToNew,
   }) {
     return TagsCompanion(
       id: id ?? this.id,
       name: name ?? this.name,
       colorValue: colorValue ?? this.colorValue,
       modeId: modeId ?? this.modeId,
+      addToNew: addToNew ?? this.addToNew,
     );
   }
 
@@ -19090,6 +19143,9 @@ class TagsCompanion extends UpdateCompanion<TagRow> {
     if (modeId.present) {
       map['mode_id'] = Variable<int>(modeId.value);
     }
+    if (addToNew.present) {
+      map['add_to_new'] = Variable<bool>(addToNew.value);
+    }
     return map;
   }
 
@@ -19099,7 +19155,8 @@ class TagsCompanion extends UpdateCompanion<TagRow> {
           ..write('id: $id, ')
           ..write('name: $name, ')
           ..write('colorValue: $colorValue, ')
-          ..write('modeId: $modeId')
+          ..write('modeId: $modeId, ')
+          ..write('addToNew: $addToNew')
           ..write(')'))
         .toString();
   }
@@ -46433,6 +46490,7 @@ typedef $$TagsTableCreateCompanionBuilder =
       required String name,
       required int colorValue,
       Value<int?> modeId,
+      Value<bool> addToNew,
     });
 typedef $$TagsTableUpdateCompanionBuilder =
     TagsCompanion Function({
@@ -46440,6 +46498,7 @@ typedef $$TagsTableUpdateCompanionBuilder =
       Value<String> name,
       Value<int> colorValue,
       Value<int?> modeId,
+      Value<bool> addToNew,
     });
 
 final class $$TagsTableReferences
@@ -46609,6 +46668,11 @@ class $$TagsTableFilterComposer extends Composer<_$AppDatabase, $TagsTable> {
 
   ColumnFilters<int> get colorValue => $composableBuilder(
     column: $table.colorValue,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get addToNew => $composableBuilder(
+    column: $table.addToNew,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -46810,6 +46874,11 @@ class $$TagsTableOrderingComposer extends Composer<_$AppDatabase, $TagsTable> {
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<bool> get addToNew => $composableBuilder(
+    column: $table.addToNew,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$ModesTableOrderingComposer get modeId {
     final $$ModesTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -46853,6 +46922,9 @@ class $$TagsTableAnnotationComposer
     column: $table.colorValue,
     builder: (column) => column,
   );
+
+  GeneratedColumn<bool> get addToNew =>
+      $composableBuilder(column: $table.addToNew, builder: (column) => column);
 
   $$ModesTableAnnotationComposer get modeId {
     final $$ModesTableAnnotationComposer composer = $composerBuilder(
@@ -47071,11 +47143,13 @@ class $$TagsTableTableManager
                 Value<String> name = const Value.absent(),
                 Value<int> colorValue = const Value.absent(),
                 Value<int?> modeId = const Value.absent(),
+                Value<bool> addToNew = const Value.absent(),
               }) => TagsCompanion(
                 id: id,
                 name: name,
                 colorValue: colorValue,
                 modeId: modeId,
+                addToNew: addToNew,
               ),
           createCompanionCallback:
               ({
@@ -47083,11 +47157,13 @@ class $$TagsTableTableManager
                 required String name,
                 required int colorValue,
                 Value<int?> modeId = const Value.absent(),
+                Value<bool> addToNew = const Value.absent(),
               }) => TagsCompanion.insert(
                 id: id,
                 name: name,
                 colorValue: colorValue,
                 modeId: modeId,
+                addToNew: addToNew,
               ),
           withReferenceMapper: (p0) => p0
               .map(
@@ -56976,6 +57052,7 @@ typedef $$TransactionTemplateTagsTableProcessedTableManager =
       TransactionTemplateTagRow,
       PrefetchHooks Function({bool templateId, bool tagId})
     >;
+
 class $AppDatabaseManager {
   final _$AppDatabase _db;
   $AppDatabaseManager(this._db);
