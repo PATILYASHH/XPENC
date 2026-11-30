@@ -3,8 +3,10 @@ import 'package:drift_flutter/drift_flutter.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 
 import '../core/budget_cycle.dart';
+import '../core/routing/bottom_nav_layout.dart';
 import '../core/connector/shared/shared_merge.dart';
 import '../core/connector/shared/shared_snapshot.dart';
+import '../core/country_features.dart';
 import '../core/currency.dart';
 import '../core/group_split_math.dart';
 import '../core/loan_amortization.dart';
@@ -13,6 +15,7 @@ import '../core/platform/stored_images.dart';
 import '../core/security/passcode.dart';
 import '../core/security/totp.dart';
 import '../core/security/unlock_method.dart';
+import '../core/smart_tags.dart';
 import '../features/message_capture/parser/bank_message.dart';
 import '../features/message_capture/parser/message_parser.dart';
 import 'currency_conversion.dart';
@@ -185,6 +188,25 @@ String? _statementNote(TransactionRow t, String? personName) {
   return note;
 }
 
+/// The levels a budget alerts at (GitHub #186) — see [Budgets.alertLevels].
+extension BudgetAlertLevels on BudgetRow {
+  /// Ascending percents; a budget from before #186 has its one level.
+  List<int> get alertLevelsPct =>
+      parseBudgetAlertLevels(alertLevels) ?? [alertThresholdPct];
+}
+
+/// [Budgets.alertLevels] as numbers: null when not stored, dropping anything
+/// that isn't a percent from 1 to 100.
+List<int>? parseBudgetAlertLevels(String? stored) {
+  if (stored == null) return null;
+  final levels = <int>{};
+  for (final part in stored.split(',')) {
+    final level = int.tryParse(part.trim());
+    if (level != null && level >= 1 && level <= 100) levels.add(level);
+  }
+  return levels.toList()..sort();
+}
+
 @DriftDatabase(
   tables: [
     Accounts,
@@ -232,27 +254,9 @@ String? _statementNote(TransactionRow t, String? personName) {
     CategoryTemplateItems,
     TransactionTemplates,
     TransactionTemplateTags,
+    AiMemories,
   ],
 )
-/// The levels a budget alerts at (GitHub #186) — see [Budgets.alertLevels].
-extension BudgetAlertLevels on BudgetRow {
-  /// Ascending percents; a budget from before #186 has its one level.
-  List<int> get alertLevelsPct =>
-      parseBudgetAlertLevels(alertLevels) ?? [alertThresholdPct];
-}
-
-/// [Budgets.alertLevels] as numbers: null when not stored, dropping anything
-/// that isn't a percent from 1 to 100.
-List<int>? parseBudgetAlertLevels(String? stored) {
-  if (stored == null) return null;
-  final levels = <int>{};
-  for (final part in stored.split(',')) {
-    final level = int.tryParse(part.trim());
-    if (level != null && level >= 1 && level <= 100) levels.add(level);
-  }
-  return levels.toList()..sort();
-}
-
 class AppDatabase extends _$AppDatabase {
   // The SQLite filename, NOT a brand. It survived the rename to XPENC on
   // purpose: it is a persistence key no user ever sees, and renaming it would
@@ -283,7 +287,7 @@ class AppDatabase extends _$AppDatabase {
       );
 
   @override
-  int get schemaVersion => 95;
+  int get schemaVersion => 101;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -936,6 +940,34 @@ class AppDatabase extends _$AppDatabase {
         // The interface language (#191); null follows the phone.
         await _addColumnIfMissing(m, settings, settings.languageCode);
       }
+      if (from < 96) {
+        // Local AI's memory.
+        await m.createTable(aiMemories);
+      }
+      if (from < 97) {
+        // A capture card read by Local AI.
+        await _addColumnIfMissing(m, pendingTxns, pendingTxns.aiRead);
+      }
+      if (from < 98) {
+        // An account can be taken off Add Transaction's account strip.
+        await _addColumnIfMissing(m, accounts, accounts.showOnAddPage);
+      }
+      if (from < 99) {
+        // Each Dashboard widget's own options (hold a widget to edit).
+        await _addColumnIfMissing(
+          m,
+          settings,
+          settings.dashboardWidgetOptions,
+        );
+      }
+      if (from < 100) {
+        // Where the user lives — country-specific defaults and voice add.
+        await _addColumnIfMissing(m, settings, settings.countryCode);
+      }
+      if (from < 101) {
+        // Send dues to PLANR, through Connector.
+        await _addColumnIfMissing(m, settings, settings.shareDuesWithPlanr);
+      }
     },
     beforeOpen: (details) async {
       await customStatement('PRAGMA foreign_keys = ON');
@@ -958,6 +990,8 @@ class AppDatabase extends _$AppDatabase {
       // `listId` to import (see `importAll`), which reintroduces the
       // exact orphaned shape the v17 migration repairs.
       await backfillShoppingListIds();
+      // And loans: a pre-1.6.5 backup has no `loanDetails` to import.
+      await repairLoansWithoutDetails();
     },
   );
 
@@ -1182,6 +1216,49 @@ class AppDatabase extends _$AppDatabase {
     // one ledger that now holds every movement.
     await recalculateBalances();
     return entries.length;
+  }
+
+  /// Gives a loan account that has lost its [LoanDetails] row a basic one
+  /// back (no rate, so EMIs post without an interest split until the loan
+  /// is edited). The Loans tab lists loans by that row, so without it a
+  /// loan still counts on the Dashboard and in Accounts but is missing from
+  /// Loans. Backups exported before 1.6.5 left `loanDetails` out, so
+  /// restoring one, by hand or through Connector, brought every loan's
+  /// account back without its row.
+  ///
+  /// The EMI and category come from an Auto rule paying into the loan, if
+  /// there is one. The start date is left empty, which falls back to the
+  /// account's creation date, as for any loan saved without a date.
+  ///
+  /// **Idempotent**, and run on every open (see `beforeOpen`) and after
+  /// every import, for the same reason as [backfillShoppingListIds].
+  Future<int> repairLoansWithoutDetails() async {
+    final loans = await (select(
+      accounts,
+    )..where((a) => a.type.equalsValue(AccountType.loan))).get();
+    if (loans.isEmpty) return 0;
+    final tracked = {
+      for (final d in await select(loanDetails).get()) d.accountId,
+    };
+    var repaired = 0;
+    for (final loan in loans) {
+      if (tracked.contains(loan.id)) continue;
+      final rule =
+          await (select(recurringRules)
+                ..where((r) => r.toAccountId.equals(loan.id))
+                ..orderBy([(r) => OrderingTerm(expression: r.id)])
+                ..limit(1))
+              .getSingleOrNull();
+      await into(loanDetails).insert(
+        LoanDetailsCompanion.insert(
+          accountId: Value(loan.id),
+          categoryId: Value(rule?.categoryId),
+          emiAmount: Value(rule?.amount),
+        ),
+      );
+      repaired++;
+    }
+    return repaired;
   }
 
   /// v16 -> v17: a shopping item made before named lists existed has no
@@ -1428,6 +1505,9 @@ class AppDatabase extends _$AppDatabase {
   /// expenses, so "Clear all data" died on `DELETE FROM categories`.
   @visibleForTesting
   List<TableInfo> get ledgerTablesChildrenFirst => [
+    // What the user told Local AI to remember is about them, so starting
+    // fresh forgets it too. Nothing points at it.
+    aiMemories,
     budgetAlerts,
     pendingTxns,
     merchantRules,
@@ -2326,6 +2406,26 @@ class AppDatabase extends _$AppDatabase {
     await (delete(tags)..where((t) => t.id.equals(id))).go();
   });
 
+  /// Bulk move: every transaction in [transactionIds] swaps tag [fromTagId]
+  /// for [toTagId] (kept just once if it already had it). Goes through
+  /// [setTransactionTags], so a smart target resolves for each date and a
+  /// person entry's mirror follows. Returns how many transactions moved.
+  Future<int> moveTransactionsToTag({
+    required Set<int> transactionIds,
+    required int fromTagId,
+    required int toTagId,
+  }) => transaction(() async {
+    if (fromTagId == toTagId) return 0;
+    var moved = 0;
+    for (final id in transactionIds) {
+      final current = (await tagIdsForTransaction(id)).toSet();
+      if (!current.remove(fromTagId)) continue;
+      await setTransactionTags(id, {...current, toTagId});
+      moved++;
+    }
+    return moved;
+  });
+
   /// Every tag link, across every transaction — composed with [watchTags] by
   /// the provider layer to build a `transactionId -> tags` map without a
   /// query per row.
@@ -2346,14 +2446,102 @@ class AppDatabase extends _$AppDatabase {
   /// A person entry's ledger row carries a mirror of the entry's own tags
   /// (see [PersonEntryTags]); tagging it from Transactions updates the
   /// entry too, so the two never disagree.
+  ///
+  /// A smart tag in [tagIds] lands as the plain tag it reads on the
+  /// transaction's date (see [resolveSmartTags]).
   Future<void> setTransactionTags(int transactionId, Set<int> tagIds) {
     return transaction(() async {
-      await _writeTransactionTags(transactionId, tagIds);
+      final row = await transactionById(transactionId);
+      final resolved = row == null
+          ? tagIds
+          : await resolveSmartTags(tagIds, row.date);
+      await _writeTransactionTags(transactionId, resolved);
       final entry = await (select(
         personEntries,
       )..where((e) => e.transactionId.equals(transactionId))).getSingleOrNull();
-      if (entry != null) await _writePersonEntryTags(entry.id, tagIds);
+      if (entry != null) await _writePersonEntryTags(entry.id, resolved);
     });
+  }
+
+  /// [tagIds] with each smart tag (GitHub #189, see [SmartTags]) swapped for
+  /// the plain tag its pattern reads on [date]. An existing tag of that name
+  /// is reused whatever its case, so a hand-made "december" keeps getting
+  /// used; otherwise one is made in the smart tag's colour and mode. Smart
+  /// tags themselves never sit on a transaction or person entry.
+  Future<Set<int>> resolveSmartTags(Set<int> tagIds, DateTime date) async {
+    if (tagIds.isEmpty) return tagIds;
+    final all = [...await select(tags).get()];
+    final byId = {for (final t in all) t.id: t};
+    final out = <int>{};
+    for (final id in tagIds) {
+      final tag = byId[id];
+      if (tag == null || !SmartTags.isSmart(tag.name)) {
+        out.add(id);
+        continue;
+      }
+      final name = SmartTags.resolve(tag.name, date);
+      final lower = name.toLowerCase();
+      final existing = all
+          .where((t) => t.name.toLowerCase() == lower)
+          .firstOrNull;
+      if (existing != null) {
+        out.add(existing.id);
+        continue;
+      }
+      final newId = await into(tags).insert(
+        TagsCompanion.insert(
+          name: name,
+          colorValue: tag.colorValue,
+          modeId: Value(tag.modeId),
+        ),
+      );
+      all.add(
+        TagRow(
+          id: newId,
+          name: name,
+          colorValue: tag.colorValue,
+          modeId: tag.modeId,
+        ),
+      );
+      out.add(newId);
+    }
+    return out;
+  }
+
+  /// The reverse of [resolveSmartTags], for something meant to be reused:
+  /// a plain tag that a smart tag reads as on [date] becomes that smart tag
+  /// again — "December" on a December transaction saved as a template goes
+  /// back to "{month}", so the template keeps following the date. Only
+  /// smart tags offered in [modeId] (everyday ones, or that mode's own)
+  /// are considered.
+  Future<Set<int>> _smartenTagIds(
+    Iterable<int> tagIds,
+    DateTime date, {
+    int? modeId,
+  }) async {
+    final all = await select(tags).get();
+    final byId = {for (final t in all) t.id: t};
+    final smart = [
+      for (final t in all)
+        if (SmartTags.isSmart(t.name) &&
+            (t.modeId == null || t.modeId == modeId))
+          t,
+    ]..sort((a, b) => a.id.compareTo(b.id));
+    return {
+      for (final id in tagIds)
+        if (byId[id] case final tag?)
+          smart
+                  .where(
+                    (s) =>
+                        SmartTags.resolve(s.name, date).toLowerCase() ==
+                        tag.name.toLowerCase(),
+                  )
+                  .firstOrNull
+                  ?.id ??
+              id
+        else
+          id,
+    };
   }
 
   Future<void> _writeTransactionTags(int transactionId, Set<int> tagIds) async {
@@ -2382,14 +2570,21 @@ class AppDatabase extends _$AppDatabase {
   }
 
   /// Tags on [entryId], and on its linked ledger row when it moved money.
+  /// Smart tags resolve against the entry's date.
   Future<void> _tagPersonEntry(
     int entryId,
     int? transactionId,
     Set<int> tagIds,
   ) async {
-    await _writePersonEntryTags(entryId, tagIds);
+    final entry = await (select(
+      personEntries,
+    )..where((e) => e.id.equals(entryId))).getSingleOrNull();
+    final resolved = entry == null
+        ? tagIds
+        : await resolveSmartTags(tagIds, entry.date);
+    await _writePersonEntryTags(entryId, resolved);
     if (transactionId != null) {
-      await _writeTransactionTags(transactionId, tagIds);
+      await _writeTransactionTags(transactionId, resolved);
     }
   }
 
@@ -2521,7 +2716,13 @@ class AppDatabase extends _$AppDatabase {
       );
     }
 
-    final tagIds = await tagIdsForTransaction(transactionId);
+    // A date tag a smart tag made goes back to being that smart tag, so the
+    // template keeps following the date (GitHub #189).
+    final tagIds = await _smartenTagIds(
+      await tagIdsForTransaction(transactionId),
+      row.date,
+      modeId: modeId,
+    );
     return transaction(() async {
       final id = await into(transactionTemplates).insert(
         TransactionTemplatesCompanion.insert(
@@ -2545,12 +2746,118 @@ class AppDatabase extends _$AppDatabase {
     });
   }
 
+  /// Rewrites a saved template in place (GitHub #205) — name, type, amount,
+  /// accounts, category, payee, note and tags — so changing one no longer
+  /// means deleting it and saving a new one from a transaction. Its mode
+  /// and creation date stay as they were. Refuses what [AddTransactionScreen]
+  /// would refuse for a real transaction: a transfer without two different
+  /// accounts, or a negative amount.
+  Future<void> updateTransactionTemplate({
+    required int id,
+    required String name,
+    required TxType type,
+    required Money amount,
+    required int accountId,
+    int? toAccountId,
+    int? categoryId,
+    String? note,
+    String? payee,
+    Iterable<int> tagIds = const [],
+  }) async {
+    final cleanName = name.trim();
+    if (cleanName.isEmpty) {
+      throw ArgumentError(tr('Give the template a name.'));
+    }
+    if (type != TxType.expense &&
+        type != TxType.income &&
+        type != TxType.transfer) {
+      throw ArgumentError(tr("This can't be turned into a template."));
+    }
+    final isTransfer = type == TxType.transfer;
+    if (isTransfer ? !amount.isPositive : amount.isNegative) {
+      throw ArgumentError(tr('Enter a valid amount'));
+    }
+    if (isTransfer && (toAccountId == null || toAccountId == accountId)) {
+      throw ArgumentError(
+        tr('Transfer must be between two different accounts'),
+      );
+    }
+    String? clean(String? s, [int? max]) {
+      final t = s?.trim();
+      if (t == null || t.isEmpty) return null;
+      return max != null && t.length > max ? t.substring(0, max) : t;
+    }
+
+    await transaction(() async {
+      final updated =
+          await (update(
+            transactionTemplates,
+          )..where((t) => t.id.equals(id))).write(
+            TransactionTemplatesCompanion(
+              name: Value(
+                cleanName.length > 60 ? cleanName.substring(0, 60) : cleanName,
+              ),
+              type: Value(type),
+              amount: Value(amount),
+              accountId: Value(accountId),
+              toAccountId: Value(isTransfer ? toAccountId : null),
+              categoryId: Value(isTransfer ? null : categoryId),
+              note: Value(clean(note)),
+              payee: Value(isTransfer ? null : clean(payee, 80)),
+            ),
+          );
+      if (updated == 0) throw ArgumentError(tr('Template not found'));
+      await (delete(
+        transactionTemplateTags,
+      )..where((t) => t.templateId.equals(id))).go();
+      for (final tagId in tagIds.toSet()) {
+        await into(transactionTemplateTags).insert(
+          TransactionTemplateTagsCompanion.insert(templateId: id, tagId: tagId),
+        );
+      }
+    });
+  }
+
   Future<void> deleteTransactionTemplate(int id) => transaction(() async {
     await (delete(
       transactionTemplateTags,
     )..where((t) => t.templateId.equals(id))).go();
     await (delete(transactionTemplates)..where((t) => t.id.equals(id))).go();
   });
+
+  // ── Local AI memory ──────────────────────────────────────────────────────
+  //
+  // What the user wants Local AI to keep in mind (see [AiMemories]). Written
+  // only by the user — from AI Memory, or by tapping "Save to memory" — and
+  // read into every AI prompt.
+
+  Stream<List<AiMemoryRow>> watchAiMemories() =>
+      (select(aiMemories)..orderBy([
+            (m) => OrderingTerm(expression: m.createdAt),
+            (m) => OrderingTerm(expression: m.id),
+          ]))
+          .watch();
+
+  Future<int> addAiMemory(String content) => into(
+    aiMemories,
+  ).insert(AiMemoriesCompanion.insert(content: _aiMemoryText(content)));
+
+  Future<void> updateAiMemory(int id, String content) =>
+      (update(aiMemories)..where((m) => m.id.equals(id))).write(
+        AiMemoriesCompanion(content: Value(_aiMemoryText(content))),
+      );
+
+  Future<void> deleteAiMemory(int id) =>
+      (delete(aiMemories)..where((m) => m.id.equals(id))).go();
+
+  /// "Forget everything" in AI Memory.
+  Future<void> clearAiMemories() => delete(aiMemories).go();
+
+  static String _aiMemoryText(String content) {
+    final text = content.trim();
+    if (text.isEmpty) throw ArgumentError(tr('Write something to remember.'));
+    return text.length > 300 ? text.substring(0, 300).trimRight() : text;
+  }
 
   // ── Savings goals ────────────────────────────────────────────────────────
   //
@@ -3929,6 +4236,13 @@ class AppDatabase extends _$AppDatabase {
         ),
       );
 
+  /// Puts [id] on Add Transaction's account strip, or takes it off — see
+  /// [Accounts.showOnAddPage].
+  Future<void> setAccountShownOnAddPage(int id, bool shown) =>
+      (update(accounts)..where((a) => a.id.equals(id))).write(
+        AccountsCompanion(showOnAddPage: Value(shown)),
+      );
+
   /// Flips whether [id]'s balance counts toward [watchNetWorth] — the toggle
   /// behind Settings > Customize Dashboard.
   Future<void> setAccountIncludeInNetWorth(int id, bool value) =>
@@ -4392,10 +4706,25 @@ class AppDatabase extends _$AppDatabase {
   /// no reminder or merchant rule naming it. Returns whether deleting it
   /// also auto-disabled Ready to Assign (it was the last pool account) — see
   /// [_maybeAutoDisableRta].
+  ///
+  /// A goal or loan takes the Auto rules that pay into it along with it —
+  /// the loan editor's "Auto-pay EMI" is made in the same transaction as the
+  /// loan, and a rule with nowhere to pay has no use. With no history, none
+  /// of them has ever posted.
+  ///
+  /// Each check reads at most one row: two reminders (or rules, or
+  /// templates) on one account must still refuse with a message, not throw
+  /// `getSingleOrNull`'s "too many elements" past the screen's catch.
   Future<bool> deleteAccount(int id) async {
-    final linkedCard = await (select(
+    final account = await (select(
       accounts,
-    )..where((a) => a.linkedAccountId.equals(id))).getSingleOrNull();
+    )..where((a) => a.id.equals(id))).getSingleOrNull();
+    final takesIncomingRules =
+        account?.type == AccountType.goal || account?.type == AccountType.loan;
+    final linkedCard = await (select(accounts)
+          ..where((a) => a.linkedAccountId.equals(id))
+          ..limit(1))
+        .getSingleOrNull();
     if (linkedCard != null) {
       throw ArgumentError(
         tr('"{0}" draws from this account. Remove that card '
@@ -4407,26 +4736,41 @@ class AppDatabase extends _$AppDatabase {
         tr('This account has transaction history — archive it instead.'),
       );
     }
-    final reminder = await (select(
-      reminders,
-    )..where((r) => r.accountId.equals(id))).getSingleOrNull();
+    final reminder = await (select(reminders)
+          ..where((r) => r.accountId.equals(id))
+          ..limit(1))
+        .getSingleOrNull();
     if (reminder != null) {
       throw ArgumentError(tr('A reminder still points at this account.'));
     }
-    final rule = await (select(
-      merchantRules,
-    )..where((r) => r.accountId.equals(id))).getSingleOrNull();
+    final rule = await (select(merchantRules)
+          ..where((r) => r.accountId.equals(id))
+          ..limit(1))
+        .getSingleOrNull();
     if (rule != null) {
       throw ArgumentError(tr('A merchant rule still points at this account.'));
     }
-    final recurring = await (select(
-      recurringRules,
-    )..where((r) => r.accountId.equals(id))).getSingleOrNull();
+    final recurring = await (select(recurringRules)
+          ..where((r) => r.accountId.equals(id))
+          ..limit(1))
+        .getSingleOrNull();
     if (recurring != null) {
       throw ArgumentError(
         tr('"{0}" auto-posts from this account. Delete that rule '
         'first.', [recurring.name]),
       );
+    }
+    if (!takesIncomingRules) {
+      final incoming = await (select(recurringRules)
+            ..where((r) => r.toAccountId.equals(id))
+            ..limit(1))
+          .getSingleOrNull();
+      if (incoming != null) {
+        throw ArgumentError(
+          tr('"{0}" auto-posts into this account. Delete that rule '
+          'first.', [incoming.name]),
+        );
+      }
     }
     final settingsRow = await getSettings();
     if (settingsRow.quickAddAccountId == id) {
@@ -4435,10 +4779,10 @@ class AppDatabase extends _$AppDatabase {
         'that in Settings first.'),
       );
     }
-    final template =
-        await (select(transactionTemplates)
-              ..where((t) => t.accountId.equals(id) | t.toAccountId.equals(id)))
-            .getSingleOrNull();
+    final template = await (select(transactionTemplates)
+          ..where((t) => t.accountId.equals(id) | t.toAccountId.equals(id))
+          ..limit(1))
+        .getSingleOrNull();
     if (template != null) {
       throw ArgumentError(
         tr('"{0}" template still points at this account. Delete '
@@ -4446,10 +4790,20 @@ class AppDatabase extends _$AppDatabase {
       );
     }
     return transaction(() async {
+      if (takesIncomingRules) {
+        final incoming = await (select(
+          recurringRules,
+        )..where((r) => r.toAccountId.equals(id))).get();
+        for (final r in incoming) {
+          await deleteRecurringRule(r.id);
+        }
+      }
       // A goal account's own target/deadline row has no reason to outlive
-      // it — nothing else ever references GoalDetails. Same for a credit
-      // card's statement-tracking row.
+      // it — nothing else ever references GoalDetails. Same for a loan's
+      // rate/EMI row and a credit card's statement-tracking row. Foreign
+      // keys are on: leaving any of them behind fails the delete itself.
       await (delete(goalDetails)..where((g) => g.accountId.equals(id))).go();
+      await (delete(loanDetails)..where((l) => l.accountId.equals(id))).go();
       await (delete(
         creditCardDetails,
       )..where((c) => c.accountId.equals(id))).go();
@@ -6349,6 +6703,8 @@ class AppDatabase extends _$AppDatabase {
     RawMessage msg,
     ParsedMessage parsed, {
     String? sourceImagePath,
+    // Read by Local AI rather than the parser — see [PendingTxns.aiRead].
+    bool aiRead = false,
   }) {
     return transaction(() async {
       final key = dedupeKeyFor(msg);
@@ -6379,6 +6735,7 @@ class AppDatabase extends _$AppDatabase {
           confidence: Value(parsed.confidence),
           matchedAccountId: Value(matched?.id),
           sourceImagePath: Value(sourceImagePath),
+          aiRead: Value(aiRead),
           status: Value(
             duplicate ? PendingStatus.duplicate : PendingStatus.pending,
           ),
@@ -6667,6 +7024,10 @@ class AppDatabase extends _$AppDatabase {
   Future<void> setNotificationsEnabled(bool enabled) => update(
     settings,
   ).write(SettingsCompanion(notificationsEnabled: Value(enabled)));
+
+  Future<void> setShareDuesWithPlanr(bool on) => update(
+    settings,
+  ).write(SettingsCompanion(shareDuesWithPlanr: Value(on)));
 
   Future<void> setNotificationQuickAddEnabled(bool enabled) => update(
     settings,
@@ -7226,6 +7587,25 @@ class AppDatabase extends _$AppDatabase {
 
   /// Sets the interface language (GitHub #191) — an `AppLanguage.code`, or
   /// null to follow the phone's own language.
+  /// Sets where the user lives and turns each country-specific payment
+  /// method on or off to suit it ([paymentDefaultsFor]) — UPI in India,
+  /// Venmo and Cash App in the US, and so on. The user can still flip any
+  /// of them afterwards in Settings → Payment methods. The parent currency
+  /// is left alone: changing it is its own step, with its own rates.
+  Future<void> setCountry(String code) {
+    final d = paymentDefaultsFor(code);
+    return update(settings).write(
+      SettingsCompanion(
+        countryCode: Value(code.toUpperCase()),
+        upiEnabled: Value(d.upi),
+        paypalEnabled: Value(d.paypal),
+        venmoEnabled: Value(d.venmo),
+        cashappEnabled: Value(d.cashapp),
+        revolutEnabled: Value(d.revolut),
+      ),
+    );
+  }
+
   Future<void> setLanguageCode(String? code) =>
       update(settings).write(SettingsCompanion(languageCode: Value(code)));
 
@@ -7255,6 +7635,18 @@ class AppDatabase extends _$AppDatabase {
     ).write(SettingsCompanion(bottomNavSlots: Value('$left,$right')));
   }
 
+  /// All four bottom-bar tab slots, left to right — see
+  /// `bottom_nav_layout.dart`. Each id once, More always among them.
+  Future<void> setBottomNavLayout(List<String> ids) async {
+    final problem = bottomNavLayoutProblem(ids);
+    if (problem != null) {
+      throw ArgumentError(tr('Unknown bottom-nav item.'));
+    }
+    await update(
+      settings,
+    ).write(SettingsCompanion(bottomNavSlots: Value(ids.join(','))));
+  }
+
   /// The Dashboard's widget order and visibility, already encoded — see
   /// [Settings.dashboardLayout]. Only the shape is checked here; an id this
   /// version doesn't know is dropped when the layout is read.
@@ -7271,6 +7663,20 @@ class AppDatabase extends _$AppDatabase {
     await update(
       settings,
     ).write(SettingsCompanion(dashboardLayout: Value(encoded)));
+  }
+
+  /// Every Dashboard widget's options, already encoded — see
+  /// [Settings.dashboardWidgetOptions]. Only the shape is checked here; a
+  /// widget, key or value this version doesn't know is ignored when read.
+  Future<void> setDashboardWidgetOptions(String encoded) async {
+    final valid = RegExp(r'^[a-zA-Z]+\.[a-zA-Z]+=[a-zA-Z0-9]+$');
+    final items = encoded.isEmpty ? const <String>[] : encoded.split(',');
+    if (items.any((item) => !valid.hasMatch(item))) {
+      throw ArgumentError(tr('Unknown dashboard widget option.'));
+    }
+    await update(
+      settings,
+    ).write(SettingsCompanion(dashboardWidgetOptions: Value(encoded)));
   }
 
   Future<void> setDashboardAccountsStyle(DashboardAccountsStyle style) =>
@@ -7321,7 +7727,8 @@ class AppDatabase extends _$AppDatabase {
     if (filled.toSet().length != filled.length) {
       throw ArgumentError(tr('The same quick action is in two slots.'));
     }
-    final valid = RegExp(r'^([a-z0-9-]+|template:\d+)$');
+    // Mixed case: calculator ids carry the enum name (`calc-incomeTax`).
+    final valid = RegExp(r'^([a-zA-Z0-9-]+|template:\d+)$');
     if (filled.any((id) => !valid.hasMatch(id))) {
       throw ArgumentError(tr('Unknown hold-menu item.'));
     }
@@ -7745,30 +8152,16 @@ class AppDatabase extends _$AppDatabase {
     }
   });
 
-  /// GitHub #162 — permanently removes an archived category that nothing
-  /// has ever used: one made by mistake. Archive stays the normal path
-  /// ([archiveCategory]); deleting a category that past transactions,
-  /// budgets or rules still name would orphan them and break old reports,
-  /// so this refuses — with a user-facing reason — whenever anything does.
-  /// Only archived categories, so it's always a deliberate second step.
+  /// GitHub #162 — permanently removes a category that nothing uses: one
+  /// made by mistake, or one emptied with [moveTransactionsToCategory].
+  /// Live or archived alike — an empty category needn't be archived first.
+  /// Deleting a category that past transactions, budgets or rules still
+  /// name would orphan them and break old reports, so this refuses — with a
+  /// user-facing reason ([categoryDeleteBlocker]) — whenever anything does.
   Future<void> deleteCategory(int id) => transaction(() async {
     final self = await categoryById(id);
     if (self == null) return;
-    if (!self.isArchived) {
-      throw ArgumentError(tr('Archive this category before deleting it.'));
-    }
-    final child =
-        await (select(categories)
-              ..where((c) => c.parentId.equals(id))
-              ..limit(1))
-            .getSingleOrNull();
-    if (child != null) {
-      throw ArgumentError(
-        tr('It still has subcategories (like "{0}"). Delete those '
-        'first.', [child.name]),
-      );
-    }
-    final reason = await _categoryInUseReason(id);
+    final reason = await categoryDeleteBlocker(id);
     if (reason != null) throw ArgumentError(reason);
     // A mode offering it (or capping it) is a setting, not a use — that
     // just goes; a planned cost keeps its amount, minus the category.
@@ -7780,6 +8173,22 @@ class AppDatabase extends _$AppDatabase {
         .write(const ModePlannedCostsCompanion(categoryId: Value(null)));
     await (delete(categories)..where((c) => c.id.equals(id))).go();
   });
+
+  /// Why [deleteCategory] would refuse [id] — a subcategory under it, or
+  /// anything still using it — or null when it can go. The UI asks first so
+  /// it only deletes a category that's really empty.
+  Future<String?> categoryDeleteBlocker(int id) async {
+    final child =
+        await (select(categories)
+              ..where((c) => c.parentId.equals(id))
+              ..limit(1))
+            .getSingleOrNull();
+    if (child != null) {
+      return tr('It still has subcategories (like "{0}"). Delete those '
+          'first.', [child.name]);
+    }
+    return _categoryInUseReason(id);
+  }
 
   /// Why [deleteCategory] must refuse [id], or null when nothing points at
   /// it. Covers every table with a `references(Categories, #id)` column —
@@ -7840,6 +8249,76 @@ class AppDatabase extends _$AppDatabase {
     }
     return null;
   }
+
+  /// Bulk move: every transaction in [transactionIds] that sits in one of
+  /// [fromCategoryIds] — directly, or through a split leg — goes to
+  /// [toCategoryId] instead. A category page passes itself plus its
+  /// subcategories as [fromCategoryIds], so a parent's page can move a line
+  /// that lives in a subcategory. A person entry that owns the ledger row
+  /// follows, so the two never disagree. Only the category changes: amounts,
+  /// accounts and balances are untouched. Returns how many transactions
+  /// moved.
+  Future<int> moveTransactionsToCategory({
+    required Set<int> transactionIds,
+    required Set<int> fromCategoryIds,
+    required int toCategoryId,
+  }) => transaction(() async {
+    if (transactionIds.isEmpty || fromCategoryIds.isEmpty) return 0;
+    final target = await categoryById(toCategoryId);
+    if (target == null) {
+      throw ArgumentError(tr('That category no longer exists.'));
+    }
+    final from = await (select(
+      categories,
+    )..where((c) => c.id.isIn(fromCategoryIds))).get();
+    if (from.any((c) => c.kind != target.kind)) {
+      throw ArgumentError(
+        tr('Move money-out to a money-out category, and money-in to '
+            'money-in.'),
+      );
+    }
+    final now = DateTime.now();
+    final moved = <int>{};
+    final direct = await (select(transactions)..where(
+          (t) =>
+              t.id.isIn(transactionIds) & t.categoryId.isIn(fromCategoryIds),
+        ))
+        .get();
+    if (direct.isNotEmpty) {
+      await (update(transactions)
+            ..where((t) => t.id.isIn([for (final t in direct) t.id])))
+          .write(
+            TransactionsCompanion(
+              categoryId: Value(toCategoryId),
+              updatedAt: Value(now),
+            ),
+          );
+      moved.addAll(direct.map((t) => t.id));
+    }
+    final legs = await (select(transactionSplits)..where(
+          (s) =>
+              s.transactionId.isIn(transactionIds) &
+              s.categoryId.isIn(fromCategoryIds),
+        ))
+        .get();
+    if (legs.isNotEmpty) {
+      await (update(transactionSplits)
+            ..where((s) => s.id.isIn([for (final s in legs) s.id])))
+          .write(TransactionSplitsCompanion(categoryId: Value(toCategoryId)));
+      final split = {for (final s in legs) s.transactionId};
+      await (update(transactions)..where((t) => t.id.isIn(split))).write(
+        TransactionsCompanion(updatedAt: Value(now)),
+      );
+      moved.addAll(split);
+    }
+    await (update(personEntries)..where(
+          (e) =>
+              e.transactionId.isIn(transactionIds) &
+              e.categoryId.isIn(fromCategoryIds),
+        ))
+        .write(PersonEntriesCompanion(categoryId: Value(toCategoryId)));
+    return moved.length;
+  });
 
   Future<int> countTransactionsForCategory(int categoryId) async {
     final rows = await (select(
@@ -8607,6 +9086,7 @@ class AppDatabase extends _$AppDatabase {
       // and resets the budget-alert dedupe (re-firing alerts already seen).
       'pendingTxns': (await select(pendingTxns).get()).map(m).toList(),
       'budgetAlerts': (await select(budgetAlerts).get()).map(m).toList(),
+      'aiMemories': (await select(aiMemories).get()).map(m).toList(),
       'settings': (await select(
         settings,
       ).get()).map(m).map(_withoutDeviceLock).toList(),
@@ -8811,6 +9291,8 @@ class AppDatabase extends _$AppDatabase {
       // An older backup simply has no rows for them — `rows()` yields nothing.
       await load(pendingTxns, 'pendingTxns');
       await load(budgetAlerts, 'budgetAlerts');
+      // Local AI's memory; nothing to point at. An older backup has none.
+      await load(aiMemories, 'aiMemories');
       // Both reference transactions/categories/tags, so they come after all
       // three are loaded.
       await load(transactionTags, 'transactionTags');
@@ -8845,6 +9327,8 @@ class AppDatabase extends _$AppDatabase {
 
     // The cache is only as good as the ledger it was built from.
     await recalculateBalances();
+    // A backup from before 1.6.5 carries loan accounts but no loan rows.
+    await repairLoansWithoutDetails();
 
     if ((await select(settings).get()).isEmpty) {
       await into(settings).insert(const SettingsCompanion());

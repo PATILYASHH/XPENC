@@ -23,6 +23,7 @@ import 'package:xpenc/features/guide/guide_data.dart';
 import 'package:xpenc/features/guide/guide_screen.dart';
 import 'package:xpenc/features/message_capture/message_capture_screen.dart';
 import 'package:xpenc/features/message_capture/review_inbox_screen.dart';
+import 'package:xpenc/features/message_capture/share_intake.dart';
 import 'package:xpenc/features/more/more_screen.dart';
 import 'package:xpenc/features/onboarding/onboarding_screen.dart';
 import 'package:xpenc/features/reports/account_report_modules.dart';
@@ -30,6 +31,7 @@ import 'package:xpenc/features/reports/account_reports_screen.dart';
 import 'package:xpenc/features/reports/stats_modules.dart';
 import 'package:xpenc/features/reports/stats_screen.dart';
 import 'package:xpenc/features/reports/xpenc_score_screen.dart';
+import 'package:xpenc/features/savings/archived_goals_loans_screen.dart';
 import 'package:xpenc/features/savings/savings_goal_detail_screen.dart';
 import 'package:xpenc/features/savings/savings_goals_screen.dart';
 import 'package:xpenc/features/settings/general_settings_screen.dart';
@@ -235,10 +237,21 @@ void main() {
     await unmount(tester);
   });
 
-  testWidgets('Categories renders both tabs', (tester) async {
+  testWidgets('Categories & Tags renders its three tabs, the Tags one too', (
+    tester,
+  ) async {
     await pump(tester, const CategoriesScreen());
     expect(tester.takeException(), isNull);
-    expect(find.text('Categories'), findsWidgets);
+    expect(find.text('Categories & Tags'), findsOneWidget);
+    for (final tab in ['Money out', 'Money in', 'Tags']) {
+      expect(find.widgetWithText(Tab, tab), findsOneWidget);
+    }
+    expect(find.byTooltip('Archived categories'), findsOneWidget);
+    await tester.tap(find.widgetWithText(Tab, 'Tags'));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Tag groups'), findsOneWidget);
+    expect(find.byTooltip('New tag'), findsOneWidget);
+    expect(tester.takeException(), isNull);
     await unmount(tester);
   });
 
@@ -385,6 +398,70 @@ void main() {
     await pump(tester, const ArchivedAutoRulesScreen());
     expect(tester.takeException(), isNull);
     expect(find.text('No paused auto rules.'), findsOneWidget);
+    await unmount(tester);
+  });
+
+  testWidgets('Archived goals & loans lists only archived goals and loans, '
+      'and Restore brings one back', (tester) async {
+    late int goalId;
+    await tester.runAsync(() async {
+      goalId = await db.addGoal(
+        name: 'Old Bike',
+        targetAmount: Money.fromRupees(50000),
+        colorValue: 0xFF16A34A,
+        iconKey: 'travel',
+      );
+      final loanId = await db.addLoan(
+        name: 'Car loan',
+        principal: Money.fromRupees(300000),
+        colorValue: 0xFF2563EB,
+        iconKey: 'bank',
+      );
+      await db.addGoal(
+        name: 'Active Trip',
+        targetAmount: Money.fromRupees(20000),
+        colorValue: 0xFF16A34A,
+        iconKey: 'travel',
+      );
+      final cash = (await db.watchAccounts().first)
+          .firstWhere((a) => a.type == AccountType.cash);
+      await db.archiveAccount(goalId);
+      await db.archiveAccount(loanId);
+      // An archived plain account belongs to Archived accounts, not here.
+      await db.archiveAccount(cash.id);
+    });
+    await pump(tester, const ArchivedGoalsLoansScreen());
+    expect(tester.takeException(), isNull);
+    expect(find.text('Old Bike'), findsOneWidget);
+    expect(find.text('Car loan'), findsOneWidget);
+    expect(find.text('Active Trip'), findsNothing);
+    expect(find.text('Cash'), findsNothing);
+    expect(find.text('GOALS'), findsOneWidget);
+    expect(find.text('LOANS'), findsOneWidget);
+
+    await tester.tap(find.text('Restore').first);
+    await tester.pump();
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 200)),
+    );
+
+    late bool archived;
+    await tester.runAsync(() async {
+      archived = (await db.watchArchivedAccounts().first).any(
+        (a) => a.id == goalId,
+      );
+    });
+    expect(archived, isFalse, reason: 'Restore must unarchive the goal');
+
+    await tester.pump();
+    expect(find.text('Old Bike'), findsNothing);
+    await unmount(tester);
+  });
+
+  testWidgets('Archived goals & loans renders empty', (tester) async {
+    await pump(tester, const ArchivedGoalsLoansScreen());
+    expect(tester.takeException(), isNull);
+    expect(find.text('No archived goals or loans.'), findsOneWidget);
     await unmount(tester);
   });
 
@@ -1030,6 +1107,33 @@ void main() {
     await unmount(tester);
   });
 
+  testWidgets("More groups Everyday and Plan & Automate, and leaves out "
+      "what the bottom bar's tabs already reach", (tester) async {
+    // The default bar: Dashboard · Transactions · Persons · More.
+    await pump(tester, const MoreScreen());
+    expect(find.text('EVERYDAY'), findsOneWidget);
+    expect(find.text('PLAN & AUTOMATE'), findsOneWidget);
+    expect(find.text('Accounts'), findsOneWidget);
+    expect(find.text('Transactions'), findsNothing);
+    expect(find.text('Persons'), findsNothing);
+    await tester.scrollUntilVisible(find.text('Categories & Tags'), 240);
+    expect(find.text('Tags'), findsNothing);
+    await unmount(tester);
+
+    // Accounts and Stats on the bar instead: they go, the others come back.
+    await tester.runAsync(
+      () => db.setBottomNavLayout(['dashboard', 'accounts', 'stats', 'more']),
+    );
+    await pump(tester, const MoreScreen());
+    expect(find.text('Transactions'), findsOneWidget);
+    expect(find.text('Persons'), findsOneWidget);
+    expect(find.text('Accounts'), findsNothing);
+    await tester.scrollUntilVisible(find.text('Calculations'), 240);
+    expect(find.text('Stats'), findsNothing);
+    expect(tester.takeException(), isNull);
+    await unmount(tester);
+  });
+
   testWidgets('More hub renders every tile in cards layout', (tester) async {
     await db.setMoreScreenViewMode(MoreScreenViewMode.cards);
     await pump(tester, const MoreScreen());
@@ -1348,6 +1452,33 @@ void main() {
   testWidgets('Review Inbox renders empty', (tester) async {
     await pump(tester, const ReviewInboxScreen());
     expect(tester.takeException(), isNull);
+    await unmount(tester);
+  });
+
+  testWidgets('Categorise preselects the category remembered for a payee', (
+    tester,
+  ) async {
+    await tester.runAsync(() async {
+      await ShareIntakeService(db: db).ingest(
+        'Rs.500.00 debited from A/c XX1234 at SWIGGY on 09-07-26.',
+      );
+      final food = (await db.watchCategories(CategoryKind.expense).first)
+          .firstWhere((c) => c.name == 'Food');
+      await db.upsertMerchantRule(pattern: 'SWIGGY', categoryId: food.id);
+    });
+    await pump(tester, const ReviewInboxScreen());
+    await tester.tap(find.text('Categorise'));
+    for (var i = 0; i < 4; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 100)),
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(tester.takeException(), isNull);
+    expect(
+      find.text('Remembered for this payee — tap another to change'),
+      findsOneWidget,
+    );
     await unmount(tester);
   });
 

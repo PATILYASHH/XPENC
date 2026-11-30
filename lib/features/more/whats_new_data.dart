@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/platform/distribution.dart';
+import '../../core/platform/platform_features.dart';
 import '../../core/l10n/l10n.dart';
 
 /// One line item on the What's New screen — what shipped, where to find it,
@@ -15,7 +16,10 @@ class WhatsNewEntry {
     required String location,
     required String description,
     this.aboutConectr = false,
-  }) : _title = title, _location = location, _description = description;
+    this.androidOnly = false,
+  }) : _title = title,
+       _location = location,
+       _description = description;
 
   final IconData icon;
   final String _title;
@@ -30,15 +34,78 @@ class WhatsNewEntry {
   /// News of a feature that works with the CONECTR app — left out of
   /// builds that mustn't promote it ([Distribution.promotesConectr]).
   final bool aboutConectr;
+
+  /// News of what only the Android app has (Local AI, sharing into
+  /// XPENC) — left out on iPhone and XPENC web.
+  final bool androidOnly;
 }
 
 /// This version's entries, as this build may show them.
 List<WhatsNewEntry> get whatsNewEntries => [
   for (final e in _whatsNewEntries)
-    if (!e.aboutConectr || Distribution.promotesConectr) e,
+    if ((!e.aboutConectr || Distribution.promotesConectr) &&
+        (!e.androidOnly || PlatformFeatures.localAi))
+      e,
 ];
 
 const _whatsNewEntries = <WhatsNewEntry>[
+  WhatsNewEntry(
+    icon: Icons.account_balance_wallet_outlined,
+    title: 'Where your money is',
+    location: 'Dashboard → tap Total money',
+    description:
+        'Every account by kind, each with its share, what you own against '
+        "what you owe, goal and loan progress, and what's between you and "
+        'people. Tap any account to open it.',
+  ),
+  WhatsNewEntry(
+    icon: Icons.lock_outline_rounded,
+    title: 'Encrypted backups',
+    location: 'Backup & Restore → Encrypt backups',
+    description:
+        'Lock every backup with a password, so anyone else with the file '
+        'sees only scrambled data. This phone opens them without asking; '
+        "anywhere else asks for the password. Keep it safe: it can't be "
+        'reset.',
+  ),
+  WhatsNewEntry(
+    icon: Icons.auto_awesome_outlined,
+    title: 'Sharing in, made smarter',
+    androidOnly: true,
+    location: 'Share a bank message or screenshot → XPENC',
+    description:
+        'Categorise now starts on the category you used for that payee before. '
+        'With Local AI on, it also reads messages and screenshots XPENC '
+        "couldn't, and suggests a category. You still check and tap Add.",
+  ),
+  WhatsNewEntry(
+    icon: Icons.forum_outlined,
+    title: 'Ask about your money, offline',
+    androidOnly: true,
+    location: 'Settings → Local AI',
+    description:
+        'Optional Local AI runs on your phone: ask "Where did my money go?" '
+        'or tap Explain my month in Stats. It only reads, shows the figures '
+        'behind every answer, and nothing leaves the phone. Get a model from '
+        'xpenc.in/local-ai; add a voice model to ask with 🎤.',
+  ),
+  WhatsNewEntry(
+    icon: Icons.auto_awesome_outlined,
+    title: 'Smart tags',
+    location: 'More → Tags → +',
+    description:
+        'Put {month}, {year} or a quarter in a tag and it fills in from each '
+        "transaction's date, so templates and Auto rules keep tagging the "
+        'right month without any editing.',
+  ),
+  WhatsNewEntry(
+    icon: Icons.inventory_2_outlined,
+    title: 'Bring back an archived goal or loan',
+    location: 'More → Goals & Loans → archive button',
+    description:
+        'Archived goals and loans now have their own list, with Restore, '
+        'right from Goals & Loans.',
+  ),
   WhatsNewEntry(
     icon: Icons.undo_rounded,
     title: 'Refunds give back to a budget',
@@ -57,8 +124,7 @@ const _whatsNewEntries = <WhatsNewEntry>[
     icon: Icons.folder_outlined,
     title: 'Pick your backup folder',
     location: 'Backup & Restore → Backup folder',
-    description:
-        'Any folder inside Download, like Download/backup/xpenc.',
+    description: 'Any folder inside Download, like Download/backup/xpenc.',
   ),
   WhatsNewEntry(
     icon: Icons.translate_rounded,

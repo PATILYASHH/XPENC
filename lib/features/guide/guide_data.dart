@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../core/l10n/l10n.dart';
+import '../../core/platform/platform_features.dart';
 
 /// One feature explained: what it does, how to use it, and where to find
 /// it. Hand-maintained alongside the actual features — there's no
@@ -12,9 +13,14 @@ class GuideEntry {
     required String whatItDoes,
     required String howToUse,
     required String location,
+    this.androidOnly = false,
   }) : _title = title, _whatItDoes = whatItDoes, _howToUse = howToUse, _location = location;
 
   final IconData icon;
+
+  /// A feature only the Android app has (Local AI) — left out of the
+  /// guide on iPhone and XPENC web.
+  final bool androidOnly;
   final String _title;
   String get title => tr(_title);
   final String _whatItDoes;
@@ -33,6 +39,12 @@ class GuideSection {
   final String _title;
   String get title => tr(_title);
   final List<GuideEntry> entries;
+
+  /// [entries] this build has.
+  List<GuideEntry> get shown => [
+    for (final e in entries)
+      if (!e.androidOnly || PlatformFeatures.localAi) e,
+  ];
 }
 
 /// Basic/Medium/Pro isn't a per-feature toggle — it's a single tier that
@@ -298,15 +310,16 @@ const guideSections = <GuideSection>[
     ),
     GuideEntry(
       icon: Icons.calculate_outlined,
-      title: 'Calculators (Beta)',
+      title: 'Calculations (Beta)',
       whatItDoes:
-          'FD & RD, Loan EMI (year-wise schedule, prepayment savings), SIP '
-          '& Lumpsum with yearly step-up, PPF, GST, and Income Tax for '
-          'India (new vs old regime), the US, the UK and Germany.',
+          'Every calculator on one page: FD & RD, Loan EMI (year-wise '
+          'schedule, prepayment savings), SIP & Lumpsum with yearly '
+          'step-up, and Income Tax for the US, the UK and Germany. In ₹, '
+          'also PPF, GST and India’s income tax (new vs old regime).',
       howToUse:
           'Pick a calculator and type — results update live. For Income '
           'Tax, choose the country first. Nothing is saved to your ledger.',
-      location: 'More → Calculators',
+      location: 'More → Calculations',
     ),
   ]),
   GuideSection('Insights', [
@@ -398,6 +411,36 @@ const guideSections = <GuideSection>[
           'trip" = Travel + Meals) so you pick the whole set at once from '
           'the tag picker.',
       location: 'More → Tags',
+    ),
+    GuideEntry(
+      icon: Icons.forum_outlined,
+      title: 'Local AI',
+      androidOnly: true,
+      whatItDoes:
+          'Ask about your money in plain words — "Where did my money go this '
+          'month?" — and get an answer from a model running on your phone. '
+          'XPENC works out the figures itself and shows them under the '
+          'answer; the AI only reads and never changes anything.',
+      howToUse:
+          'Settings → Local AI: turn it on, download a model from '
+          'xpenc.in/local-ai and import it. Then tap ✨ on the Dashboard or '
+          'Explain my month in Stats. Add a voice model to ask with 🎤, and '
+          'tell it what matters in AI Memory. Android only for now.',
+      location: 'Settings → Local AI',
+    ),
+    GuideEntry(
+      icon: Icons.auto_awesome_outlined,
+      title: 'Smart tags',
+      whatItDoes:
+          'A tag with a date part, like "{month} {year}", fills in from '
+          'each transaction\'s date when it\'s saved — "December 2026" '
+          'now, "January 2027" next month. Templates and Auto rules '
+          'carrying one never need editing.',
+      howToUse:
+          'In a new tag, tap Month, Short month, Year or Quarter to add a '
+          'date part. If you already have a tag with that name, like '
+          '"december", it\'s reused.',
+      location: 'More → Tags → +',
     ),
     GuideEntry(
       icon: Icons.settings_outlined,

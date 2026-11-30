@@ -5,7 +5,6 @@ import 'package:go_router/go_router.dart';
 import '../../data/mode_providers.dart';
 import '../../data/providers.dart';
 import '../../data/tables.dart' show AppMode;
-import '../../features/calculators/calculator_kind.dart';
 import '../../features/modes/mode_modules.dart';
 import '../branding/app_info.dart';
 import '../branding/brand_mark.dart';
@@ -318,10 +317,14 @@ List<_Section> _sections(WidgetRef ref) {
         '/more/account-reports',
         module: 'reports',
       ),
-    ]),
-    _Section(tr('Calculators'), [
-      for (final kind in CalculatorKind.values)
-        _Destination(kind.icon, kind.label, kind.route, module: 'calculators'),
+      _Destination(
+        Icons.calculate_outlined,
+        tr('Calculations'),
+        '/more/calculations',
+        // A calculator open on top still lights its hub.
+        also: ['/more/calculators'],
+        module: 'calculators',
+      ),
     ]),
     _Section(tr('Data'), [
       _Destination(
@@ -342,11 +345,11 @@ List<_Section> _sections(WidgetRef ref) {
     _Section(tr('Setup'), [
       _Destination(
         Icons.category_outlined,
-        tr('Categories'),
+        tr('Categories & Tags'),
         '/more/categories',
+        also: ['/more/tags'],
         module: 'setup',
       ),
-      _Destination(Icons.sell_outlined, tr('Tags'), '/more/tags', module: 'setup'),
       _Destination(
         Icons.auto_awesome_outlined,
         tr("What's new"),
@@ -428,7 +431,7 @@ final _sectionsRoutes = <String>{
   '/more/tags',
   '/more/whats-new',
   '/more/guide',
-  for (final kind in CalculatorKind.values) kind.route,
+  '/more/calculations',
 };
 
 class _Sidebar extends ConsumerWidget {

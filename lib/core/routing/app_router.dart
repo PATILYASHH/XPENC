@@ -4,11 +4,15 @@ import 'package:go_router/go_router.dart';
 import '../../data/tables.dart';
 import '../money.dart';
 import '../../features/about/about_screen.dart';
+import '../../features/search/global_search_screen.dart';
 import '../../features/guide/guide_screen.dart';
 import '../../features/more/whats_new_screen.dart';
 import '../../features/accounts/account_detail_screen.dart';
 import '../../features/accounts/accounts_screen.dart';
 import '../../features/accounts/archived_accounts_screen.dart';
+import '../../features/ai/ai_memory_screen.dart';
+import '../../features/ai/ask_exo_screen.dart';
+import '../../features/ai/local_ai_settings_screen.dart';
 import '../../features/add_transaction/add_transaction_screen.dart';
 import '../../features/auto/archived_auto_rules_screen.dart';
 import '../../features/auto/auto_rule_detail_screen.dart';
@@ -19,7 +23,10 @@ import '../../features/budgets/ready_to_assign_screen.dart';
 import '../../features/calendar/calendar_screen.dart';
 import '../../features/calculators/calculator_kind.dart';
 import '../../features/calculators/calculator_screen.dart';
+import '../../features/calculators/calculations_screen.dart';
 import '../../features/categories/archived_categories_screen.dart';
+import '../../features/tags/tag_detail_screen.dart';
+import '../../features/settings/country_settings_screen.dart';
 import '../../features/categories/categories_screen.dart';
 import '../../features/categories/category_detail_screen.dart';
 import '../../features/modes/mode_detail_screen.dart';
@@ -29,6 +36,7 @@ import '../../features/modes/modes_screen.dart';
 import '../../features/categories/category_templates_screen.dart';
 import '../../features/connector/connector_screen.dart';
 import '../../features/dashboard/dashboard_screen.dart';
+import '../../features/dashboard/total_money_screen.dart';
 import '../../features/data_export/backup_screen.dart';
 import '../../features/data_export/csv_import_screen.dart';
 import '../../features/data_export/download_data_screen.dart';
@@ -46,12 +54,14 @@ import '../../features/persons/archived_persons_screen.dart';
 import '../../features/persons/group_balances_screen.dart';
 import '../../features/persons/group_detail_screen.dart';
 import '../../features/persons/person_detail_screen.dart';
+import '../../features/persons/person_entry_detail_screen.dart';
 import '../../features/persons/persons_screen.dart';
 import '../../features/reports/account_report_modules.dart';
 import '../../features/reports/account_reports_screen.dart';
 import '../../features/reports/stats_modules.dart';
 import '../../features/reports/stats_screen.dart';
 import '../../features/reports/xpenc_score_screen.dart';
+import '../../features/savings/archived_goals_loans_screen.dart';
 import '../../features/savings/loan_detail_screen.dart';
 import '../../features/savings/savings_goal_detail_screen.dart';
 import '../../features/savings/savings_goals_screen.dart';
@@ -79,7 +89,6 @@ import '../../features/settings/widgets_screen.dart';
 import '../../features/shopping/shopping_list_screen.dart';
 import '../../features/shopping/shopping_lists_screen.dart';
 import '../../features/tags/tag_groups_screen.dart';
-import '../../features/tags/tags_screen.dart';
 import '../../features/transactions/transaction_detail_screen.dart';
 import '../../features/transactions/transactions_screen.dart';
 import '../widgets/app_surfaces.dart';
@@ -310,6 +319,23 @@ final appRouter = GoRouter(
                       builder: (_, _) => const LanguageSettingsScreen(),
                     ),
                     GoRoute(
+                      path: 'country',
+                      parentNavigatorKey: _rootKey,
+                      builder: (_, _) => const CountrySettingsScreen(),
+                    ),
+                    GoRoute(
+                      path: 'local-ai',
+                      parentNavigatorKey: _rootKey,
+                      builder: (_, _) => const LocalAiSettingsScreen(),
+                      routes: [
+                        GoRoute(
+                          path: 'memory',
+                          parentNavigatorKey: _rootKey,
+                          builder: (_, _) => const AiMemoryScreen(),
+                        ),
+                      ],
+                    ),
+                    GoRoute(
                       path: 'colours',
                       parentNavigatorKey: _rootKey,
                       builder: (_, _) => const ColorsSettingsScreen(),
@@ -388,6 +414,11 @@ final appRouter = GoRouter(
                         categoryId: int.parse(
                           state.pathParameters['categoryId']!,
                         ),
+                        // `?month=2026-10` — the Dashboard's Spending list
+                        // drilling in at the month it's showing.
+                        month: parseMonthParam(
+                          state.uri.queryParameters['month'],
+                        ),
                       ),
                     ),
                   ],
@@ -410,12 +441,22 @@ final appRouter = GoRouter(
                 GoRoute(
                   path: 'tags',
                   parentNavigatorKey: _rootKey,
-                  builder: (_, _) => const TagsScreen(),
+                  // Tags are a tab of Categories & Tags.
+                  builder: (_, _) =>
+                      const CategoriesScreen(initialTab: CategoriesTab.tags),
                   routes: [
                     GoRoute(
                       path: 'groups',
                       parentNavigatorKey: _rootKey,
                       builder: (_, _) => const TagGroupsScreen(),
+                    ),
+                    // One tag's transactions; hold to select and move.
+                    GoRoute(
+                      path: ':tagId',
+                      parentNavigatorKey: _rootKey,
+                      builder: (_, state) => TagDetailScreen(
+                        tagId: int.parse(state.pathParameters['tagId']!),
+                      ),
                     ),
                   ],
                 ),
@@ -450,6 +491,13 @@ final appRouter = GoRouter(
                             AccountReportModuleScreen(module: module),
                       ),
                   ],
+                ),
+                // The Calculations hub; each calculator keeps its own
+                // route (goal shortcuts and saved quick actions open them).
+                GoRoute(
+                  path: 'calculations',
+                  parentNavigatorKey: _rootKey,
+                  builder: (_, _) => const CalculationsScreen(),
                 ),
                 for (final kind in CalculatorKind.values)
                   GoRoute(
@@ -505,6 +553,11 @@ final appRouter = GoRouter(
                   parentNavigatorKey: _rootKey,
                   builder: (_, _) => const SavingsGoalsScreen(),
                   routes: [
+                    GoRoute(
+                      path: 'archived',
+                      parentNavigatorKey: _rootKey,
+                      builder: (_, _) => const ArchivedGoalsLoansScreen(),
+                    ),
                     GoRoute(
                       path: 'goal/:id',
                       parentNavigatorKey: _rootKey,
@@ -621,7 +674,8 @@ final appRouter = GoRouter(
     // `duplicate` id instead, it prefills from that transaction but still
     // creates a new one on save — see GitHub #92. With a `template` id, it
     // prefills the same way from a saved TransactionTemplateRow instead of a
-    // live transaction — see GitHub #125.
+    // live transaction — see GitHub #125. With `editTemplate`, it edits that
+    // template itself — GitHub #205.
     GoRoute(
       path: '/add',
       parentNavigatorKey: _rootKey,
@@ -629,6 +683,7 @@ final appRouter = GoRouter(
         final id = state.uri.queryParameters['id'];
         final duplicateId = state.uri.queryParameters['duplicate'];
         final templateId = state.uri.queryParameters['template'];
+        final editTemplateId = state.uri.queryParameters['editTemplate'];
         final type = switch (state.uri.queryParameters['type']) {
           'expense' => TxType.expense,
           'income' => TxType.income,
@@ -651,6 +706,9 @@ final appRouter = GoRouter(
               ? null
               : int.tryParse(duplicateId),
           templateId: templateId == null ? null : int.tryParse(templateId),
+          editTemplateId: editTemplateId == null
+              ? null
+              : int.tryParse(editTemplateId),
           initialType: type,
           initialPayee: payee,
           initialNote: note,
@@ -669,6 +727,10 @@ final appRouter = GoRouter(
           initialDate: DateTime.tryParse(
             state.uri.queryParameters['date'] ?? '',
           ),
+          // Voice add's guess.
+          initialCategoryId: int.tryParse(
+            state.uri.queryParameters['category'] ?? '',
+          ),
         );
       },
     ),
@@ -678,6 +740,13 @@ final appRouter = GoRouter(
       path: '/inbox',
       parentNavigatorKey: _rootKey,
       builder: (_, _) => const ReviewInboxScreen(),
+    ),
+
+    // Search everything — held ➕ or a quick action (GitHub #209).
+    GoRoute(
+      path: '/search',
+      parentNavigatorKey: _rootKey,
+      builder: (_, _) => const GlobalSearchScreen(),
     ),
 
     GoRoute(
@@ -692,6 +761,13 @@ final appRouter = GoRouter(
       builder: (_, state) => TransactionDetailScreen(
         transactionId: int.parse(state.pathParameters['id']!),
       ),
+    ),
+
+    // Where Total money is — the dashboard card zooms into it.
+    GoRoute(
+      path: '/total-money',
+      parentNavigatorKey: _rootKey,
+      builder: (_, _) => const TotalMoneyScreen(),
     ),
 
     GoRoute(
@@ -709,10 +785,28 @@ final appRouter = GoRouter(
           PersonDetailScreen(personId: int.parse(state.pathParameters['id']!)),
     ),
 
+    // One entry in a person's history, opened from their page.
+    GoRoute(
+      path: '/person/:id/entry/:entryId',
+      parentNavigatorKey: _rootKey,
+      builder: (_, state) => PersonEntryDetailScreen(
+        personId: int.parse(state.pathParameters['id']!),
+        entryId: int.parse(state.pathParameters['entryId']!),
+      ),
+    ),
+
     GoRoute(
       path: '/persons/archived',
       parentNavigatorKey: _rootKey,
       builder: (_, _) => const ArchivedPersonsScreen(),
+    ),
+
+    // Ask Exo (Local AI). `?ask=month` asks "Explain my month" on open.
+    GoRoute(
+      path: '/ai',
+      parentNavigatorKey: _rootKey,
+      builder: (_, state) =>
+          AskExoScreen(autoAsk: state.uri.queryParameters['ask']),
     ),
 
     GoRoute(

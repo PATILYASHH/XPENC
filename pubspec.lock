@@ -265,6 +265,13 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "2.1.0"
+  exosynk_ai:
+    dependency: "direct main"
+    description:
+      path: "packages/exosynk_ai"
+      relative: true
+    source: path
+    version: "0.1.0"
   fake_async:
     dependency: transitive
     description:
@@ -447,6 +454,14 @@ packages:
     description: flutter
     source: sdk
     version: "0.0.0"
+  font_awesome_flutter:
+    dependency: "direct main"
+    description:
+      name: font_awesome_flutter
+      sha256: "09dcde8ab90ffae1a7d65ff2ef96fc62a17ad9d0ce7c127b317ded676b0d5935"
+      url: "https://pub.dev"
+    source: hosted
+    version: "11.0.0"
   glob:
     dependency: transitive
     description:
@@ -863,6 +878,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "2.1.8"
+  pointycastle:
+    dependency: "direct main"
+    description:
+      name: pointycastle
+      sha256: "92aa3841d083cc4b0f4709b5c74fd6409a3e6ba833ffc7dc6a8fee096366acf5"
+      url: "https://pub.dev"
+    source: hosted
+    version: "4.0.0"
   pool:
     dependency: transitive
     description:
@@ -1236,6 +1259,13 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "6.6.1"
+  xpenc_local_ai:
+    dependency: "direct main"
+    description:
+      path: "packages/xpenc_local_ai"
+      relative: true
+    source: path
+    version: "0.1.0"
   yaml:
     dependency: transitive
     description:

@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/ai/ai_capture.dart';
 import '../core/budget_cycle.dart';
 import '../core/currency.dart';
 import '../core/home_widget/home_widget_service.dart';
@@ -12,6 +13,9 @@ import '../core/routing/quick_actions.dart';
 import '../core/security/unlock_method.dart';
 import '../core/theme/font_options.dart';
 import '../core/theme/theme_preset.dart';
+import '../core/country_features.dart';
+import '../features/calculators/calculator_kind.dart' show indiaToolsFor;
+import '../features/data_export/backup_password.dart';
 import '../features/data_export/backup_service.dart';
 import '../features/message_capture/capture_service.dart';
 import '../features/message_capture/message_source.dart';
@@ -210,8 +214,9 @@ final txQuickFilterProvider = StateProvider<TxType?>((ref) => null);
 /// `_FilterChips` in `transactions_screen.dart`), not enforced here.
 final txLinkedOnlyProvider = StateProvider<bool>((ref) => false);
 
+/// Opens on this month — see [TransactionFilters.thisMonth].
 final txAdvancedFiltersProvider = StateProvider<TransactionFilters>(
-  (ref) => const TransactionFilters(),
+  (ref) => TransactionFilters.thisMonth(),
 );
 
 /// Bumped by `AppShell` whenever the Transactions tab is tapped while it's
@@ -254,8 +259,7 @@ final yearSpendByCategoryProvider = Provider.family<Map<int, Money>, int>((
     if (AppDatabase.isRefund(t, kinds)) {
       if (t.modeId == null && (refundHome[t.id] ?? t.date).year == year) {
         out[t.categoryId!] =
-            (out[t.categoryId!] ?? const Money.zero()) -
-            t.amount;
+            (out[t.categoryId!] ?? const Money.zero()) - t.amount;
       }
       continue;
     }
@@ -420,107 +424,101 @@ typedef CategoryLine = ({
 /// and categorized goal/loan transfers (same as [categoryTransactionsProvider]);
 /// an income category counts money in.
 final categoryLinesProvider =
-    Provider.family<List<CategoryLine>, (int, CategoryRange)>((ref, args) {
-      final (categoryId, range) = args;
-      final all = [
-        ...ref.watch(categoryMapProvider).values,
-        ...?ref.watch(archivedCategoriesProvider).valueOrNull,
-      ];
-      final self = all.where((c) => c.id == categoryId).firstOrNull;
-      if (self == null) return const [];
-      final ids = {
-        categoryId,
-        for (final c in all)
-          if (c.parentId == categoryId) c.id,
-      };
+    Provider.family<List<CategoryLine>, (int, CategoryRange)>(
+      (ref, args) => _categoryLines(ref, args.$1, args.$2, null),
+    );
 
-      final now = DateTime.now();
-      final ({DateTime start, DateTime end})? window = switch (range) {
-        CategoryRange.allTime => null,
-        CategoryRange.thisYear => (
-          start: DateTime(now.year),
-          end: DateTime(now.year + 1).subtract(const Duration(milliseconds: 1)),
-        ),
-        CategoryRange.thisMonth => () {
-          final startDay = ref.watch(budgetStartDayProvider);
-          return budgetPeriodFor(
-            budgetPeriodAnchorFor(now, startDay),
-            startDay,
-          );
-        }(),
-      };
+/// [categoryLinesProvider] for one budget period, anchored at [month] (a
+/// [selectedMonthProvider] value) instead of the current one — the
+/// Dashboard's Spending list drills in at the month it's showing, past
+/// months included.
+final categoryMonthLinesProvider =
+    Provider.family<List<CategoryLine>, (int, DateTime)>(
+      (ref, args) =>
+          _categoryLines(ref, args.$1, CategoryRange.thisMonth, args.$2),
+    );
 
-      final txs = ref.watch(allTransactionsProvider).valueOrNull ?? const [];
-      final splitsByTx = ref.watch(transactionSplitsByTxProvider);
-      final isIncome = self.kind == CategoryKind.income;
-      final kinds = ref.watch(_categoryKindsProvider);
-      final refundHome = ref.watch(refundHomeDatesProvider);
-      // An everyday category leaves a mode's (trip's) spending to the mode;
-      // a mode's own category is nothing but.
-      final everyday = self.modeId == null;
+List<CategoryLine> _categoryLines(
+  Ref ref,
+  int categoryId,
+  CategoryRange range,
+  DateTime? month,
+) {
+  final all = [
+    ...ref.watch(categoryMapProvider).values,
+    ...?ref.watch(archivedCategoriesProvider).valueOrNull,
+  ];
+  final self = all.where((c) => c.id == categoryId).firstOrNull;
+  if (self == null) return const [];
+  final ids = {
+    categoryId,
+    for (final c in all)
+      if (c.parentId == categoryId) c.id,
+  };
 
-      final out = <CategoryLine>[];
-      for (final t in txs) {
-        // A refund under this money-out category gives back to it (GitHub
-        // #201): a minus line, dated by the purchase it's linked to.
-        if (!isIncome && AppDatabase.isRefund(t, kinds)) {
-          final home = refundHome[t.id] ?? t.date;
-          if (ids.contains(t.categoryId) &&
-              !(everyday && t.modeId != null) &&
-              (window == null ||
-                  (!home.isBefore(window.start) &&
-                      !home.isAfter(window.end)))) {
-            out.add((
-              tx: t,
-              categoryId: t.categoryId!,
-              amount: -t.amount,
-              isSplit: false,
-            ));
-          }
-          continue;
-        }
-        if (window != null &&
-            (t.date.isBefore(window.start) || t.date.isAfter(window.end))) {
-          continue;
-        }
-        if (everyday && t.modeId != null) continue;
-        if (isIncome) {
-          if (t.type == TxType.income && ids.contains(t.categoryId)) {
-            out.add((
-              tx: t,
-              categoryId: t.categoryId!,
-              amount: t.amount,
-              isSplit: false,
-            ));
-          }
-          continue;
-        }
-        if (t.type == TxType.expense) {
-          if (t.categoryId != null) {
-            if (ids.contains(t.categoryId)) {
-              out.add((
-                tx: t,
-                categoryId: t.categoryId!,
-                amount: t.amount,
-                isSplit: false,
-              ));
-            }
-            continue;
-          }
-          for (final split
-              in splitsByTx[t.id] ?? const <TransactionSplitRow>[]) {
-            if (ids.contains(split.categoryId)) {
-              out.add((
-                tx: t,
-                categoryId: split.categoryId,
-                amount: split.amount,
-                isSplit: true,
-              ));
-            }
-          }
-          continue;
-        }
-        if (t.type == TxType.transfer && ids.contains(t.categoryId)) {
+  final now = DateTime.now();
+  final ({DateTime start, DateTime end})? window = switch (range) {
+    CategoryRange.allTime => null,
+    CategoryRange.thisYear => (
+      start: DateTime(now.year),
+      end: DateTime(now.year + 1).subtract(const Duration(milliseconds: 1)),
+    ),
+    CategoryRange.thisMonth => () {
+      final startDay = ref.watch(budgetStartDayProvider);
+      return budgetPeriodFor(
+        month ?? budgetPeriodAnchorFor(now, startDay),
+        startDay,
+      );
+    }(),
+  };
+
+  final txs = ref.watch(allTransactionsProvider).valueOrNull ?? const [];
+  final splitsByTx = ref.watch(transactionSplitsByTxProvider);
+  final isIncome = self.kind == CategoryKind.income;
+  final kinds = ref.watch(_categoryKindsProvider);
+  final refundHome = ref.watch(refundHomeDatesProvider);
+  // An everyday category leaves a mode's (trip's) spending to the mode;
+  // a mode's own category is nothing but.
+  final everyday = self.modeId == null;
+
+  final out = <CategoryLine>[];
+  for (final t in txs) {
+    // A refund under this money-out category gives back to it (GitHub
+    // #201): a minus line, dated by the purchase it's linked to.
+    if (!isIncome && AppDatabase.isRefund(t, kinds)) {
+      final home = refundHome[t.id] ?? t.date;
+      if (ids.contains(t.categoryId) &&
+          !(everyday && t.modeId != null) &&
+          (window == null ||
+              (!home.isBefore(window.start) && !home.isAfter(window.end)))) {
+        out.add((
+          tx: t,
+          categoryId: t.categoryId!,
+          amount: -t.amount,
+          isSplit: false,
+        ));
+      }
+      continue;
+    }
+    if (window != null &&
+        (t.date.isBefore(window.start) || t.date.isAfter(window.end))) {
+      continue;
+    }
+    if (everyday && t.modeId != null) continue;
+    if (isIncome) {
+      if (t.type == TxType.income && ids.contains(t.categoryId)) {
+        out.add((
+          tx: t,
+          categoryId: t.categoryId!,
+          amount: t.amount,
+          isSplit: false,
+        ));
+      }
+      continue;
+    }
+    if (t.type == TxType.expense) {
+      if (t.categoryId != null) {
+        if (ids.contains(t.categoryId)) {
           out.add((
             tx: t,
             categoryId: t.categoryId!,
@@ -528,13 +526,35 @@ final categoryLinesProvider =
             isSplit: false,
           ));
         }
+        continue;
       }
-      out.sort((a, b) {
-        final byDate = b.tx.date.compareTo(a.tx.date);
-        return byDate != 0 ? byDate : b.tx.id.compareTo(a.tx.id);
-      });
-      return out;
-    });
+      for (final split in splitsByTx[t.id] ?? const <TransactionSplitRow>[]) {
+        if (ids.contains(split.categoryId)) {
+          out.add((
+            tx: t,
+            categoryId: split.categoryId,
+            amount: split.amount,
+            isSplit: true,
+          ));
+        }
+      }
+      continue;
+    }
+    if (t.type == TxType.transfer && ids.contains(t.categoryId)) {
+      out.add((
+        tx: t,
+        categoryId: t.categoryId!,
+        amount: t.amount,
+        isSplit: false,
+      ));
+    }
+  }
+  out.sort((a, b) {
+    final byDate = b.tx.date.compareTo(a.tx.date);
+    return byDate != 0 ? byDate : b.tx.id.compareTo(a.tx.id);
+  });
+  return out;
+}
 
 /// Live "previous period unspent" per rollover-enabled budgeted category —
 /// max(0, previous period's [Budgets.amount] minus previous period's actual
@@ -1176,6 +1196,32 @@ final currencyProvider = Provider<Currency>((ref) {
   return currencyForCode(code);
 });
 
+/// Where the user lives (`Settings.countryCode`), as an ISO code. Before a
+/// country was ever stored (databases from older versions), it falls back
+/// to the parent currency's home when that's unambiguous — ₹ means India.
+/// Null when neither says.
+final homeCountryProvider = Provider<String?>((ref) {
+  final stored = ref.watch(settingsProvider).valueOrNull?.countryCode;
+  if (stored != null && stored.isNotEmpty) return stored.toUpperCase();
+  return ref.watch(currencyProvider).code == 'INR' ? 'IN' : null;
+});
+
+/// Whether India-only tools (India's income tax, GST, PPF) are offered —
+/// the user lives in India. Before a country was stored, ₹ stands for
+/// India (see [homeCountryProvider] and `indiaToolsFor`).
+final indiaToolsProvider = Provider<bool>((ref) {
+  final country = ref.watch(settingsProvider).valueOrNull?.countryCode;
+  if (country != null && country.isNotEmpty) return isIndia(country);
+  return indiaToolsFor(ref.watch(currencyProvider).code);
+});
+
+/// Whether double-tapping ➕ starts voice add: it understands this
+/// country's phrases ([voiceAddCountries]) and the phone can listen.
+final voiceAddAvailableProvider = Provider<bool>((ref) {
+  final country = ref.watch(homeCountryProvider);
+  return PlatformFeatures.voiceAdd && voiceAddCountries.contains(country);
+});
+
 /// Whether to draw the currency symbol. Defaults to shown while settings load.
 final showCurrencySymbolProvider = Provider<bool>((ref) {
   return ref.watch(settingsProvider).valueOrNull?.showCurrencySymbol ?? true;
@@ -1407,10 +1453,10 @@ final showBottomNavLabelsProvider = Provider<bool>((ref) {
   return ref.watch(settingsProvider).valueOrNull?.showBottomNavLabels ?? true;
 });
 
-/// Off by default — see `Settings.holdMenuEnabled`.
-final holdMenuEnabledProvider = Provider<bool>((ref) {
-  return ref.watch(settingsProvider).valueOrNull?.holdMenuEnabled ?? false;
-});
+/// Holding ➕ always opens the quick-actions ring now — there's no switch
+/// for it any more, so `Settings.holdMenuEnabled` is no longer read. (With
+/// every slot left empty, holding ➕ still opens Search instead.)
+final holdMenuEnabledProvider = Provider<bool>((ref) => true);
 
 /// The hold-➕ radial menu's 8 stored slot ids, index-aligned with
 /// `holdMenuSlotAngles` (`''` = empty). Unresolved here on purpose — see
@@ -1427,9 +1473,15 @@ final holdMenuActionsProvider = Provider<List<QuickActionSpec?>>((ref) {
   final templates =
       ref.watch(transactionTemplatesProvider).valueOrNull ?? const [];
   final mode = ref.watch(appModeProvider);
+  final india = ref.watch(indiaToolsProvider);
   return [
     for (final id in ref.watch(holdMenuSlotsProvider))
-      resolveQuickAction(id, templates: templates, mode: mode),
+      resolveQuickAction(
+        id,
+        templates: templates,
+        mode: mode,
+        indiaTools: india,
+      ),
   ];
 });
 
@@ -1520,6 +1572,11 @@ final rtaEnabledProvider = Provider<bool>((ref) {
 
 /// A standing notification with "Add expense" / "Add income" shortcuts —
 /// off by default. See GitHub #38.
+/// Settings → Notifications → "Send dues to PLANR".
+final shareDuesWithPlanrProvider = Provider<bool>((ref) {
+  return ref.watch(settingsProvider).valueOrNull?.shareDuesWithPlanr ?? false;
+});
+
 final notificationQuickAddEnabledProvider = Provider<bool>((ref) {
   return ref.watch(settingsProvider).valueOrNull?.notificationQuickAddEnabled ??
       false;
@@ -1562,7 +1619,11 @@ final captureServiceProvider = Provider<CaptureService>(
 );
 
 final shareIntakeServiceProvider = Provider<ShareIntakeService>(
-  (ref) => ShareIntakeService(db: ref.watch(dbProvider)),
+  (ref) => ShareIntakeService(
+    db: ref.watch(dbProvider),
+    // What the parsers can't read, Local AI tries — when it's on.
+    ai: LocalAiPaymentReader(ref),
+  ),
 );
 
 /// Cards awaiting review, plus auto-filled ones shown for information.
@@ -2350,7 +2411,11 @@ final plainPayeeNamesProvider = Provider<List<String>>((ref) {
 // ── Export / Backup ─────────────────────────────────────────────────────────
 
 final backupServiceProvider = Provider<BackupService>(
-  (ref) => BackupService(ref.watch(dbProvider)),
+  (ref) => BackupService(
+    ref.watch(dbProvider),
+    // An encrypted backup this phone has no key for (GitHub #41).
+    askPassword: askBackupPassword,
+  ),
 );
 
 /// The live list of known backups. Reads `AppDatabase.watchBackupRecords`

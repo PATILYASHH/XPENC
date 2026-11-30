@@ -1,4 +1,7 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
@@ -21,14 +24,16 @@ import '../../data/database.dart';
 import '../../data/mode_providers.dart';
 import '../../data/providers.dart';
 import '../../data/tables.dart';
-import '../accounts/arrange_accounts_sheet.dart';
 import '../budgets/ready_to_assign_screen.dart';
+import '../categories/category_detail_screen.dart';
 import '../message_capture/review_inbox_screen.dart';
 import '../persons/person_avatar.dart';
 import '../../core/routing/quick_actions.dart';
 import '../reports/chart_widgets.dart';
 import '../reports/stats_modules.dart';
+import 'dashboard_editor.dart';
 import 'dashboard_layout.dart';
+import 'pinned_total.dart';
 import 'sparkline.dart';
 import '../../core/widgets/nav_bar_inset.dart';
 import '../modes/mode_home.dart';
@@ -37,9 +42,13 @@ import '../../core/l10n/l10n.dart';
 
 /// The graphical glance view: net worth, this-month income vs expense,
 /// account balances, budgets, spend breakdown and recent activity — whichever
-/// widgets the user has on it, in their order (Settings ▸ Customize
-/// dashboard; see [dashboardLayoutProvider]).
-class DashboardScreen extends ConsumerWidget {
+/// widgets the user has on it, in their order, each with its own options
+/// (see [dashboardLayoutProvider], [dashboardOptionsProvider]).
+///
+/// Holding any widget for a second turns the Dashboard editable in place
+/// ([DashboardEditView]): drag to reorder, add, remove, and pick each
+/// widget's options. Settings ▸ Customize dashboard edits the same.
+class DashboardScreen extends ConsumerStatefulWidget {
   const DashboardScreen({super.key});
 
   static Widget _section(DashboardWidget widget) => switch (widget) {
@@ -62,10 +71,52 @@ class DashboardScreen extends ConsumerWidget {
   };
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<DashboardScreen> createState() => _DashboardScreenState();
+}
+
+class _DashboardScreenState extends ConsumerState<DashboardScreen> {
+  bool _editing = false;
+  bool _openAdd = false;
+
+  void _startEditing({bool openAdd = false}) {
+    if (_editing) return;
+    HapticFeedback.heavyImpact();
+    setState(() {
+      _editing = true;
+      _openAdd = openAdd;
+    });
+  }
+
+  void _stopEditing() {
+    HapticFeedback.selectionClick();
+    setState(() => _editing = false);
+  }
+
+  /// A widget as the Dashboard shows it, holdable to start editing.
+  Widget _holdable(DashboardWidget w, int i) => Reveal(
+    key: ValueKey(w),
+    index: i,
+    child: DashboardHold(
+      onHold: _startEditing,
+      child: DashboardScreen._section(w),
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) {
     // A mode (a trip) that's the focus has a home of its own.
     final focused = ref.watch(focusedModeProvider);
     if (focused != null) return ModeHome(mode: focused);
+
+    if (_editing) {
+      return Scaffold(
+        body: DashboardEditView(
+          sectionBuilder: DashboardScreen._section,
+          onDone: _stopEditing,
+          openAddOnStart: _openAdd,
+        ),
+      );
+    }
 
     // Until settings land there's no telling which layout is theirs; drawing
     // the built-in one meanwhile would flash it at anyone who changed it.
@@ -75,46 +126,66 @@ class DashboardScreen extends ConsumerWidget {
         for (final s in ref.watch(dashboardLayoutProvider))
           if (s.visible) s.widget,
     ];
+    final footer = [
+      if (ready && shown.isEmpty)
+        _EmptyDashboard(onAdd: () => _startEditing(openAdd: true))
+      else if (ready)
+        _CustomizeLink(onTap: _startEditing),
+      const SizedBox(height: 32),
+    ];
     if (DesktopLayout.of(context)) {
-      return _DesktopDashboard(shown: shown, ready: ready);
+      return _LiveDashboard(
+        child: _DesktopDashboard(shown: shown, item: _holdable, footer: footer),
+      );
     }
 
-    return Scaffold(
-      body: CustomScrollView(
-        slivers: [
-          const TopBarInsetSliver(),
-          const SliverToBoxAdapter(child: SizedBox(height: 8)),
-          SliverList.list(
-            children: [
-              // Keyed by widget, so a reordered section keeps its state.
-              for (var i = 0; i < shown.length; i++)
-                Reveal(
-                  key: ValueKey(shown[i]),
-                  index: i,
-                  child: _section(shown[i]),
-                ),
-              if (ready && shown.isEmpty)
-                const _EmptyDashboard()
-              else if (ready)
-                const _CustomizeLink(),
-              const SizedBox(height: 32),
-            ],
-          ),
-          const NavBarInsetSliver(),
-        ],
+    return _LiveDashboard(
+      child: Scaffold(
+        body: CustomScrollView(
+          slivers: [
+            const TopBarInsetSliver(),
+            const SliverToBoxAdapter(child: SizedBox(height: 8)),
+            SliverList.list(
+              children: [
+                // Keyed by widget, so a reordered section keeps its state.
+                for (var i = 0; i < shown.length; i++) _holdable(shown[i], i),
+                ...footer,
+              ],
+            ),
+            const NavBarInsetSliver(),
+          ],
+        ),
       ),
     );
   }
+}
+
+/// Marks the Dashboard as it's really shown — not the edit view's previews
+/// of its widgets — so only the real Total money card puts its figure in
+/// the top bar ([dashboardPinnedTotal]).
+class _LiveDashboard extends InheritedWidget {
+  const _LiveDashboard({required super.child});
+
+  static bool of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_LiveDashboard>() != null;
+
+  @override
+  bool updateShouldNotify(_LiveDashboard oldWidget) => false;
 }
 
 /// The dashboard on a PC: Total money with the accounts beside it, then
 /// every other widget in two even columns ([Masonry]) — still in the user's
 /// own order, each taking whichever side is shorter.
 class _DesktopDashboard extends StatelessWidget {
-  const _DesktopDashboard({required this.shown, required this.ready});
+  const _DesktopDashboard({
+    required this.shown,
+    required this.item,
+    required this.footer,
+  });
 
   final List<DashboardWidget> shown;
-  final bool ready;
+  final Widget Function(DashboardWidget widget, int index) item;
+  final List<Widget> footer;
 
   @override
   Widget build(BuildContext context) {
@@ -127,8 +198,7 @@ class _DesktopDashboard extends StatelessWidget {
       for (final w in shown)
         if (!hero.contains(w)) w,
     ];
-    Widget reveal(DashboardWidget w, int i) =>
-        Reveal(key: ValueKey(w), index: i, child: DashboardScreen._section(w));
+    final reveal = item;
 
     return Scaffold(
       body: CustomScrollView(
@@ -155,11 +225,7 @@ class _DesktopDashboard extends StatelessWidget {
                       reveal(rest[i], hero.length + i),
                   ],
                 ),
-                if (ready && shown.isEmpty)
-                  const _EmptyDashboard()
-                else if (ready)
-                  const _CustomizeLink(),
-                const SizedBox(height: 32),
+                ...footer,
               ],
             ),
           ),
@@ -292,7 +358,9 @@ class _ReviewCardsSection extends ConsumerWidget {
     final cards = ref.watch(pendingCardsProvider).valueOrNull;
     if (cards == null || cards.isEmpty) return const SizedBox.shrink();
 
-    final shown = cards.take(3).toList();
+    final shown = cards
+        .take(ref.dashCount(DashboardWidget.detected) ?? 3)
+        .toList();
     final extra = cards.length - shown.length;
 
     return Padding(
@@ -385,15 +453,102 @@ class _NetWorthCard extends ConsumerStatefulWidget {
   ConsumerState<_NetWorthCard> createState() => _NetWorthCardState();
 }
 
-class _NetWorthCardState extends ConsumerState<_NetWorthCard> {
+class _NetWorthCardState extends ConsumerState<_NetWorthCard>
+    with AutomaticKeepAliveClientMixin {
   static const _months = 6;
 
   _MoneyMetric? _metric;
 
+  // ── The figure in the top bar ─────────────────────────────────────────
+  // Once the big figure scrolls up under the top bar, the bar shows it in
+  // place of the "Dashboard" title ([dashboardPinnedTotal]).
+
+  final _figureKey = GlobalKey(debugLabel: 'totalMoneyFigure');
+  ScrollPosition? _position;
+
+  /// Total money — today's, or at a past month's close — whichever metric
+  /// the card itself is showing.
+  Money? _total;
+
+  /// Whether this card is the one [dashboardPinnedTotal] speaks for. Only
+  /// the live Dashboard's card may set it: the edit view's preview never.
+  bool _owns = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final position = _LiveDashboard.of(context)
+        ? Scrollable.maybeOf(context)?.position
+        : null;
+    if (position != _position) {
+      _position?.removeListener(_schedulePinned);
+      _position = position?..addListener(_schedulePinned);
+    }
+  }
+
+  bool _pinScheduled = false;
+
+  /// A scroll moves the offset before the frame lays the page out again, so
+  /// where the figure is can only be read once that frame's layout is done.
+  void _schedulePinned() {
+    if (_pinScheduled) return;
+    _pinScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _pinScheduled = false;
+      _updatePinned();
+    });
+  }
+
+  void _updatePinned() {
+    if (!mounted || _position == null) return;
+    final box = _figureKey.currentContext?.findRenderObject();
+    final viewport = _position!.context.notificationContext?.findRenderObject();
+    var under = false;
+    if (box is RenderBox &&
+        box.attached &&
+        box.hasSize &&
+        viewport is RenderBox &&
+        viewport.attached) {
+      // The bar's bottom edge: the top of the scroll view, plus — under
+      // Glass, where the page runs under the bar — the bar itself, less
+      // the large title's room that collapses away.
+      final barBottom =
+          viewport.localToGlobal(Offset.zero).dy +
+          math.max(
+            0.0,
+            MediaQuery.paddingOf(context).top - glassLargeTitleExtent,
+          );
+      final figureBottom = box.localToGlobal(Offset(0, box.size.height)).dy;
+      under = figureBottom <= barBottom;
+    }
+    final next = under ? _total : null;
+    if (next == null && !_owns) return;
+    _owns = next != null;
+    if (dashboardPinnedTotal.value != next) dashboardPinnedTotal.value = next;
+  }
+
+  /// Kept when scrolled far off, so it can go on telling the top bar its
+  /// figure is out of sight rather than vanishing with the title stuck.
+  @override
+  bool get wantKeepAlive => _position != null;
+
+  @override
+  void dispose() {
+    _position?.removeListener(_schedulePinned);
+    if (_owns) dashboardPinnedTotal.value = null;
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
+    super.build(context);
+    // A new figure, or a card that's gone (Basic mode): the bar follows
+    // once this frame's layout has landed.
+    _schedulePinned();
+
     // Basic mode (see AppMode) doesn't track net worth at all.
     if (ref.watch(appModeProvider) == AppMode.basic) {
+      _total = null;
       return const SizedBox.shrink();
     }
     final theme = Theme.of(context);
@@ -417,10 +572,16 @@ class _NetWorthCardState extends ConsumerState<_NetWorthCard> {
         ? tr('in {0}', [DateFormat('MMM').format(month)])
         : tr('this month');
 
-    final metric = _metric;
+    const me = DashboardWidget.totalMoney;
+    final showChart = ref.dashShown(me, 'chart');
+    final showTabs = ref.dashShown(me, 'tabs');
+    final showDetails = ref.dashShown(me, 'details');
+    // With the tabs off there's no way back from a picked metric.
+    final metric = showTabs ? _metric : null;
     final label = switch (metric) {
-      null when past =>
-        tr('Total money on {0}', [DateFormat('d MMM').format(period.end)]),
+      null when past => tr('Total money on {0}', [
+        DateFormat('d MMM').format(period.end),
+      ]),
       null => tr('Total money'),
       _MoneyMetric.income => tr('Money in'),
       _MoneyMetric.expense => tr('Money out'),
@@ -437,6 +598,11 @@ class _NetWorthCardState extends ConsumerState<_NetWorthCard> {
     final netWorth = metric == null && !past
         ? ref.watch(netWorthProvider)
         : null;
+    // What the top bar shows once the figure's scrolled away: always Total
+    // money, even while a metric tab has the card.
+    _total = past
+        ? ref.watch(periodNetWorthProvider(_months))?.trend.last
+        : ref.watch(netWorthProvider).valueOrNull;
 
     List<double> trendValues = const [];
     var delta = const Money.zero();
@@ -572,12 +738,13 @@ class _NetWorthCardState extends ConsumerState<_NetWorthCard> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // The figure and its graph open Customize dashboard — which
-              // accounts count toward this number. The metric tabs below
-              // keep their own taps.
+              // The figure and its graph open where that money is — every
+              // account, goal, loan and due — zooming out of this card.
+              // (Customizing the dashboard has its own link at its foot.)
+              // The metric tabs below keep their own taps.
               InkWell(
-                onTap: () =>
-                    pushFromBar<void>(context, '/more/settings/dashboard'),
+                key: const Key('total-money-card'),
+                onTap: () => pushZoom(context, '/total-money'),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -607,44 +774,50 @@ class _NetWorthCardState extends ConsumerState<_NetWorthCard> {
                             ],
                           ),
                           const SizedBox(height: 8),
-                          if (netWorth != null)
-                            netWorth.when(
-                              data: (money) => _BoldGradientText(
-                                active: isBold,
-                                child: AnimatedBalanceText(
-                                  money,
-                                  style: theme.textTheme.displaySmall?.copyWith(
-                                    fontWeight: FontWeight.w700,
-                                    letterSpacing: -1,
+                          KeyedSubtree(
+                            key: _figureKey,
+                            child: netWorth != null
+                                ? netWorth.when(
+                                    data: (money) => _BoldGradientText(
+                                      active: isBold,
+                                      child: AnimatedBalanceText(
+                                        money,
+                                        style: theme.textTheme.displaySmall
+                                            ?.copyWith(
+                                              fontWeight: FontWeight.w700,
+                                              letterSpacing: -1,
+                                            ),
+                                      ),
+                                    ),
+                                    loading: () =>
+                                        const _InlineLoader(height: 44),
+                                    error: (_, _) => const _InlineError(),
+                                  )
+                                : headline == null
+                                ? const _InlineLoader(height: 44)
+                                : _BoldGradientText(
+                                    active: isBold && metric == null,
+                                    child: AnimatedBalanceText(
+                                      headline,
+                                      style: theme.textTheme.displaySmall
+                                          ?.copyWith(
+                                            fontWeight: FontWeight.w700,
+                                            letterSpacing: -1,
+                                          ),
+                                    ),
                                   ),
-                                ),
-                              ),
-                              loading: () => const _InlineLoader(height: 44),
-                              error: (_, _) => const _InlineError(),
-                            )
-                          else if (headline == null)
-                            const _InlineLoader(height: 44)
-                          else
-                            _BoldGradientText(
-                              active: isBold && metric == null,
-                              child: AnimatedBalanceText(
-                                headline,
-                                style: theme.textTheme.displaySmall?.copyWith(
-                                  fontWeight: FontWeight.w700,
-                                  letterSpacing: -1,
-                                ),
-                              ),
-                            ),
+                          ),
                           // Only when some account is left out of it — with
                           // every account counted it would just repeat the
                           // figure above.
-                          if (available != null &&
+                          if (showDetails &&
+                              available != null &&
                               headline != null &&
                               available != headline) ...[
                             const SizedBox(height: 6),
                             _AvailableLine(amount: available),
                           ],
-                          if (opening != null) ...[
+                          if (showDetails && opening != null) ...[
                             const SizedBox(height: 4),
                             _OpeningLine(amount: opening, on: period.start),
                           ],
@@ -670,7 +843,7 @@ class _NetWorthCardState extends ConsumerState<_NetWorthCard> {
                         ],
                       ),
                     ),
-                    if (trendReady && trendValues.length >= 2)
+                    if (showChart && trendReady && trendValues.length >= 2)
                       Sparkline(
                         values: trendValues,
                         color: tint,
@@ -682,11 +855,14 @@ class _NetWorthCardState extends ConsumerState<_NetWorthCard> {
                   ],
                 ),
               ),
-              _MoneyMetricTabs(
-                selected: _metric,
-                onSelect: (m) =>
-                    setState(() => _metric = _metric == m ? null : m),
-              ),
+              if (showTabs)
+                _MoneyMetricTabs(
+                  selected: _metric,
+                  onSelect: (m) =>
+                      setState(() => _metric = _metric == m ? null : m),
+                )
+              else if (!showChart)
+                const SizedBox(height: 2),
             ],
           ),
         ),
@@ -959,12 +1135,21 @@ class _ThisMonthCard extends ConsumerWidget {
     final month = ref.watch(selectedMonthProvider);
     final totals = ref.watch(monthTotalsProvider);
     final startDay = ref.watch(budgetStartDayProvider);
+    const me = DashboardWidget.thisMonth;
+    final compact = ref.dashOption(me, 'style') == 'compact';
+    final showBar = ref.dashShown(me, 'bar');
+    final showNet = ref.dashShown(me, 'net');
 
     return Padding(
       padding: _sectionPad,
       child: AppCard(
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(18, 18, 10, 18),
+          padding: EdgeInsets.fromLTRB(
+            18,
+            compact ? 14 : 18,
+            10,
+            compact ? 14 : 18,
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -993,6 +1178,7 @@ class _ThisMonthCard extends ConsumerWidget {
                               amount: t.income,
                               color: AppColors.income,
                               icon: Icons.south_west_rounded,
+                              compact: compact,
                             ),
                           ),
                           const SizedBox(width: 12),
@@ -1002,14 +1188,19 @@ class _ThisMonthCard extends ConsumerWidget {
                               amount: t.expense,
                               color: AppColors.expense,
                               icon: Icons.north_east_rounded,
+                              compact: compact,
                             ),
                           ),
                         ],
                       ),
-                      const SizedBox(height: 16),
-                      _ProportionBar(income: t.income, expense: t.expense),
-                      const SizedBox(height: 14),
-                      _NetLine(net: t.income - t.expense),
+                      if (showBar) ...[
+                        SizedBox(height: compact ? 12 : 16),
+                        _ProportionBar(income: t.income, expense: t.expense),
+                      ],
+                      if (showNet) ...[
+                        SizedBox(height: compact ? 10 : 14),
+                        _NetLine(net: t.income - t.expense),
+                      ],
                     ],
                   ),
                   loading: () => const _InlineLoader(),
@@ -1024,23 +1215,61 @@ class _ThisMonthCard extends ConsumerWidget {
   }
 }
 
-/// Income or expense, boxed in its own tinted, bordered tile.
+/// Income or expense, boxed in its own tinted, bordered tile — or, when
+/// [compact], just its label over its figure, with no box.
 class _MetricTile extends StatelessWidget {
   const _MetricTile({
     required this.label,
     required this.amount,
     required this.color,
     required this.icon,
+    this.compact = false,
   });
 
   final String label;
   final Money amount;
   final Color color;
   final IconData icon;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    if (compact) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              AppIcon(icon, size: 14, color: color),
+              const SizedBox(width: 5),
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 2),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: MoneyText(
+              amount,
+              color: color,
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        ],
+      );
+    }
     return Container(
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
       // Glass: a tinted well with no stroke (see [_MoneyMetricChip]).
@@ -1135,12 +1364,18 @@ class _NetLine extends StatelessWidget {
 
     return Row(
       children: [
-        Text(
-          net.isNegative ? tr('Overspent by') : tr('Saved'),
-          style: theme.textTheme.bodyMedium?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
+        // Flexible, so a long translation ellipsizes instead of overflowing.
+        Flexible(
+          child: Text(
+            net.isNegative ? tr('Overspent by') : tr('Saved'),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
           ),
         ),
+        const SizedBox(width: 12),
         const Spacer(),
         MoneyText(
           net.abs,
@@ -1181,15 +1416,36 @@ class _AccountsStrip extends ConsumerWidget {
         DesktopLayout.of(context) ||
         ref.watch(dashboardAccountsStyleProvider) ==
             DashboardAccountsStyle.oneCard;
-    final title = asOf == null ? 'Accounts' : tr('Accounts on {0}', [asOf]);
-    final seeAll = TextButton(
-      onPressed: () => context.push('/more/accounts'),
-      child: const Tr('See all'),
-    );
+    final title = asOf == null ? tr('Accounts') : tr('Accounts on {0}', [asOf]);
+    const me = DashboardWidget.accounts;
+    final hideZero = !ref.dashShown(me, 'zero');
+    final showTotal = ref.dashOption(me, 'total') == 'show';
 
     return accounts.when(
-      data: (list) {
+      data: (all) {
+        Money balanceOf(AccountRow a) => closing?[a.id] ?? a.currentBalance;
+        final list = [
+          for (final a in all)
+            if (!hideZero || !balanceOf(a).isZero) a,
+        ];
         if (list.isEmpty) return const SizedBox.shrink();
+        final theme = Theme.of(context);
+        final seeAll = Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (showTotal)
+              BalanceText(
+                list.fold(const Money.zero(), (sum, a) => sum + balanceOf(a)),
+                style: theme.textTheme.labelLarge?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            TextButton(
+              onPressed: () => context.push('/more/accounts'),
+              child: const Tr('See all'),
+            ),
+          ],
+        );
         if (oneCard) {
           return _CardSection(
             title: title,
@@ -1257,7 +1513,6 @@ class _AccountRow extends StatelessWidget {
 
     return AppListTile(
       onTap: () => pushZoom(context, '/account/${account.id}'),
-      onLongPress: () => showArrangeAccountsSheet(context),
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
       leading: Container(
         width: 34,
@@ -1322,7 +1577,6 @@ class _AccountCard extends StatelessWidget {
           child: InkWell(
             borderRadius: BorderRadius.circular(_cardRadius),
             onTap: () => pushZoom(context, '/account/${account.id}'),
-            onLongPress: () => showArrangeAccountsSheet(context),
             child: Padding(
               padding: const EdgeInsets.all(16),
               child: Column(
@@ -1407,7 +1661,8 @@ class _ReadyToAssignSection extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _SectionHeader(tr('Ready to Assign')),
+          if (ref.dashShown(DashboardWidget.readyToAssign, 'title'))
+            _SectionHeader(tr('Ready to Assign')),
           InkWell(
             borderRadius: BorderRadius.circular(_cardRadius),
             onTap: () => context.push('/more/ready-to-assign'),
@@ -1445,15 +1700,23 @@ class _PersonsSection extends ConsumerWidget {
 
     // Only people with something outstanding, biggest balance first. A settled
     // person is off the books; the dashboard is for what still needs settling.
+    const me = DashboardWidget.people;
+    final filter = ref.dashOption(me, 'filter');
+    final showSummary = ref.dashShown(me, 'summary');
     Money balanceOf(PersonRow p) => balances[p.id] ?? const Money.zero();
-    final outstanding = persons.where((p) => !balanceOf(p).isZero).toList()
+    bool wanted(Money b) => switch (filter) {
+      'owesYou' => b.isPositive,
+      'youOwe' => b.isNegative,
+      _ => !b.isZero,
+    };
+    final outstanding = persons.where((p) => wanted(balanceOf(p))).toList()
       ..sort(
         (a, b) => balanceOf(b).paise.abs().compareTo(balanceOf(a).paise.abs()),
       );
 
     if (outstanding.isEmpty) return const SizedBox.shrink();
 
-    final top = outstanding.take(4).toList();
+    final top = outstanding.take(ref.dashCount(me) ?? 4).toList();
     final extra = outstanding.length - top.length;
 
     return Padding(
@@ -1475,12 +1738,14 @@ class _PersonsSection extends ConsumerWidget {
               clipBehavior: Clip.antiAlias,
               child: Column(
                 children: [
-                  _DuesOwesRow(
-                    youGet: totals.youGet,
-                    youPay: totals.youPay,
-                    past: past,
-                  ),
-                  Divider(height: 1, color: theme.colorScheme.outline),
+                  if (showSummary) ...[
+                    _DuesOwesRow(
+                      youGet: totals.youGet,
+                      youPay: totals.youPay,
+                      past: past,
+                    ),
+                    Divider(height: 1, color: theme.colorScheme.outline),
+                  ],
                   for (var i = 0; i < top.length; i++) ...[
                     if (i > 0)
                       const Divider(height: 1, indent: 64, endIndent: 16),
@@ -1681,16 +1946,16 @@ class _PersonDuesTile extends StatelessWidget {
 class _UpcomingSection extends ConsumerWidget {
   const _UpcomingSection();
 
-  static const _windowDays = 14;
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     // Due dates run forward from today; a past month has none to show.
     if (ref.watch(viewingPastPeriodProvider)) return const SizedBox.shrink();
-    final items = ref.watch(upcomingPaymentsProvider(_windowDays));
+    const me = DashboardWidget.upcoming;
+    final days = ref.dashCount(me, 'days') ?? 14;
+    final items = ref.watch(upcomingPaymentsProvider(days));
     if (items.isEmpty) return const SizedBox.shrink();
 
-    final top = items.take(5).toList();
+    final top = items.take(ref.dashCount(me) ?? 5).toList();
     final extra = items.length - top.length;
 
     return Padding(
@@ -1820,6 +2085,37 @@ class _BudgetsSection extends ConsumerWidget {
     }
 
     final rtaOn = ref.watch(rtaEnabledProvider);
+    const me = DashboardWidget.budgets;
+    final bars = ref.dashOption(me, 'style') == 'bars';
+    final ordered = ref.dashOption(me, 'order') == 'fullest'
+        ? ([...progress]..sort((a, b) => b.fraction.compareTo(a.fraction)))
+        : progress;
+    final manage = TextButton(
+      onPressed: () => context.push('/more/budgets'),
+      child: const Tr('Manage'),
+    );
+
+    if (bars) {
+      return _CardSection(
+        title: tr('Budgets'),
+        trailing: manage,
+        children: [
+          for (final p in ordered)
+            _ProgressTile(
+              icon: AppIcons.resolve(p.category.iconKey),
+              color: p.overspent
+                  ? AppColors.expense
+                  : Color(p.category.colorValue),
+              title: p.category.name,
+              amount: p.spent,
+              fraction: p.fraction.clamp(0.0, 1.0),
+              footnote: '${_percent(p.fraction)} of',
+              of: p.effectiveAmount,
+              onTap: () => context.push('/more/budgets'),
+            ),
+        ],
+      );
+    }
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 24),
@@ -1841,7 +2137,7 @@ class _BudgetsSection extends ConsumerWidget {
                 padding: const EdgeInsets.fromLTRB(18, 20, 18, 18),
                 child: BudgetRadialChart(
                   slices: [
-                    for (final p in progress)
+                    for (final p in ordered)
                       (
                         label: p.category.name,
                         budget: p.effectiveAmount,
@@ -1972,7 +2268,7 @@ class _SpendByCategorySection extends ConsumerWidget {
         // by top-level category — the level a glance wants. A mode's (trip's)
         // spending is one slice of its own.
         final map = rollUpToParents(rawMap, cats);
-        final slices = <({String label, Money value, Color color, int? id})>[
+        final rows = <_SpendRow>[
           for (final e in map.entries)
             if (e.value.isPositive)
               (
@@ -1982,6 +2278,7 @@ class _SpendByCategorySection extends ConsumerWidget {
                     ? Color(cats[e.key]!.colorValue)
                     : theme.colorScheme.secondary,
                 id: e.key,
+                iconKey: cats[e.key]?.iconKey,
               ),
           for (final e in modeSpend.entries)
             if (e.value.isPositive && modes[e.key] != null)
@@ -1990,8 +2287,13 @@ class _SpendByCategorySection extends ConsumerWidget {
                 value: e.value,
                 color: Color(modes[e.key]!.colorValue),
                 id: -e.key,
+                iconKey: modes[e.key]!.iconKey,
               ),
         ]..sort((a, b) => b.value.compareTo(a.value));
+        final slices = [
+          for (final r in rows)
+            (label: r.label, value: r.value, color: r.color, id: r.id),
+        ];
         // Turned on in Customize dashboard, so it stays put even with nothing
         // spent — vanishing read as "won't add" (GitHub #180).
         if (slices.isEmpty) {
@@ -2011,8 +2313,10 @@ class _SpendByCategorySection extends ConsumerWidget {
                       child: Text(
                         past
                             ? tr('Nothing was spent this month.')
-                            : tr('Nothing spent yet this month. It fills in as '
-                                  'you add expenses.'),
+                            : tr(
+                                'Nothing spent yet this month. It fills in as '
+                                'you add expenses.',
+                              ),
                         style: theme.textTheme.bodyMedium?.copyWith(
                           color: theme.colorScheme.onSurfaceVariant,
                         ),
@@ -2029,6 +2333,10 @@ class _SpendByCategorySection extends ConsumerWidget {
           const Money.zero(),
           (sum, e) => sum + e.value,
         );
+        const me = DashboardWidget.spending;
+        final show = ref.dashOption(me, 'show');
+        final listed = rows.take(ref.dashCount(me) ?? rows.length).toList();
+        final more = rows.length - listed.length;
 
         return Padding(
           padding: const EdgeInsets.only(bottom: 24),
@@ -2050,9 +2358,57 @@ class _SpendByCategorySection extends ConsumerWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 20),
                 child: AppCard(
                   margin: EdgeInsets.zero,
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(18, 20, 18, 18),
-                    child: CategoryPieChart(showLegend: false, slices: slices),
+                  clipBehavior: Clip.antiAlias,
+                  child: Column(
+                    children: [
+                      if (show != 'list')
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(18, 20, 18, 12),
+                          child: CategoryPieChart(
+                            showLegend: false,
+                            foldTail: false,
+                            slices: slices,
+                          ),
+                        ),
+                      // Every category's exact total for the month, not just
+                      // wedges to hover — tap one for its transactions.
+                      for (final (i, r)
+                          in (show == 'chart' ? const <_SpendRow>[] : listed)
+                              .indexed) ...[
+                        if (i > 0 || show != 'list')
+                          Divider(
+                            height: 1,
+                            indent: 64,
+                            endIndent: 16,
+                            color: theme.colorScheme.outlineVariant,
+                          ),
+                        _SpendCategoryTile(
+                          row: r,
+                          total: total,
+                          onTap: () => context.push(
+                            r.id < 0
+                                ? '/mode/${-r.id}'
+                                : categoryRoute(
+                                    r.id,
+                                    month: ref.read(selectedMonthProvider),
+                                  ),
+                          ),
+                        ),
+                      ],
+                      if (show != 'chart' && more > 0)
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(8, 0, 8, 0),
+                          child: Align(
+                            alignment: Alignment.centerLeft,
+                            child: TextButton(
+                              onPressed: () =>
+                                  context.push(StatsModule.spending.route),
+                              child: Text(tr('{0} more', [more])),
+                            ),
+                          ),
+                        ),
+                      const SizedBox(height: 6),
+                    ],
                   ),
                 ),
               ),
@@ -2064,6 +2420,86 @@ class _SpendByCategorySection extends ConsumerWidget {
           const Padding(padding: _sectionPad, child: _InlineLoader()),
       error: (_, _) =>
           const Padding(padding: _sectionPad, child: _InlineError()),
+    );
+  }
+}
+
+/// One row of the Spending list — a top-level category, or a mode (trip)
+/// with a negative [id], same as the donut's slices.
+typedef _SpendRow = ({
+  String label,
+  Money value,
+  Color color,
+  int id,
+  String? iconKey,
+});
+
+class _SpendCategoryTile extends StatelessWidget {
+  const _SpendCategoryTile({
+    required this.row,
+    required this.total,
+    required this.onTap,
+  });
+
+  final _SpendRow row;
+  final Money total;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final share = total.paise == 0 ? 0.0 : row.value.paise / total.paise;
+    final iconKey = row.iconKey;
+    return AppListTile(
+      key: ValueKey('spendRow${row.id}'),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+      onTap: onTap,
+      leading: Container(
+        width: 36,
+        height: 36,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: row.color.withValues(alpha: 0.15),
+          shape: BoxShape.circle,
+        ),
+        child: iconKey == null
+            ? Icon(Icons.category_outlined, color: row.color, size: 18)
+            : IconWell.forKey(iconKey, color: row.color, size: 18),
+      ),
+      title: Text(row.label, maxLines: 1, overflow: TextOverflow.ellipsis),
+      subtitle: Padding(
+        padding: const EdgeInsets.only(top: 6),
+        child: Row(
+          children: [
+            Expanded(
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(999),
+                child: LinearProgressIndicator(
+                  value: share.clamp(0.0, 1.0),
+                  minHeight: 4,
+                  color: row.color,
+                  backgroundColor: theme.colorScheme.surfaceContainerHighest,
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Text(
+              '${(share * 100).round()}%',
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+                fontFeatures: kTabularFigures,
+              ),
+            ),
+          ],
+        ),
+      ),
+      trailing: MoneyText(
+        row.value,
+        color: AppColors.expense,
+        style: theme.textTheme.titleSmall?.copyWith(
+          fontWeight: FontWeight.w600,
+        ),
+      ),
     );
   }
 }
@@ -2080,6 +2516,16 @@ class _RecentSection extends ConsumerWidget {
     final past = ref.watch(viewingPastPeriodProvider);
     final month = ref.watch(selectedMonthProvider);
     final period = budgetPeriodFor(month, ref.watch(budgetStartDayProvider));
+    const me = DashboardWidget.recent;
+    final count = ref.dashCount(me) ?? 5;
+    final type = switch (ref.dashOption(me, 'type')) {
+      'expense' => TxType.expense,
+      'income' => TxType.income,
+      _ => null,
+    };
+    // The short "recent" stream holds 8; more, or one kind only, needs the
+    // whole ledger.
+    final needAll = count > 8 || type != null;
     final recent = past
         ? ref
               .watch(allTransactionsProvider)
@@ -2091,6 +2537,8 @@ class _RecentSection extends ConsumerWidget {
                       t,
                 ],
               )
+        : needAll
+        ? ref.watch(allTransactionsProvider)
         : ref.watch(recentTransactionsProvider);
     final cats = ref.watch(categoryMapProvider);
     final accounts = ref.watch(accountMapProvider);
@@ -2104,7 +2552,22 @@ class _RecentSection extends ConsumerWidget {
         if (list.isEmpty) {
           return past ? const SizedBox.shrink() : const _EmptyState();
         }
-        final top = list.take(5).toList();
+        final top = [
+          for (final t in list)
+            if (type == null || t.type == type) t,
+        ].take(count).toList();
+        if (top.isEmpty) {
+          return _CardSection(
+            title: tr('Recent'),
+            children: [
+              _QuietLine(
+                type == TxType.income
+                    ? tr('No money in yet.')
+                    : tr('No money out yet.'),
+              ),
+            ],
+          );
+        }
 
         return Padding(
           padding: const EdgeInsets.only(bottom: 24),
@@ -2112,7 +2575,9 @@ class _RecentSection extends ConsumerWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               _SectionHeader(
-                past ? tr('Last in {0}', [DateFormat('MMMM').format(month)]) : tr('Recent'),
+                past
+                    ? tr('Last in {0}', [DateFormat('MMMM').format(month)])
+                    : tr('Recent'),
                 trailing: TextButton(
                   onPressed: () => context.push('/transactions'),
                   child: const Tr('See all'),
@@ -2559,7 +3024,10 @@ class _CashFlowSection extends ConsumerWidget {
         ? DateTime(month.year, month.month)
         : DateTime(now.year, now.month);
     final months = ref.watch(
-      monthlyTotalsEndingProvider((months: 6, end: end)),
+      monthlyTotalsEndingProvider((
+        months: ref.dashCount(DashboardWidget.cashFlow, 'months') ?? 6,
+        end: end,
+      )),
     );
 
     return Padding(
@@ -2604,8 +3072,8 @@ class _GoalsSection extends ConsumerWidget {
     if (!ref.watch(goalDetailsProvider).hasValue) {
       return const SizedBox.shrink();
     }
-    final goals = ref.watch(goalProgressListProvider);
-    if (goals.isEmpty) {
+    final allGoals = ref.watch(goalProgressListProvider);
+    if (allGoals.isEmpty) {
       return _NudgeCard(
         icon: Icons.savings_outlined,
         title: tr('Start a savings goal'),
@@ -2618,6 +3086,16 @@ class _GoalsSection extends ConsumerWidget {
     if (past && closing == null) {
       return const Padding(padding: _sectionPad, child: _InlineLoader());
     }
+    const me = DashboardWidget.goals;
+    final hideDone = !ref.dashShown(me, 'done');
+    final goals = [
+      for (final g in allGoals)
+        if (!hideDone ||
+            g.detail.targetAmount.isZero ||
+            (closing?[g.account.id] ?? g.saved) < g.detail.targetAmount)
+          g,
+    ];
+    final cap = ref.dashCount(me) ?? goals.length;
 
     return _CardSection(
       title: past
@@ -2628,7 +3106,8 @@ class _GoalsSection extends ConsumerWidget {
         child: const Tr('See all'),
       ),
       children: [
-        for (final g in goals.take(4))
+        if (goals.isEmpty) _QuietLine(tr('Every goal reached')),
+        for (final g in goals.take(cap))
           () {
             final saved = closing?[g.account.id] ?? g.saved;
             final target = g.detail.targetAmount;
@@ -2676,6 +3155,39 @@ class _LoansSection extends ConsumerWidget {
       return const Padding(padding: _sectionPad, child: _InlineLoader());
     }
 
+    const me = DashboardWidget.loans;
+    final hidePaid = !ref.dashShown(me, 'paid');
+    final tiles = <Widget>[
+      for (final l in loans)
+        ?() {
+          // A loan account's balance runs negative while money is owed.
+          final balance = closing?[l.account.id];
+          final outstanding = balance == null
+              ? l.outstanding
+              : balance.isNegative
+              ? -balance
+              : const Money.zero();
+          if (hidePaid && outstanding.isZero) return null;
+          final principal = l.principal;
+          final repaid = principal.isZero
+              ? 0.0
+              : ((principal - outstanding).paise / principal.paise).clamp(
+                  0.0,
+                  1.0,
+                );
+          return _ProgressTile(
+            icon: AppIcons.resolve(l.account.iconKey),
+            color: Color(l.account.colorValue),
+            title: l.account.name,
+            amount: outstanding,
+            fraction: repaid,
+            footnote: tr('{0} repaid of', [_percent(repaid)]),
+            of: principal,
+            onTap: () => context.push('/more/goals/loan/${l.account.id}'),
+          );
+        }(),
+    ];
+
     return _CardSection(
       title: past ? tr('Loans on {0}', [_periodEndLabel(ref)]) : tr('Loans'),
       trailing: TextButton(
@@ -2683,33 +3195,8 @@ class _LoansSection extends ConsumerWidget {
         child: const Tr('See all'),
       ),
       children: [
-        for (final l in loans.take(4))
-          () {
-            // A loan account's balance runs negative while money is owed.
-            final balance = closing?[l.account.id];
-            final outstanding = balance == null
-                ? l.outstanding
-                : balance.isNegative
-                ? -balance
-                : const Money.zero();
-            final principal = l.principal;
-            final repaid = principal.isZero
-                ? 0.0
-                : ((principal - outstanding).paise / principal.paise).clamp(
-                    0.0,
-                    1.0,
-                  );
-            return _ProgressTile(
-              icon: AppIcons.resolve(l.account.iconKey),
-              color: Color(l.account.colorValue),
-              title: l.account.name,
-              amount: outstanding,
-              fraction: repaid,
-              footnote: tr('{0} repaid of', [_percent(repaid)]),
-              of: principal,
-              onTap: () => context.push('/more/goals/loan/${l.account.id}'),
-            );
-          }(),
+        if (tiles.isEmpty) _QuietLine(tr('Every loan paid off')),
+        ...tiles.take(ref.dashCount(me) ?? tiles.length),
       ],
     );
   }
@@ -2735,6 +3222,9 @@ class _ShortcutsSection extends ConsumerWidget {
         route: _editRoute,
       );
     }
+    const me = DashboardWidget.shortcuts;
+    final perRow = ref.dashCount(me, 'columns') ?? 4;
+    final labels = ref.dashShown(me, 'labels');
     return Padding(
       padding: const EdgeInsets.only(bottom: 24),
       child: Column(
@@ -2761,8 +3251,8 @@ class _ShortcutsSection extends ConsumerWidget {
                       children: [
                         for (final a in actions)
                           SizedBox(
-                            width: constraints.maxWidth / 4,
-                            child: _ShortcutButton(action: a),
+                            width: constraints.maxWidth / perRow,
+                            child: _ShortcutButton(action: a, label: labels),
                           ),
                       ],
                     ),
@@ -2778,9 +3268,10 @@ class _ShortcutsSection extends ConsumerWidget {
 }
 
 class _ShortcutButton extends StatelessWidget {
-  const _ShortcutButton({required this.action});
+  const _ShortcutButton({required this.action, this.label = true});
 
   final QuickActionSpec action;
+  final bool label;
 
   @override
   Widget build(BuildContext context) {
@@ -2793,6 +3284,7 @@ class _ShortcutButton extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
         child: Column(
           children: [
+            // With labels off the name still reaches a screen reader.
             Container(
               width: 44,
               height: 44,
@@ -2803,14 +3295,17 @@ class _ShortcutButton extends StatelessWidget {
               ),
               child: AppIcon(action.icon, size: 20, color: accent),
             ),
-            const SizedBox(height: 6),
-            Text(
-              action.label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.center,
-              style: theme.textTheme.labelSmall,
-            ),
+            if (label) ...[
+              const SizedBox(height: 6),
+              Text(
+                action.label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: theme.textTheme.labelSmall,
+              ),
+            ] else
+              Semantics(label: action.label, child: const SizedBox.shrink()),
           ],
         ),
       ),
@@ -2838,7 +3333,14 @@ class _GroupsSection extends ConsumerWidget {
     }
     final balances = ref.watch(allGroupBalancesProvider);
     Money balanceOf(GroupRow g) => balances[g.id] ?? const Money.zero();
-    final open = groups.where((g) => !balanceOf(g).isZero).toList()
+    const me = DashboardWidget.groups;
+    final filter = ref.dashOption(me, 'filter');
+    bool wanted(Money b) => switch (filter) {
+      'get' => b.isPositive,
+      'owe' => b.isNegative,
+      _ => !b.isZero,
+    };
+    final open = groups.where((g) => wanted(balanceOf(g))).toList()
       ..sort(
         (a, b) => balanceOf(b).paise.abs().compareTo(balanceOf(a).paise.abs()),
       );
@@ -2852,7 +3354,7 @@ class _GroupsSection extends ConsumerWidget {
       ),
       children: [
         if (open.isEmpty) _QuietLine(tr('All settled up')),
-        for (final g in open.take(4))
+        for (final g in open.take(ref.dashCount(me) ?? open.length))
           () {
             final balance = balanceOf(g);
             final color = balance.isPositive
@@ -2930,7 +3432,9 @@ class _ShoppingSection extends ConsumerWidget {
       ),
       children: [
         if (open.isEmpty) _QuietLine(tr('Nothing left to buy')),
-        for (final l in open.take(4))
+        for (final l in open.take(
+          ref.dashCount(DashboardWidget.shopping) ?? open.length,
+        ))
           () {
             final color = Color(l.colorValue);
             final total = summary[l.id]!.total;
@@ -2969,15 +3473,18 @@ class _ShoppingSection extends ConsumerWidget {
 
 // ── 9. Customizing ────────────────────────────────────────────────────────
 
-/// Where to change what's here, at the foot of the dashboard.
+/// Where to change what's here, at the foot of the dashboard: the same
+/// edit mode holding a widget opens.
 class _CustomizeLink extends StatelessWidget {
-  const _CustomizeLink();
+  const _CustomizeLink({required this.onTap});
+
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     return Center(
       child: TextButton.icon(
-        onPressed: () => pushFromBar<void>(context, '/more/settings/dashboard'),
+        onPressed: onTap,
         icon: const AppIcon(Icons.tune_rounded, size: 18),
         label: const Tr('Customize dashboard'),
       ),
@@ -2987,7 +3494,9 @@ class _CustomizeLink extends StatelessWidget {
 
 /// Every widget taken off: say so, and offer the way back.
 class _EmptyDashboard extends StatelessWidget {
-  const _EmptyDashboard();
+  const _EmptyDashboard({required this.onAdd});
+
+  final VoidCallback onAdd;
 
   @override
   Widget build(BuildContext context) {
@@ -3030,8 +3539,7 @@ class _EmptyDashboard extends StatelessWidget {
               ),
               const SizedBox(height: 20),
               FilledButton.icon(
-                onPressed: () =>
-                    pushFromBar<void>(context, '/more/settings/dashboard'),
+                onPressed: onAdd,
                 icon: const AppIcon(Icons.add_rounded),
                 label: const Tr('Add widgets'),
               ),

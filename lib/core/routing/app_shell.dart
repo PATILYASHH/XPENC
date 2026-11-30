@@ -1,8 +1,10 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart' show LongPressGestureRecognizer;
 import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
 import 'package:flutter/scheduler.dart';
@@ -12,18 +14,25 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../data/providers.dart';
+import '../ai/ai_providers.dart';
 import '../../data/tables.dart' show AppMode;
 import '../widgets/app_surfaces.dart';
 import '../widgets/glass_sheet.dart';
+import '../widgets/motion.dart';
+import 'bottom_nav_layout.dart';
 import 'hold_menu_geometry.dart';
 import 'quick_actions.dart';
 import '../../features/add_transaction/add_transaction_choice_sheet.dart';
 import '../../features/dashboard/month_picker_sheet.dart';
+import '../../features/dashboard/pinned_total.dart';
+import '../money.dart';
 import '../../features/modes/mode_widgets.dart';
 import '../../data/mode_providers.dart';
 import '../../features/persons/persons_screen.dart' show showAddPersonDialog;
 import '../../features/persons/settled_prompt_listener.dart';
 import '../../features/transactions/transaction_filters.dart';
+import '../../features/voice_add/voice_add_bar.dart';
+import '../../features/voice_add/voice_add_controller.dart';
 import '../branding/app_info.dart';
 import '../branding/brand_mark.dart';
 import '../budget_cycle.dart';
@@ -34,6 +43,8 @@ import '../widgets/nav_bar_inset.dart';
 import '../../core/l10n/l10n.dart';
 
 part 'glass_chrome.dart';
+part 'nav_editor.dart';
+part 'quick_actions_editor.dart';
 
 /// `Dashboard · slotLeft · ➕ · slotRight · More`
 ///
@@ -44,6 +55,26 @@ part 'glass_chrome.dart';
 /// table (0=dashboard, 1=transactions, 2=persons, 3=more, 4=calendar,
 /// 5=budgets, 6=accounts, 7=stats, 8=payees; the last 5 were added by this
 /// feature and are only reachable when a user picks them into a slot).
+/// The modules the bottom bar has a tab for right now, by
+/// `bottom_nav_layout.dart` id — so More can leave out what a tab already
+/// reaches. Follows the bar exactly: Basic mode's stand-ins, and a focused
+/// mode's own two tabs.
+final bottomNavShownIdsProvider = Provider<Set<String>>((ref) {
+  final raw = ref.watch(settingsProvider).valueOrNull?.bottomNavSlots;
+  final basic = ref.watch(appModeProvider) == AppMode.basic;
+  final focused = ref.watch(focusedModeProvider);
+  if (focused == null) {
+    return resolveBottomNavLayout(raw, basic: basic).toSet();
+  }
+  // A focused mode's first tab is its own home, not the Dashboard.
+  final (left, right) = AppShell.focusedSlotIds(
+    modeSlots: focused.navSlots,
+    raw: raw,
+    basic: basic,
+  );
+  return {left, right, 'more'};
+});
+
 class AppShell extends ConsumerWidget {
   const AppShell({required this.navigationShell, super.key});
 
@@ -110,24 +141,52 @@ class AppShell extends ConsumerWidget {
     ),
   };
 
-  static (String, String) _slotIds(WidgetRef ref) {
-    final basic = ref.watch(appModeProvider) == AppMode.basic;
-    // A mode (a trip) that's the focus may pick its own two tabs.
-    final modeSlots = ref.watch(focusedModeProvider)?.navSlots?.split(',');
-    if (modeSlots != null &&
-        modeSlots.length == 2 &&
-        modeSlots[0] != modeSlots[1] &&
-        _catalog.containsKey(modeSlots[0]) &&
-        _catalog.containsKey(modeSlots[1]) &&
-        !(basic &&
-            (basicModeHiddenCatalogIds.contains(modeSlots[0]) ||
-                basicModeHiddenCatalogIds.contains(modeSlots[1])))) {
-      return (modeSlots[0], modeSlots[1]);
+  /// Every module a tab slot can hold, by `bottom_nav_layout.dart` id.
+  static const _modules = <String, _TabSpec>{
+    'dashboard': _dashboard,
+    ..._catalog,
+    'more': _more,
+  };
+
+  /// The bar's four tab ids, or null while a focused mode (a trip) picks
+  /// its own two middle tabs — the editor is for the everyday bar.
+  static List<String>? _layoutIds(WidgetRef ref) {
+    final modeSlots = ref.watch(focusedModeProvider)?.navSlots;
+    if (ref.watch(focusedModeProvider) != null && modeSlots != null) {
+      return null;
     }
-    final raw =
-        ref.watch(settingsProvider).valueOrNull?.bottomNavSlots ??
-        'transactions,persons';
-    final parts = raw.split(',');
+    return resolveBottomNavLayout(
+      ref.watch(settingsProvider).valueOrNull?.bottomNavSlots,
+      basic: ref.watch(appModeProvider) == AppMode.basic,
+    );
+  }
+
+  static (String, String) _slotIds(WidgetRef ref) => focusedSlotIds(
+    modeSlots: ref.watch(focusedModeProvider)?.navSlots,
+    raw: ref.watch(settingsProvider).valueOrNull?.bottomNavSlots,
+    basic: ref.watch(appModeProvider) == AppMode.basic,
+  );
+
+  /// The two middle tabs while a mode (a trip) is the focus: its own pick
+  /// when it made a valid one, else the everyday pair.
+  static (String, String) focusedSlotIds({
+    required String? modeSlots,
+    required String? raw,
+    required bool basic,
+  }) {
+    // A mode (a trip) that's the focus may pick its own two tabs.
+    final mode = modeSlots?.split(',');
+    if (mode != null &&
+        mode.length == 2 &&
+        mode[0] != mode[1] &&
+        _catalog.containsKey(mode[0]) &&
+        _catalog.containsKey(mode[1]) &&
+        !(basic &&
+            (basicModeHiddenCatalogIds.contains(mode[0]) ||
+                basicModeHiddenCatalogIds.contains(mode[1])))) {
+      return (mode[0], mode[1]);
+    }
+    final parts = (raw ?? 'transactions,persons').split(',');
     if (parts.length != 2 ||
         !_catalog.containsKey(parts[0]) ||
         !_catalog.containsKey(parts[1]) ||
@@ -159,19 +218,41 @@ class AppShell extends ConsumerWidget {
     final theme = Theme.of(context);
     final border = theme.colorScheme.outline;
     final glass = AppSurface.of(context).isGlass;
-    final (leftId, rightId) = _slotIds(ref);
-    final left = _catalog[leftId]!;
-    final right = _catalog[rightId]!;
-    // A focused mode's home is its first tab, under its name.
-    final home = ref.watch(focusedModeProvider) == null
-        ? _dashboard
-        : _TabSpec(
-            0,
-            Icons.luggage_outlined,
-            Icons.luggage_rounded,
-            ref.watch(focusedModeProvider)!.name,
-          );
+    final focused = ref.watch(focusedModeProvider);
+    final layoutIds = _layoutIds(ref);
+    final List<_TabSpec> tabs;
+    if (focused == null) {
+      tabs = [
+        for (final id in layoutIds ?? defaultBottomNavLayout) _modules[id]!,
+      ];
+    } else {
+      // A focused mode's home is its first tab, under its name.
+      final (leftId, rightId) = _slotIds(ref);
+      tabs = [
+        _TabSpec(
+          0,
+          Icons.luggage_outlined,
+          Icons.luggage_rounded,
+          focused.name,
+        ),
+        _catalog[leftId]!,
+        _catalog[rightId]!,
+        _more,
+      ];
+    }
+    // Hold the bar to edit it — the everyday bar only.
+    void Function(Rect bar, List<Rect> slots)? editFrom;
+    if (focused == null && layoutIds != null) {
+      editFrom = (bar, slots) => _openNavEditor(
+        context,
+        layout: layoutIds,
+        slots: slots,
+        bar: bar,
+        glass: glass,
+      );
+    }
 
+    final voice = ref.watch(voiceAddProvider) != null;
     final add = _AddButton(
       holdEnabled: ref.watch(holdMenuEnabledProvider),
       actions: ref.watch(holdMenuActionsProvider),
@@ -192,7 +273,13 @@ class AppShell extends ConsumerWidget {
       );
     }
 
-    return SettledPromptListener(
+    // Back while voice add is open closes it, not the app.
+    return PopScope(
+      canPop: !voice,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) ref.read(voiceAddProvider.notifier).close();
+      },
+      child: SettledPromptListener(
       // A sheet opened from anywhere in here grows out of the Glass tab bar.
       child: GlassBarScope(
         active: glass,
@@ -254,11 +341,13 @@ class AppShell extends ConsumerWidget {
               ? null
               : glass
               ? _LiquidTabBar(
-                  tabs: [home, left, right, _more],
+                  tabs: tabs,
+                  onHoldEdit: editFrom,
                   currentBranch: navigationShell.currentIndex,
                   showLabels: ref.watch(showBottomNavLabelsProvider),
                   onSelect: (branch) => _goBranch(ref, branch),
                   add: add,
+                  voice: voice ? const VoiceAddBar() : null,
                 )
               : DecoratedBox(
                   decoration: BoxDecoration(
@@ -268,19 +357,46 @@ class AppShell extends ConsumerWidget {
                     top: false,
                     child: SizedBox(
                       height: 68,
-                      child: Row(
-                        children: [
-                          _navItem(context, ref, home),
-                          _navItem(context, ref, left),
-                          add,
-                          _navItem(context, ref, right),
-                          _navItem(context, ref, _more),
-                        ],
+                      child: voice
+                          // Voice add: the words in place of the tabs, the
+                          // ➕ — now Continue — at the end.
+                          ? Row(
+                              children: [
+                                const Expanded(child: VoiceAddBar()),
+                                add,
+                                const SizedBox(width: 12),
+                              ],
+                            )
+                          : _NavHoldToEdit(
+                        enabled: editFrom != null,
+                        // Five equal columns, the ➕ in the middle one.
+                        onTriggered: (bar) {
+                          final w = bar.width / 5;
+                          editFrom!(bar, [
+                            for (final i in [0, 1, 3, 4])
+                              Rect.fromLTWH(
+                                bar.left + w * i,
+                                bar.top,
+                                w,
+                                bar.height,
+                              ),
+                          ]);
+                        },
+                        child: Row(
+                          children: [
+                            _navItem(context, ref, tabs[0]),
+                            _navItem(context, ref, tabs[1]),
+                            add,
+                            _navItem(context, ref, tabs[2]),
+                            _navItem(context, ref, tabs[3]),
+                          ],
+                        ),
                       ),
                     ),
                   ),
                 ),
         ),
+      ),
       ),
     );
   }
@@ -295,29 +411,35 @@ class AppShell extends ConsumerWidget {
 
     return Expanded(
       child: InkWell(
-        onTap: () => _goBranch(ref, tab.branch),
+        onTap: () {
+          HapticFeedback.selectionClick();
+          _goBranch(ref, tab.branch);
+        },
         borderRadius: BorderRadius.circular(16),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            AppIcon(
-              selected ? tab.activeIcon : tab.icon,
-              size: 24,
-              color: color,
-            ),
-            if (showLabels) ...[
-              const SizedBox(height: 4),
-              Text(
-                tab.label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.labelSmall?.copyWith(
-                  color: color,
-                  fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
-                ),
+        child: SpringBounce(
+          active: selected,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              AppIcon(
+                selected ? tab.activeIcon : tab.icon,
+                size: 24,
+                color: color,
               ),
+              if (showLabels) ...[
+                const SizedBox(height: 4),
+                Text(
+                  tab.label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: color,
+                    fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+                  ),
+                ),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );
@@ -399,7 +521,9 @@ class _ProfileButton extends ConsumerWidget {
   }
 }
 
-/// The ➕ button — a plain tap always pushes Add Transaction, unchanged. When
+/// The ➕ button — a plain tap always pushes Add Transaction, unchanged.
+/// Holding it opens Search everything (GitHub #209) — unless the radial
+/// menu below is on and has something in it. When
 /// [holdEnabled] (`Settings.holdMenuEnabled`) is on, holding it opens a
 /// radial menu in the middle of the screen: ✕ (cancel) in the centre, up
 /// to 8 quick actions ([actions], configured in Settings ▸ Quick Actions)
@@ -408,7 +532,7 @@ class _ProfileButton extends ConsumerWidget {
 /// releasing without moving (or after drifting back) is a cancel. Actions
 /// always push their full route, never `navigationShell.goBranch` — see
 /// `QuickActionSpec`. Off by default — see `Settings.holdMenuEnabled`.
-class _AddButton extends StatefulWidget {
+class _AddButton extends ConsumerStatefulWidget {
   const _AddButton({
     required this.holdEnabled,
     required this.actions,
@@ -431,10 +555,38 @@ class _AddButton extends StatefulWidget {
   final bool hasTemplates;
 
   @override
-  State<_AddButton> createState() => _AddButtonState();
+  ConsumerState<_AddButton> createState() => _AddButtonState();
 }
 
-class _AddButtonState extends State<_AddButton> {
+class _AddButtonState extends ConsumerState<_AddButton> {
+  /// How long a first tap waits for a second before it opens Add — only
+  /// where voice add is on (double-tap starts it), so everyone else's ➕
+  /// opens at once.
+  static const _doubleTapWindow = Duration(milliseconds: 260);
+  Timer? _tapTimer;
+
+  /// A tap: Continue while voice add is open; otherwise open Add, or —
+  /// on a second tap within [_doubleTapWindow] — start voice add.
+  void _onTap() {
+    if (ref.read(voiceAddProvider) != null) {
+      HapticFeedback.lightImpact();
+      continueVoiceAdd(context, ref);
+      return;
+    }
+    if (!ref.read(voiceAddAvailableProvider)) {
+      _open();
+      return;
+    }
+    if (_tapTimer?.isActive ?? false) {
+      _tapTimer!.cancel();
+      HapticFeedback.mediumImpact();
+      ref.read(voiceAddProvider.notifier).open();
+      return;
+    }
+    _tapTimer = Timer(_doubleTapWindow, () {
+      if (mounted) _open();
+    });
+  }
   /// How far the finger has to move from where it went down before a
   /// direction counts. Kept small: the ➕ sits at the very bottom of the
   /// screen, so the three downward slots only have a few dozen pixels of
@@ -451,11 +603,32 @@ class _AddButtonState extends State<_AddButton> {
   List<Offset> _fanCentres = const [];
   final _fanKey = GlobalKey<_GlassQuickActionsState>();
 
+  /// The ⚙ in the top corner — let go on it to edit the menu in place (see
+  /// `quick_actions_editor.dart`).
+  Offset _gear = Offset.zero;
+
+  /// Holding ➕ with no radial menu to show — it's off, or every slot is
+  /// empty — opens Search everything instead (GitHub #209).
+  bool get _holdOpensSearch =>
+      !widget.holdEnabled || widget.actions.every((a) => a == null);
+
+  void _openSearch() {
+    HapticFeedback.mediumImpact();
+    context.push('/search');
+  }
+
   void _onLongPressStart(LongPressStartDetails details) {
-    if (widget.actions.every((a) => a == null)) return;
+    if (_holdOpensSearch) return;
     _origin = details.globalPosition;
     _hoveredIndex.value = -1;
     HapticFeedback.mediumImpact();
+    // The whole screen's metrics: the bar's own MediaQuery has no top inset.
+    final screen = MediaQueryData.fromView(View.of(context));
+    _gear = holdMenuGearCentre(
+      screen.size.width,
+      screen.padding.top,
+      rightSide: _origin.dx >= screen.size.width / 2,
+    );
     if (widget.glass) {
       final box = context.findRenderObject() as RenderBox;
       final anchor = box.localToGlobal(box.size.center(Offset.zero));
@@ -470,6 +643,7 @@ class _AddButtonState extends State<_AddButton> {
             centres: _fanCentres,
             actions: _fanActions,
             hovered: _hoveredIndex,
+            gear: _gear,
           ),
         ),
       );
@@ -481,6 +655,7 @@ class _AddButtonState extends State<_AddButton> {
         child: _HoldMenuOverlay(
           actions: widget.actions,
           hoveredIndex: _hoveredIndex,
+          gear: _gear,
         ),
       ),
     );
@@ -489,6 +664,13 @@ class _AddButtonState extends State<_AddButton> {
 
   void _onLongPressMoveUpdate(LongPressMoveUpdateDetails details) {
     if (_overlayEntry == null) return;
+    if (holdMenuGearHovered(details.globalPosition, _gear)) {
+      if (_hoveredIndex.value != _holdMenuGearIndex) {
+        _hoveredIndex.value = _holdMenuGearIndex;
+        HapticFeedback.selectionClick();
+      }
+      return;
+    }
     if (widget.glass) {
       final nearest = glassFanHoveredIndex(
         anchor: _origin,
@@ -526,6 +708,10 @@ class _AddButtonState extends State<_AddButton> {
     _overlayEntry?.remove();
     _overlayEntry = null;
     _hoveredIndex.value = -1;
+    if (commit && index == _holdMenuGearIndex) {
+      _openEditor();
+      return;
+    }
     if (!commit || index < 0 || index >= widget.actions.length) return;
     final action = widget.actions[index];
     if (action == null) return;
@@ -540,6 +726,14 @@ class _AddButtonState extends State<_AddButton> {
     if (entry == null) return;
     _overlayEntry = null;
     final index = _hoveredIndex.value;
+    if (commit && index == _holdMenuGearIndex) {
+      // No fold-away: the editor opens on the fan exactly as it stands,
+      // pushed in the same frame the fan goes, so nothing flickers.
+      _openEditor();
+      entry.remove();
+      _hoveredIndex.value = -1;
+      return;
+    }
     final chosen = commit && index >= 0 && index < _fanActions.length;
     if (chosen) HapticFeedback.mediumImpact();
     await _fanKey.currentState?.close(selected: chosen ? index : null);
@@ -556,29 +750,117 @@ class _AddButtonState extends State<_AddButton> {
     context.push(action.route);
   }
 
+  void _openEditor() {
+    HapticFeedback.mediumImpact();
+    _openQuickActionsEditor(context, glass: widget.glass, anchor: _origin);
+  }
+
   @override
   void dispose() {
+    _tapTimer?.cancel();
     _overlayEntry?.remove();
     _hoveredIndex.dispose();
     super.dispose();
   }
 
-  void _open() => widget.hasTemplates
-      ? openAddTransactionChoiceSheet(context)
-      : context.push('/add');
+  /// The ➕'s centre on screen — where Add Transaction grows out of.
+  Offset? _centre() {
+    if (MediaQuery.disableAnimationsOf(context)) return null;
+    final box = context.findRenderObject();
+    if (box is! RenderBox || !box.hasSize) return null;
+    return box.localToGlobal(box.size.center(Offset.zero));
+  }
 
-  Widget _withHold(Widget button) => widget.holdEnabled
-      ? GestureDetector(
+  /// Add Transaction swells out of the ➕ on a soft spring, and folds back
+  /// into it on Back.
+  void _open() {
+    final centre = _centre();
+    final color = Theme.of(context).colorScheme.secondary;
+    final radius = widget.glass ? _LiquidTabBar.height / 2 : 26.0;
+    if (widget.hasTemplates) {
+      openAddTransactionChoiceSheet(
+        context,
+        revealFrom: centre == null
+            ? null
+            : GlassRevealSpec(
+                centre,
+                radius: radius,
+                color: color,
+                icon: Icons.add_rounded,
+              ),
+      );
+      return;
+    }
+    if (centre != null) {
+      GlassReveal.from(
+        centre,
+        radius: radius,
+        color: color,
+        icon: Icons.add_rounded,
+      );
+    }
+    context.push('/add');
+  }
+
+  /// With no radial menu, the button takes the long press itself (see
+  /// [_holdOpensSearch]) — no wrapper to get between it and the finger.
+  Widget _withHold(Widget button) => _holdOpensSearch
+      ? button
+      : GestureDetector(
           onLongPressStart: _onLongPressStart,
           onLongPressMoveUpdate: _onLongPressMoveUpdate,
           onLongPressEnd: (_) => _endGesture(commit: true),
           onLongPressCancel: () => _endGesture(commit: false),
           child: button,
-        )
-      : button;
+        );
+
+  /// Voice add's send button: the ➕'s place, Continue's job.
+  Widget _send(BuildContext context) {
+    final color = Theme.of(context).colorScheme.secondary;
+    if (widget.glass) {
+      return GlassButton(
+        size: _LiquidTabBar.height,
+        backdrop: false,
+        tint: color,
+        tooltip: tr('Continue'),
+        semanticLabel: tr('Continue'),
+        onPressed: _onTap,
+        child: const AppIcon(Icons.send_rounded, color: Colors.white, size: 24),
+      );
+    }
+    return SpringBounce(
+      pressedScale: 0.92,
+      child: Material(
+        color: color,
+        shape: const StadiumBorder(),
+        child: InkWell(
+          customBorder: const StadiumBorder(),
+          onTap: _onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  tr('Continue'),
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                const AppIcon(Icons.send_rounded, color: Colors.white, size: 20),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
+    if (ref.watch(voiceAddProvider) != null) return _send(context);
     if (widget.glass) {
       return _withHold(
         GlassButton(
@@ -586,10 +868,11 @@ class _AddButtonState extends State<_AddButton> {
           // Tinted near-opaque: a backdrop pass would show almost nothing.
           backdrop: false,
           tint: Theme.of(context).colorScheme.secondary,
-          // A tooltip would claim the long press the hold menu needs.
-          tooltip: widget.holdEnabled ? null : tr('Add'),
+          // A tooltip would claim the long press (radial menu or search).
+          tooltip: null,
           semanticLabel: tr('Add'),
-          onPressed: _open,
+          onPressed: _onTap,
+          onLongPress: _holdOpensSearch ? _openSearch : null,
           child: const AppIcon(
             CupertinoIcons.add,
             color: Colors.white,
@@ -598,16 +881,20 @@ class _AddButtonState extends State<_AddButton> {
         ),
       );
     }
-    final button = Material(
-      color: Theme.of(context).colorScheme.secondary,
-      shape: const CircleBorder(),
-      child: InkWell(
-        customBorder: const CircleBorder(),
-        onTap: _open,
-        child: const SizedBox(
-          width: 52,
-          height: 52,
-          child: AppIcon(Icons.add_rounded, color: Colors.white, size: 28),
+    final button = SpringBounce(
+      pressedScale: 0.88,
+      child: Material(
+        color: Theme.of(context).colorScheme.secondary,
+        shape: const CircleBorder(),
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: _onTap,
+          onLongPress: _holdOpensSearch ? _openSearch : null,
+          child: const SizedBox(
+            width: 52,
+            height: 52,
+            child: AppIcon(Icons.add_rounded, color: Colors.white, size: 28),
+          ),
         ),
       ),
     );
@@ -628,6 +915,7 @@ class _GlassQuickActions extends StatefulWidget {
     required this.centres,
     required this.actions,
     required this.hovered,
+    required this.gear,
     super.key,
   });
 
@@ -635,6 +923,9 @@ class _GlassQuickActions extends StatefulWidget {
   final List<Offset> centres;
   final List<QuickActionSpec> actions;
   final ValueListenable<int> hovered;
+
+  /// Where the ⚙ (edit in place) sits.
+  final Offset gear;
 
   @override
   State<_GlassQuickActions> createState() => _GlassQuickActionsState();
@@ -742,6 +1033,12 @@ class _GlassQuickActionsState extends State<_GlassQuickActions>
               ),
               for (var i = 0; i < widget.centres.length; i++)
                 _bubbleAt(context, i, hovered == i),
+              _HoldMenuGear(
+                centre: widget.gear,
+                open: open,
+                hovered: hovered == _holdMenuGearIndex,
+                glass: true,
+              ),
               _labelFor(context, hovered),
               _cancelDisc(context, open, hovered == -1),
             ],
@@ -817,10 +1114,16 @@ class _GlassQuickActionsState extends State<_GlassQuickActions>
     final theme = Theme.of(context);
     final size = MediaQuery.sizeOf(context);
     final open = _open.value.clamp(0.0, 1.0);
-    final text = hovered >= 0
+    final onGear = hovered == _holdMenuGearIndex;
+    final text = onGear
+        ? tr('Let go to edit these')
+        : hovered >= 0
         ? widget.actions[hovered].label
         : tr('Slide to an action · release on × to cancel');
-    final at = hovered >= 0
+    final at = onGear
+        // Under the ⚙, clear of the finger on it.
+        ? widget.gear + const Offset(0, _HoldMenuGear.size / 2 + 34)
+        : hovered >= 0
         ? widget.centres[hovered] - const Offset(0, _bubble * 0.95)
         : widget.anchor - const Offset(140, 270);
     const width = 220.0;
@@ -854,7 +1157,7 @@ class _GlassQuickActionsState extends State<_GlassQuickActions>
                   textAlign: TextAlign.center,
                   style: theme.textTheme.labelLarge?.copyWith(
                     fontWeight: FontWeight.w700,
-                    fontSize: hovered >= 0 ? 15 : 12.5,
+                    fontSize: hovered >= 0 || onGear ? 15 : 12.5,
                   ),
                 ),
               ),
@@ -905,10 +1208,17 @@ class _GlassQuickActionsState extends State<_GlassQuickActions>
 /// itself (Flutter keeps routing a captured pointer's moves to whichever
 /// recognizer won it, regardless of what's drawn on top).
 class _HoldMenuOverlay extends StatelessWidget {
-  const _HoldMenuOverlay({required this.actions, required this.hoveredIndex});
+  const _HoldMenuOverlay({
+    required this.actions,
+    required this.hoveredIndex,
+    required this.gear,
+  });
 
   final List<QuickActionSpec?> actions;
   final ValueListenable<int> hoveredIndex;
+
+  /// Where the ⚙ (edit in place) sits.
+  final Offset gear;
 
   static const _ballSize = 56.0;
   static const _hoveredSize = 66.0;
@@ -933,6 +1243,12 @@ class _HoldMenuOverlay extends StatelessWidget {
                 builder: (context, hovered, _) => Stack(
                   clipBehavior: Clip.none,
                   children: [
+                    _HoldMenuGear(
+                      centre: gear,
+                      open: 1,
+                      hovered: hovered == _holdMenuGearIndex,
+                      glass: false,
+                    ),
                     _label(context, center, radius, hovered),
                     _cancelBall(context, center, hovered == -1),
                     for (var i = 0; i < actions.length; i++)
@@ -962,7 +1278,11 @@ class _HoldMenuOverlay extends StatelessWidget {
   Widget _label(BuildContext context, Offset center, double radius, int i) {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
-    final text = i == -1 ? tr('Release to cancel') : actions[i]!.label;
+    final text = i == _holdMenuGearIndex
+        ? tr('Let go to edit these')
+        : i < 0
+        ? tr('Release to cancel')
+        : actions[i]!.label;
     return Positioned(
       left: 16,
       right: 16,
@@ -1141,9 +1461,10 @@ const _glassIcons = <int, (IconData, IconData)>{
   8: (CupertinoIcons.bag, CupertinoIcons.bag_fill),
 };
 
-/// The selected-tab droplet. It glides to the new tab on a smooth ease —
-/// no overshoot to chase with the eye — and stretches a little in flight,
-/// the way a drop of liquid elongates as it moves, then settles round.
+/// The selected-tab droplet. It glides to the new tab on a spring that runs
+/// a hair past it and settles back — a little bounce, like the icons' — and
+/// stretches in flight, the way a drop of liquid elongates as it moves, then
+/// settles round.
 class _LiquidDroplet extends StatefulWidget {
   const _LiquidDroplet({
     required this.index,
@@ -1163,7 +1484,7 @@ class _LiquidDropletState extends State<_LiquidDroplet>
     with SingleTickerProviderStateMixin {
   late final _controller = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 380),
+    duration: const Duration(milliseconds: 420),
     value: 1,
   );
   late double _from = widget.index.toDouble();
@@ -1180,7 +1501,7 @@ class _LiquidDropletState extends State<_LiquidDroplet>
     }
   }
 
-  double get _t => Curves.easeInOutCubic.transform(_controller.value);
+  double get _t => const _DropletSpring().transform(_controller.value);
   double get _position => _from + (_to - _from) * _t;
 
   @override
@@ -1217,6 +1538,27 @@ class _LiquidDropletState extends State<_LiquidDroplet>
       ),
     );
   }
+}
+
+/// The droplet's glide: about 5% past the new tab, at rest by 0.42 s.
+class _DropletSpring extends Curve {
+  const _DropletSpring();
+
+  static final _spring = SpringSimulation(
+    SpringDescription.withDampingRatio(mass: 1, stiffness: 300, ratio: 0.68),
+    0,
+    1,
+    0,
+  );
+
+  static const double seconds = 0.42;
+
+  @override
+  double transformInternal(double t) => _spring.x(t * seconds);
+
+  // Lands exactly on the tab at the end, whatever the spring's tail.
+  @override
+  double transform(double t) => t >= 1 ? 1 : transformInternal(t);
 }
 
 class _LiquidTab extends StatefulWidget {
@@ -1276,10 +1618,10 @@ class _LiquidTabState extends State<_LiquidTab> {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              AnimatedScale(
-                scale: _down ? 0.86 : (selected ? 1.06 : 1),
-                duration: Duration(milliseconds: _down ? 90 : 300),
-                curve: Curves.easeOutCubic,
+              SpringBounce(
+                active: selected,
+                activeScale: 1.06,
+                pressed: _down,
                 child: AppIcon(icon, size: 24, color: color),
               ),
               if (widget.showLabel) ...[
@@ -1310,7 +1652,8 @@ class _LiquidTabState extends State<_LiquidTab> {
 }
 
 class _TabSpec {
-  const _TabSpec(this.branch, this.icon, this.activeIcon, String label) : _label = label;
+  const _TabSpec(this.branch, this.icon, this.activeIcon, String label)
+    : _label = label;
   final int branch;
   final IconData icon;
   final IconData activeIcon;
@@ -1363,26 +1706,46 @@ class _TopBar extends ConsumerWidget implements PreferredSizeWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final cs = Theme.of(context).colorScheme;
-    final title = AnimatedSwitcher(
-      duration: const Duration(milliseconds: 220),
-      switchInCurve: Curves.easeOutCubic,
-      switchOutCurve: Curves.easeInCubic,
-      transitionBuilder: (child, animation) => FadeTransition(
-        opacity: animation,
-        child: SlideTransition(
-          position: Tween<Offset>(
-            begin: const Offset(0, 0.3),
-            end: Offset.zero,
-          ).animate(animation),
-          child: child,
-        ),
-      ),
-      child: Text(
-        titleFor(ref, currentIndex),
-        key: ValueKey(titleFor(ref, currentIndex)),
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-      ),
+    // On the Dashboard, once Total money has scrolled away under the bar,
+    // its figure takes the title's place.
+    final title = ValueListenableBuilder<Money?>(
+      valueListenable: dashboardPinnedTotal,
+      builder: (context, pinned, _) {
+        final total = currentIndex == 0 ? pinned : null;
+        return AnimatedSwitcher(
+          duration: const Duration(milliseconds: 220),
+          switchInCurve: Curves.easeOutCubic,
+          switchOutCurve: Curves.easeInCubic,
+          transitionBuilder: (child, animation) => FadeTransition(
+            opacity: animation,
+            child: SlideTransition(
+              position: Tween<Offset>(
+                begin: const Offset(0, 0.3),
+                end: Offset.zero,
+              ).animate(animation),
+              child: child,
+            ),
+          ),
+          child: total == null
+              ? Text(
+                  titleFor(ref, currentIndex),
+                  key: ValueKey(titleFor(ref, currentIndex)),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                )
+              : FittedBox(
+                  key: const ValueKey('total'),
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: PinnedTotalTitle(
+                    total,
+                    style:
+                        Theme.of(context).appBarTheme.titleTextStyle ??
+                        Theme.of(context).textTheme.titleLarge,
+                  ),
+                ),
+        );
+      },
     );
 
     return DecoratedBox(
@@ -1447,6 +1810,15 @@ class _TopBar extends ConsumerWidget implements PreferredSizeWidget {
     switch (index) {
       case 0: // Dashboard
         return [
+          // Ask Exo, while Local AI is on.
+          if (ref.watch(aiOnProvider)) ...[
+            _TonalIconButton(
+              tooltip: tr('Ask Exo'),
+              icon: const AppIcon(Icons.auto_awesome_outlined),
+              onPressed: () => _pushFromTop(context, '/ai'),
+            ),
+            const SizedBox(width: 4),
+          ],
           const _DashboardMonthButton(),
           const SizedBox(width: 4),
           _TonalIconButton(
@@ -1583,26 +1955,49 @@ class _DashboardMonthButton extends ConsumerWidget {
       }
     }
 
-    final label = Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          AppIcon(
-            glass ? CupertinoIcons.calendar : Icons.calendar_month_rounded,
-            size: 18,
-            color: glass ? cs.secondary : cs.primary,
-          ),
-          const SizedBox(width: 6),
-          Text(
-            DateFormat('MMM yyyy').format(month),
-            style: theme.textTheme.labelLarge?.copyWith(
-              fontWeight: FontWeight.w600,
+    /// [fold] 0: icon and month. 1: the icon alone — a round button like
+    /// its neighbours, once the title has flown into the capsule and needs
+    /// the room (the two overlapped).
+    Widget labelFor(double fold) {
+      final style = theme.textTheme.labelLarge?.copyWith(
+        fontWeight: FontWeight.w600,
+      );
+      final ink = style?.color ?? cs.onSurface;
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            AppIcon(
+              glass ? CupertinoIcons.calendar : Icons.calendar_month_rounded,
+              size: 18,
+              color: glass ? cs.secondary : cs.primary,
             ),
-          ),
-        ],
-      ),
-    );
+            if (fold < 1) ...[
+              SizedBox(width: 6 * (1 - fold)),
+              ClipRect(
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  widthFactor: 1 - fold,
+                  child: Text(
+                    DateFormat('MMM yyyy').format(month),
+                    maxLines: 1,
+                    softWrap: false,
+                    // Gone before it's half folded, so it never reads as
+                    // text being cut.
+                    style: style?.copyWith(
+                      color: ink.withValues(
+                        alpha: ink.a * (1 - fold * 2).clamp(0.0, 1.0),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+      );
+    }
 
     if (_GlassCapsuleScope.of(context)) {
       return Material(
@@ -1614,10 +2009,20 @@ class _DashboardMonthButton extends ConsumerWidget {
             HapticFeedback.selectionClick();
             _glassMonthPicker.value = !_glassMonthPicker.value;
           },
-          child: Tooltip(message: tr('Change month'), child: label),
+          child: Tooltip(
+            message: tr('Change month'),
+            // Folds with the title's flight into the bar — the same
+            // progress, frame for frame (see `_GlassTopBar`).
+            child: ValueListenableBuilder<double>(
+              valueListenable: _glassScroll,
+              builder: (context, offset, _) =>
+                  labelFor(_GlassTopBarState.titleFlight(offset)),
+            ),
+          ),
         ),
       );
     }
+    final label = labelFor(0);
     if (glass) {
       return SizedBox(
         height: 42,

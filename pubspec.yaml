@@ -20,7 +20,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # `AppInfo.version` / `AppInfo.buildNumber` mirror this line so the About screen
 # can show it without pulling in a platform plugin. `test/branding_test.dart`
 # parses this file and fails if the two ever disagree.
-version: 1.6.6+25
+version: 1.6.7+34
 
 environment:
   sdk: ^3.10.8
@@ -66,6 +66,10 @@ dependencies:
   pdf: ^3.11.3
   # Biometric unlock for the passcode lock screen (Settings > Security).
   local_auth: ^3.0.2
+  # Encrypted backups (GitHub #41): AES-256-GCM, key from the backup
+  # password via PBKDF2-HMAC-SHA256. Pure Dart (MIT) - no native blob for
+  # F-Droid to object to, and the same code runs on XPENC web.
+  pointycastle: ^4.0.0
   # Hashes the passcode before it ever touches disk — never stored in plain
   # text (see core/security/passcode.dart).
   crypto: ^3.0.7
@@ -103,6 +107,12 @@ dependencies:
   # android/build.gradle for the full rationale.
   flutter_tesseract_ocr:
     path: packages/flutter_tesseract_ocr_floss
+  # On-device AI: llama.cpp + whisper.cpp built from source (Local AI).
+  xpenc_local_ai:
+    path: packages/xpenc_local_ai
+  # Exo: the one ExoSynk Labs assistant (identity, shared knowledge).
+  exosynk_ai:
+    path: packages/exosynk_ai
   # RFC 6238 TOTP codes for the authenticator-app unlock method (GitHub
   # #104) — the same algorithm Google Authenticator/Authy/etc. implement.
   # Pinned below 3.1.4: that release starts depending on timezone ^0.9.0/
@@ -113,6 +123,7 @@ dependencies:
   # Renders the QR code an authenticator app scans to add the TOTP secret.
   qr_flutter: ^4.1.0
   flutter_contacts: 2.1.0
+  font_awesome_flutter: ^11.0.0
 
 dev_dependencies:
   flutter_test:

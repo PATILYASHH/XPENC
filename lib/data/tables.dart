@@ -301,6 +301,13 @@ class Accounts extends Table {
   BoolColumn get showTransferOut =>
       boolean().withDefault(const Constant(true))();
 
+  /// Whether this account has a card in Add Transaction's account strip.
+  /// Off = taken off the strip by holding it ("Remove from here") — still
+  /// pickable from the strip's "More" card, and put back from the strip's
+  /// edit mode. On by default.
+  BoolColumn get showOnAddPage =>
+      boolean().withDefault(const Constant(true))();
+
   /// Whether this account's balance counts toward Net Worth (dashboard,
   /// Accounts screen total, More screen subtitle — see
   /// `AppDatabase.watchNetWorth`). On by default; a user turns a specific
@@ -519,7 +526,7 @@ class Transactions extends Table {
 
   /// A per-transaction visual marker, independent of [categoryId] — picked
   /// from the Add/Edit screen's icon/emoji button next to the tags button.
-  /// Two encodings share this one column: an XPENC icon-library pick is
+  /// Two encodings share this one column: an Exo icons pick is
   /// stored as `"icon:<AppIcons key>"` (see
   /// `CustomIconBadge.encodeIconKey`); anything else is the raw emoji the
   /// user typed via their own keyboard. Null means no custom marker — the
@@ -1439,10 +1446,10 @@ class Settings extends Table {
   /// should still be hidden the next time the app opens, not reset.
   BoolColumn get hideAmounts => boolean().withDefault(const Constant(false))();
 
-  /// Which of the 7 catalog destinations occupy the two configurable
-  /// bottom-nav slots flanking the ➕ button — left, then right. Dashboard
-  /// and More are pinned and never appear here (see `AppShell`'s
-  /// `BottomNavCatalog`). GitHub #70.
+  /// The bottom bar's tabs, comma-joined: four ids left to right (see
+  /// `bottom_nav_layout.dart`), or — as older builds wrote it, and as the
+  /// default still reads — just the two middle slots, with Dashboard and
+  /// More at the ends. GitHub #70.
   TextColumn get bottomNavSlots =>
       text().withDefault(const Constant('transactions,persons'))();
 
@@ -1495,6 +1502,20 @@ class Settings extends Table {
   /// language (GitHub #191).
   TextColumn get languageCode => text().nullable()();
 
+  /// Where the user lives, as an ISO 3166-1 alpha-2 code (`IN`, `US`) —
+  /// picked on onboarding's country step or in Settings → Country. It
+  /// decides which country-specific features are on by default (UPI and
+  /// India's tools for `IN`, Venmo for `US`…) and which voice-add phrases
+  /// apply. Null on databases from before it existed: `homeCountryProvider`
+  /// then falls back to the parent currency (₹ → India).
+  TextColumn get countryCode => text().nullable()();
+
+  /// Settings → Notifications → "Send dues to PLANR": XPENC's upcoming dues
+  /// handed to the Connector app, which passes them to PLANR as reminders
+  /// (`core/connector/dues/dues_feed.dart`). Off by default.
+  BoolColumn get shareDuesWithPlanr =>
+      boolean().withDefault(const Constant(false))();
+
   /// Extra logical pixels of bottom clearance added app-wide, on top of
   /// whatever the OS reports as the system nav bar's safe-area inset — a
   /// manual escape hatch for OEM devices that misreport (or don't report at
@@ -1523,6 +1544,13 @@ class Settings extends Table {
   /// nobody's dashboard changes until they pick the other one.
   TextColumn get dashboardAccountsStyle => textEnum<DashboardAccountsStyle>()
       .withDefault(const Constant('slider'))();
+
+  /// Each Dashboard widget's own options, comma-joined `widget.key=value`
+  /// (e.g. `recent.count=10,people.filter=owesYou`) — see
+  /// `DashboardWidgetX.options` in `dashboard_layout.dart`. Only choices
+  /// that differ from the default are kept; `''` is every widget as built.
+  TextColumn get dashboardWidgetOptions =>
+      text().withDefault(const Constant(''))();
 
   /// Settings → Colours (GitHub #156): the person's pick for each money
   /// direction, as ARGB. Null keeps the built-in colour (`AppColors`'
@@ -1614,6 +1642,10 @@ class PendingTxns extends Table {
   /// attached receipt lives in, so an approved card needs no second copy:
   /// this path is used directly as the new transaction's `imagePath`.
   TextColumn get sourceImagePath => text().nullable()();
+
+  /// Read by Local AI, because the built-in parser couldn't make it out.
+  /// Shown on the card as something to check, and never auto-posted.
+  BoolColumn get aiRead => boolean().withDefault(const Constant(false))();
 
   @override
   List<Set<Column>> get uniqueKeys => [
@@ -1817,6 +1849,17 @@ class TransactionTemplateTags extends Table {
   Set<Column> get primaryKey => {templateId, tagId};
 }
 
+/// Local AI's memory: things the user wants the AI to keep in mind ("salary
+/// comes on the 1st", "I'm saving for a bike"). Read into every AI prompt.
+/// Only the user adds, edits or removes them, from AI Memory or by tapping
+/// "Save to memory"; the AI never writes here on its own.
+@DataClassName('AiMemoryRow')
+class AiMemories extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get content => text().withLength(min: 1, max: 300)();
+  DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
+}
+
 /// One named shopping list (e.g. "Weekly groceries", "Diwali"). A user can
 /// keep any number of these side by side — see [ShoppingItems].
 @DataClassName('ShoppingListRow')
@@ -1909,8 +1952,9 @@ class LoanDetails extends Table {
   IntColumn get tenureMonths => integer().nullable()();
 
   /// When repayment began — needed to know how many installments have
-  /// already elapsed for the prepayment-savings projection. Defaults to the
-  /// loan's creation date when a rate is set; otherwise unused.
+  /// already elapsed for the prepayment-savings projection (rate-based
+  /// loans) and for the XPENC Score. Saved with or without a rate; null only
+  /// on loans saved before that, which fall back to their creation date.
   DateTimeColumn get startDate => dateTime().nullable()();
 
   @override

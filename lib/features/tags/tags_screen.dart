@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/smart_tags.dart';
 import '../../core/widgets/app_surfaces.dart';
 import '../../core/widgets/module_shortcuts.dart';
 import '../../core/widgets/custom_icon_badge.dart';
@@ -27,8 +28,11 @@ const _presetColors = <int>[
 /// Manage tags: short labels that can be pinned to any number of
 /// transactions, cutting across category and account. Unlike a category, a
 /// tag is a hard delete — dropping it just untags whatever carried it.
-class TagsScreen extends ConsumerWidget {
-  const TagsScreen({super.key});
+///
+/// The Tags tab of Categories & Tags (`CategoriesScreen`), which also gives
+/// it the top bar's Tag groups button and the ＋ ([openTagEditor]).
+class TagsList extends ConsumerWidget {
+  const TagsList({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -38,78 +42,57 @@ class TagsScreen extends ConsumerWidget {
         .watch(tagsProvider)
         .whenData((_) => ref.watch(everydayTagsProvider));
 
-    return Scaffold(
-      appBar: AppTopBar(
-        title: const Tr('Tags'),
-        actions: [
-          IconButton(
-            icon: const AppIcon(Icons.workspaces_outline),
-            tooltip: tr('Tag groups'),
-            onPressed: () => context.push('/more/tags/groups'),
-          ),
-        ],
-      ),
-      body: tagsAsync.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (_, _) => Center(
-          child: Padding(
-            padding: EdgeInsets.all(24),
-            child: InlineErrorView(message: tr("Couldn't load tags")),
-          ),
+    return tagsAsync.when(
+      loading: () => const Center(child: CircularProgressIndicator()),
+      error: (_, _) => Center(
+        child: Padding(
+          padding: EdgeInsets.all(24),
+          child: InlineErrorView(message: tr("Couldn't load tags")),
         ),
-        data: (tags) {
-          return ListView(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 96).plusNavBar(context),
-            children: [
-              ModuleShortcuts([
-                ModuleShortcut(
-                  Icons.category_outlined,
-                  tr('Categories'),
-                  '/more/categories',
-                ),
-                ModuleShortcut(
-                  Icons.receipt_long_outlined,
-                  tr('Transactions'),
-                  '/more/transactions',
-                ),
-              ], padding: EdgeInsets.fromLTRB(0, 0, 0, 12)),
-              if (tags.isEmpty)
-                _EmptyTags(theme: theme)
-              else
-                AppCard(
-                  clipBehavior: Clip.antiAlias,
-                  child: Column(
-                    children: [
-                      for (var i = 0; i < tags.length; i++) ...[
-                        if (i > 0)
-                          Divider(
-                            height: 1,
-                            indent: 60,
-                            color: theme.colorScheme.outline,
-                          ),
-                        _TagTile(tag: tags[i]),
-                      ],
+      ),
+      data: (tags) {
+        return ListView(
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 96).plusNavBar(context),
+          children: [
+            ModuleShortcuts([
+              ModuleShortcut(
+                Icons.receipt_long_outlined,
+                tr('Transactions'),
+                '/more/transactions',
+              ),
+            ], padding: EdgeInsets.fromLTRB(0, 0, 0, 12)),
+            if (tags.isEmpty)
+              _EmptyTags(theme: theme)
+            else
+              AppCard(
+                clipBehavior: Clip.antiAlias,
+                child: Column(
+                  children: [
+                    for (var i = 0; i < tags.length; i++) ...[
+                      if (i > 0)
+                        Divider(
+                          height: 1,
+                          indent: 60,
+                          color: theme.colorScheme.outline,
+                        ),
+                      _TagTile(tag: tags[i]),
                     ],
-                  ),
-                ),
-              const SizedBox(height: 20),
-              Tr(
-                'A transaction can carry any number of tags. Deleting a tag '
-                "just removes it from whatever it was on — nothing else changes.",
-                textAlign: TextAlign.center,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
+                  ],
                 ),
               ),
-            ],
-          );
-        },
-      ),
-      floatingActionButton: FloatingActionButton(
-        tooltip: tr('New tag'),
-        onPressed: () => _openTagEditor(context),
-        child: const AppIcon(Icons.add),
-      ),
+            const SizedBox(height: 20),
+            Tr(
+              'A transaction can carry any number of tags. Tap a tag to see '
+              'its transactions — hold one there to move a bunch to another '
+              'tag. Deleting a tag just removes it from whatever it was on.',
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 }
@@ -153,9 +136,11 @@ class _TagTile extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final color = Color(tag.colorValue);
+    final smart = SmartTags.isSmart(tag.name);
 
     return AppListTile(
       contentPadding: const EdgeInsets.only(left: 16, right: 4),
+      onTap: () => context.push('/more/tags/${tag.id}'),
       leading: Container(
         width: 40,
         height: 40,
@@ -164,7 +149,11 @@ class _TagTile extends ConsumerWidget {
           color: color.withValues(alpha: 0.15),
           shape: BoxShape.circle,
         ),
-        child: IconWell(Icons.sell_outlined, color: color, size: 20),
+        child: IconWell(
+          smart ? Icons.auto_awesome_outlined : Icons.sell_outlined,
+          color: color,
+          size: 20,
+        ),
       ),
       title: Text(
         tag.name,
@@ -172,6 +161,18 @@ class _TagTile extends ConsumerWidget {
         overflow: TextOverflow.ellipsis,
         style: theme.textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w500),
       ),
+      subtitle: smart
+          ? Text(
+              tr('Smart · today "{0}"', [
+                SmartTags.resolve(tag.name, DateTime.now()),
+              ]),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            )
+          : null,
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -179,7 +180,7 @@ class _TagTile extends ConsumerWidget {
             icon: const AppIcon(Icons.edit_outlined),
             tooltip: tr('Edit'),
             visualDensity: VisualDensity.compact,
-            onPressed: () => _openTagEditor(context, existing: tag),
+            onPressed: () => openTagEditor(context, existing: tag),
           ),
           IconButton(
             icon: AppIcon(Icons.delete_outline, color: theme.colorScheme.error),
@@ -230,7 +231,8 @@ Future<void> _confirmDelete(
     ..showSnackBar(const SnackBar(content: Tr('Tag deleted')));
 }
 
-Future<void> _openTagEditor(BuildContext context, {TagRow? existing}) {
+/// A new tag, or [existing] to edit.
+Future<void> openTagEditor(BuildContext context, {TagRow? existing}) {
   return showAppSheet<void>(
     context: context,
     isScrollControlled: true,
@@ -262,8 +264,31 @@ class _TagEditorSheetState extends ConsumerState<_TagEditorSheet> {
   @override
   void initState() {
     super.initState();
-    _nameController = TextEditingController(text: widget.existing?.name ?? '');
+    _nameController = TextEditingController(text: widget.existing?.name ?? '')
+      ..addListener(() => setState(() {}));
     _colorValue = widget.existing?.colorValue ?? _presetColors.first;
+  }
+
+  /// Drops `{part}` in at the cursor (or over the selection), as long as the
+  /// name still fits.
+  void _insertPart(String part) {
+    final token = '{$part}';
+    final value = _nameController.value;
+    final text = value.text;
+    final sel = value.selection.isValid
+        ? value.selection
+        : TextSelection.collapsed(offset: text.length);
+    final before = text.substring(0, sel.start);
+    final after = text.substring(sel.end);
+    final pad = before.isEmpty || before.endsWith(' ') ? '' : ' ';
+    final next = '$before$pad$token$after';
+    if (next.length > SmartTags.maxLength) return;
+    _nameController.value = TextEditingValue(
+      text: next,
+      selection: TextSelection.collapsed(
+        offset: before.length + pad.length + token.length,
+      ),
+    );
   }
 
   @override
@@ -343,7 +368,9 @@ class _TagEditorSheetState extends ConsumerState<_TagEditorSheet> {
               ),
               onSubmitted: (_) => _save(),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 4),
+            _smartParts(theme),
+            const SizedBox(height: 20),
             Text(
               'COLOUR',
               style: theme.textTheme.labelSmall?.copyWith(
@@ -372,6 +399,67 @@ class _TagEditorSheetState extends ConsumerState<_TagEditorSheet> {
           ],
         ),
       ),
+    );
+  }
+
+  /// Date parts that make this a smart tag (GitHub #189), and what the name
+  /// reads as today once it holds one.
+  Widget _smartParts(ThemeData theme) {
+    final cs = theme.colorScheme;
+    final name = _nameController.text.trim();
+    final smart = SmartTags.isSmart(name);
+    final labels = {
+      'month': tr('Month'),
+      'mon': tr('Short month'),
+      'year': tr('Year'),
+      'quarter': tr('Quarter'),
+    };
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final part in SmartTags.parts)
+              ActionChip(
+                avatar: AppIcon(Icons.add_rounded, size: 16, color: cs.primary),
+                label: Text(labels[part]!),
+                onPressed: () => _insertPart(part),
+              ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            AppIcon(
+              Icons.auto_awesome_outlined,
+              size: 18,
+              color: smart ? cs.primary : cs.onSurfaceVariant,
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                smart
+                    ? tr(
+                        'Smart tag — today it reads "{0}". Each transaction '
+                        'gets the tag for its own date, so templates and '
+                        'Auto rules stay current.',
+                        [SmartTags.resolve(name, DateTime.now())],
+                      )
+                    : tr(
+                        'Add a date part to make a smart tag that fills in '
+                        "from each transaction's date.",
+                      ),
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: cs.onSurfaceVariant,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ],
     );
   }
 

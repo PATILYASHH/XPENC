@@ -8,6 +8,7 @@ import '../../core/app_icons.dart';
 import '../../core/layout/desktop.dart';
 import '../../core/platform/stored_images.dart';
 import '../../core/security/nct.dart';
+import '../../core/smart_tags.dart';
 import '../../core/currency.dart';
 import '../../core/money.dart';
 import '../../core/theme/app_colors.dart';
@@ -27,6 +28,7 @@ import '../payees/payee_picker_sheet.dart';
 import '../persons/person_avatar.dart';
 import '../settings/currency_picker_sheet.dart';
 import '../tags/tag_picker_sheet.dart';
+import 'account_strip.dart';
 import 'date_time_combine.dart';
 import 'receipt_storage.dart';
 import '../../core/widgets/nav_bar_inset.dart';
@@ -87,11 +89,17 @@ class _PaymentLegEntry {
 /// transaction — reached by picking a template from the ➕ button's choice
 /// sheet. Same as duplicating: the date is always today, and there is no
 /// receipt to carry over.
+///
+/// With an [editTemplateId], the same prefill edits the template itself
+/// (GitHub #205): its name joins the form, everything a template doesn't
+/// store (date, receipt, splits, foreign currency…) is hidden, and Save
+/// rewrites the template instead of creating a transaction.
 class AddTransactionScreen extends ConsumerStatefulWidget {
   const AddTransactionScreen({
     this.transactionId,
     this.duplicateFromId,
     this.templateId,
+    this.editTemplateId,
     this.initialType,
     this.initialPayee,
     this.initialNote,
@@ -100,6 +108,7 @@ class AddTransactionScreen extends ConsumerStatefulWidget {
     this.initialToAccountId,
     this.plannedCostId,
     this.initialDate,
+    this.initialCategoryId,
     super.key,
   });
 
@@ -110,6 +119,7 @@ class AddTransactionScreen extends ConsumerStatefulWidget {
   final int? plannedCostId;
   final int? duplicateFromId;
   final int? templateId;
+  final int? editTemplateId;
 
   /// Preselects Expense or Income — used by the home-screen widget's "+
   /// Expense" / "+ Income" shortcuts to skip the type-picker step. Ignored
@@ -138,6 +148,11 @@ class AddTransactionScreen extends ConsumerStatefulWidget {
   /// fields above once an existing transaction is loaded.
   final DateTime? initialDate;
 
+  /// Prefills the category — voice add's guess from what was said. Must be
+  /// of [initialType]'s kind. Ignored like the fields above once an
+  /// existing transaction is loaded.
+  final int? initialCategoryId;
+
   @override
   ConsumerState<AddTransactionScreen> createState() =>
       _AddTransactionScreenState();
@@ -162,6 +177,15 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
   int? _toAccountId; // transfer: TO account.
   int? _categoryId; // income/expense only.
   DateTime _date = DateTime.now();
+
+  /// Whether [_date] was set — picked, handed in, or an edited entry's own.
+  /// Until then the entry is simply *now*: the label under the amount
+  /// follows the clock, and Save stamps the moment it's tapped, not the
+  /// moment the screen opened.
+  bool _dateChosen = false;
+
+  /// [_date], or now while nobody has chosen one.
+  DateTime get _when => _dateChosen ? _date : DateTime.now();
 
   final _noteController = TextEditingController();
   final _noteFocus = FocusNode();
@@ -260,6 +284,10 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
 
   bool get _isEditing => widget.transactionId != null;
 
+  /// Editing a saved template rather than any transaction (GitHub #205).
+  bool get _isEditingTemplate => widget.editTemplateId != null;
+  final _templateNameController = TextEditingController();
+
   /// Split only ever applies to an expense — [_isSplit] can be stale after a
   /// type switch (kept around so toggling back doesn't lose entered rows).
   bool get _isSplitting => _type == TxType.expense && _isSplit;
@@ -300,6 +328,10 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
   /// here is Note (Payee is picked in its own sheet) — the keypad only hides
   /// while it has focus.
   bool get _textFieldFocused => _noteFocus.hasFocus;
+
+  /// The user tucked the keypad away with its Done button to see more of the
+  /// form. Tapping any amount (see [_activateAmountCtrl]) brings it back.
+  bool _keypadHidden = false;
 
   /// Laid out for a PC (see [DesktopLayout]) as of the last build: the
   /// keyboard types the amount, and the on-screen keypad stays hidden.
@@ -361,10 +393,16 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
         await _loadForDuplicate();
         await _seedMode();
       });
+    } else if (_isEditingTemplate) {
+      // The template keeps its own mode; nothing here joins one.
+      _loading = true;
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => _loadForTemplate(widget.editTemplateId!),
+      );
     } else if (widget.templateId != null) {
       _loading = true;
       WidgetsBinding.instance.addPostFrameCallback((_) async {
-        await _loadForTemplate();
+        await _loadForTemplate(widget.templateId!);
         await _seedMode();
       });
     } else {
@@ -379,8 +417,10 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
       }
       if (widget.initialDate != null) {
         _date = combineDateAndTime(widget.initialDate!, TimeOfDay.now());
+        _dateChosen = true;
       }
       _accountId = widget.initialAccountId;
+      if (_type != TxType.transfer) _categoryId = widget.initialCategoryId;
       if (_type == TxType.transfer) _toAccountId = widget.initialToAccountId;
       // Pre-select the last-used account on a brand-new transaction, once the
       // one-shot query resolves. Still freely changeable via "Paid via", and
@@ -533,6 +573,7 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
   void dispose() {
     HardwareKeyboard.instance.removeHandler(_onHardwareKey);
     _noteController.dispose();
+    _templateNameController.dispose();
     _noteFocus.dispose();
     _payeeController.dispose();
     for (final row in _splitRows) {
@@ -594,6 +635,7 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
       _toAccountId = row.toAccountId;
       _categoryId = row.categoryId;
       _date = row.date;
+      _dateChosen = true;
       _noteController.text = row.note ?? '';
       _payeeController.text = row.payee ?? '';
       _payeePersonId = row.type.isIncomeOrExpense ? row.personId : null;
@@ -685,12 +727,12 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
   /// no [TransactionTemplateRow] stores (see its own doc comment).
   /// [widget.transactionId] stays null throughout, so `_save` inserts a new
   /// row rather than touching anything.
-  Future<void> _loadForTemplate() async {
+  Future<void> _loadForTemplate(int templateId) async {
     final messenger = ScaffoldMessenger.of(context);
     final navigator = Navigator.of(context);
 
     final db = ref.read(dbProvider);
-    final row = await db.transactionTemplateById(widget.templateId!);
+    final row = await db.transactionTemplateById(templateId);
     if (!mounted) return;
 
     if (row == null) {
@@ -701,7 +743,7 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
       return;
     }
 
-    final tagIds = await db.tagIdsForTemplate(widget.templateId!);
+    final tagIds = await db.tagIdsForTemplate(templateId);
     if (!mounted) return;
 
     setState(() {
@@ -713,8 +755,118 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
       _noteController.text = row.note ?? '';
       _payeeController.text = row.payee ?? '';
       _tagIds = tagIds.toSet();
+      if (_isEditingTemplate) _templateNameController.text = row.name;
       _loading = false;
     });
+  }
+
+  /// Save for [_isEditingTemplate]: rewrites the template, no transaction.
+  Future<void> _saveTemplate() async {
+    final messenger = ScaffoldMessenger.of(context);
+    final navigator = Navigator.of(context);
+    final accountId = _accountId;
+    if (accountId == null) {
+      messenger.showSnackBar(const SnackBar(content: Tr('Select an account')));
+      return;
+    }
+    try {
+      await ref
+          .read(dbProvider)
+          .updateTransactionTemplate(
+            id: widget.editTemplateId!,
+            name: _templateNameController.text,
+            type: _type,
+            amount: _amount,
+            accountId: accountId,
+            toAccountId: _toAccountId,
+            categoryId: _categoryId,
+            note: _noteController.text,
+            payee: _payeeController.text,
+            tagIds: _tagIds,
+          );
+    } on ArgumentError catch (e) {
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(e.message?.toString() ?? tr("Couldn't save template")),
+        ),
+      );
+      return;
+    }
+    if (!mounted) return;
+    navigator.pop();
+    messenger.showSnackBar(const SnackBar(content: Tr('Template updated')));
+  }
+
+  /// [_buildPickers] for [_isEditingTemplate]: only what a template stores.
+  List<Widget> _templatePickers(
+    Map<int, AccountRow> accountMap,
+    Map<int, CategoryRow> categoryMap,
+  ) {
+    final theme = Theme.of(context);
+    final cat = categoryMap[_categoryId];
+    final parent = cat?.parentId == null ? null : categoryMap[cat!.parentId];
+    return [
+      AppCard(
+        margin: EdgeInsets.zero,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: TextField(
+            key: const Key('templateNameField'),
+            controller: _templateNameController,
+            maxLength: 60,
+            textCapitalization: TextCapitalization.sentences,
+            decoration: InputDecoration(
+              labelText: tr('Template name'),
+              border: InputBorder.none,
+              counterText: '',
+              icon: AppIcon(
+                Icons.bookmark_outline_rounded,
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+        ),
+      ),
+      const SizedBox(height: 12),
+      _pickerTile(
+        icon: AppIcons.resolve(_type == TxType.transfer ? 'bank' : 'wallet'),
+        label: switch (_type) {
+          TxType.transfer => tr('From account'),
+          TxType.income => tr('Deposit to'),
+          _ => tr('Paid via'),
+        },
+        value: accountMap[_accountId]?.name ?? tr('Select account'),
+        selected: _accountId != null,
+        onTap: () => _pickAccount(isFrom: true),
+      ),
+      const SizedBox(height: 12),
+      if (_type == TxType.transfer)
+        _pickerTile(
+          icon: AppIcons.resolve('transfer'),
+          label: tr('To account'),
+          value: accountMap[_toAccountId]?.name ?? tr('Select account'),
+          selected: _toAccountId != null,
+          onTap: () => _pickAccount(isFrom: false),
+        )
+      else ...[
+        _pickerTile(
+          icon: AppIcons.resolve(cat?.iconKey ?? 'other'),
+          iconKey: cat?.iconKey,
+          label: tr('Category'),
+          value: cat == null
+              ? tr('Select category')
+              : parent == null
+              ? cat.name
+              : '${parent.name} › ${cat.name}',
+          selected: _categoryId != null,
+          onTap: _pickCategory,
+        ),
+        const SizedBox(height: 12),
+        _payeeCard(),
+      ],
+      const SizedBox(height: 12),
+      _noteCard(),
+    ];
   }
 
   /// The live main amount. Tolerates a trailing dot while the user is
@@ -728,7 +880,10 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
   /// this on tap.
   void _activateAmountCtrl(AmountKeypadController ctrl) {
     FocusScope.of(context).unfocus();
-    setState(() => _activeAmountCtrl = ctrl);
+    setState(() {
+      _activeAmountCtrl = ctrl;
+      _keypadHidden = false;
+    });
   }
 
   void _onKey(String k) => setState(() {
@@ -806,12 +961,18 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
       ),
     );
     if (selected == null || !mounted) return;
+    _selectAccount(selected, forTo: forTo);
+  }
+
+  /// What picking an account does, from the strip or the sheet: a transfer
+  /// can't land where it leaves from.
+  void _selectAccount(int id, {required bool forTo}) {
     setState(() {
       if (forTo) {
-        _toAccountId = selected;
+        _toAccountId = id;
       } else {
-        _accountId = selected;
-        if (_toAccountId == selected) _toAccountId = null;
+        _accountId = id;
+        if (_toAccountId == id) _toAccountId = null;
       }
     });
   }
@@ -969,29 +1130,20 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
     return (account?.envelopeMode ?? false) ? _accountId : null;
   }
 
-  Future<void> _pickDate() async {
-    final picked = await showDatePicker(
+  /// The date and the time together, in one sheet (GitHub #124: picking
+  /// one never resets the other). "Now" hands the entry back to the clock.
+  Future<void> _pickWhen() async {
+    final picked = await showAppSheet<({DateTime at, bool now})>(
       context: context,
-      initialDate: _date,
-      firstDate: DateTime(2000),
-      lastDate: DateTime(2100),
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (_) => _WhenSheet(initial: _when, isNow: !_dateChosen),
     );
     if (picked == null || !mounted) return;
-    setState(
-      () => _date = combineDateAndTime(picked, TimeOfDay.fromDateTime(_date)),
-    );
-  }
-
-  /// Optional — most transactions never need this touched at all. Lets
-  /// someone correct the exact time when they log an expense later than it
-  /// actually happened (GitHub #124), without needing to re-pick the date.
-  Future<void> _pickTime() async {
-    final picked = await showTimePicker(
-      context: context,
-      initialTime: TimeOfDay.fromDateTime(_date),
-    );
-    if (picked == null || !mounted) return;
-    setState(() => _date = combineDateAndTime(_date, picked));
+    setState(() {
+      _dateChosen = !picked.now;
+      _date = picked.at;
+    });
   }
 
   // ── Custom icon / emoji ──────────────────────────────────────────────────
@@ -1028,8 +1180,8 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
           children: [
             AppListTile(
               leading: const AppIcon(Icons.grid_view_rounded),
-              title: const Tr('XPENC icon'),
-              subtitle: const Tr('Pick from the app\'s own icon library'),
+              title: const Tr('Exo icons'),
+              subtitle: const Tr('Hundreds of icons, iOS-style ones and brand logos'),
               onTap: () =>
                   Navigator.of(sheetContext).pop(_CustomIconSource.library),
             ),
@@ -1662,28 +1814,48 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
     });
   }
 
-  Widget _foreignToggleTile() {
-    final theme = Theme.of(context);
-    return AppCard(
-      margin: EdgeInsets.zero,
-      clipBehavior: Clip.antiAlias,
-      child: AppSwitchListTile(
-        value: _hasForeignCurrency,
-        onChanged: (v) => setState(() {
-          _hasForeignCurrency = v;
-          if (v) {
-            _isHybridPayment = false;
-            _hasChange = false;
-          }
-        }),
-        secondary: AppIcon(
-          Icons.public_rounded,
-          color: theme.colorScheme.onSurfaceVariant,
-        ),
-        title: const Tr('Foreign currency'),
-        subtitle: _hasForeignCurrency
-            ? null
-            : const Tr('Record what this cost in another currency'),
+  /// Whether the 🌐 beside the amount is offered: only to someone who has
+  /// another currency to pay in — a rate or a custom currency in Settings ›
+  /// Currency — and only for an income or expense out of an account in the
+  /// parent currency (one in its own currency is natively foreign already,
+  /// so a second annotation on top would be redundant and confusing).
+  /// Once foreign currency is on — an edited entry that has one, a trip's
+  /// currency — it stays, so there's always a way to turn it off.
+  bool _offersForeignCurrency(Map<int, AccountRow> accountMap) {
+    if (_isEditingTemplate) return false;
+    if (_type != TxType.income && _type != TxType.expense) return false;
+    if (_currencyForAccount(_accountId, accountMap) != null) return false;
+    if (_hasForeignCurrency) return true;
+    final parent = MoneyFormat.currency.code;
+    final rates = ref.watch(currencyRatesProvider).valueOrNull ?? const [];
+    final custom = ref.watch(customCurrenciesProvider).valueOrNull ?? const [];
+    return rates.any((r) => r.currencyCode != parent) ||
+        custom.any((c) => c.code != parent);
+  }
+
+  /// The 🌐 at the amount's side: turns foreign currency on — its editor
+  /// opening just below the amount — and off again.
+  Widget _foreignCurrencyButton() {
+    final cs = Theme.of(context).colorScheme;
+    final on = _hasForeignCurrency;
+    return IconButton(
+      key: const Key('foreignCurrencyButton'),
+      tooltip: on ? tr('Remove foreign currency') : tr('Foreign currency'),
+      isSelected: on,
+      style: IconButton.styleFrom(
+        backgroundColor: on ? cs.secondary.withValues(alpha: 0.14) : null,
+      ),
+      onPressed: () => setState(() {
+        _hasForeignCurrency = !on;
+        if (!on) {
+          _isHybridPayment = false;
+          _hasChange = false;
+        }
+      }),
+      icon: AppIcon(
+        Icons.public_rounded,
+        size: 22,
+        color: on ? cs.secondary : cs.onSurfaceVariant,
       ),
     );
   }
@@ -2021,6 +2193,8 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
   // ── Save ──────────────────────────────────────────────────────────────────
 
   Future<void> _save() async {
+    if (_isEditingTemplate) return _saveTemplate();
+    if (!_dateChosen) _date = DateTime.now();
     final messenger = ScaffoldMessenger.of(context);
     final navigator = Navigator.of(context);
     final amount = _amount;
@@ -2436,6 +2610,7 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
     // is also what every existing screen already renders (no account
     // selected yet defaults to the same thing it always has).
     final txCurrency = _currencyForAccount(_accountId, accountMap);
+    final offersForeign = _offersForeignCurrency(accountMap);
     // A mutually-exclusive toggle (split/hybrid/change/foreign) or a type
     // switch can hide the card `_activeAmountCtrl` was pointing into without
     // going through a single call site that could reset it — re-check on
@@ -2470,14 +2645,24 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
             icon: const AppIcon(Icons.close_rounded),
             onPressed: () => Navigator.of(context).maybePop(),
           ),
-          title: Text(_isEditing ? tr('Edit') : tr('Add')),
+          title: Text(
+            _isEditingTemplate
+                ? tr('Edit template')
+                : (_isEditing ? tr('Edit') : tr('Add')),
+          ),
           // Tags and receipt live here, not buried at the bottom of the
           // scrollable field list, so they stay reachable in one tap no matter
           // how far the user has scrolled or whether the keypad is covering
           // the rest of the screen.
           actions: _loading
               ? null
+              : _isEditingTemplate
+              ? [
+                  _tagsAction(theme),
+                  TextButton(onPressed: _save, child: const Tr('Save')),
+                ]
               : [
+                  _nctAction(theme),
                   _customIconAction(theme),
                   _tagsAction(theme),
                   _receiptAction(theme),
@@ -2538,24 +2723,44 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
                       const SizedBox(height: 24),
                       Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 24),
-                        child: GestureDetector(
-                          onTap: () => _activateAmountCtrl(_mainAmountCtrl),
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Text(
-                              key: const Key('amountDisplay'),
-                              txCurrency == null
-                                  ? MoneyFormat.symbol(amount)
-                                  : MoneyFormat.symbolIn(amount, txCurrency),
-                              style: theme.textTheme.displayMedium?.copyWith(
-                                fontWeight: FontWeight.w700,
-                                color: colorForTxType(_type),
-                                fontFeatures: kTabularFigures,
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            // An empty twin of the 🌐 on the left keeps the
+                            // amount centred on the screen.
+                            if (offersForeign) const SizedBox(width: 48),
+                            Flexible(
+                              child: GestureDetector(
+                                onTap: () =>
+                                    _activateAmountCtrl(_mainAmountCtrl),
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Text(
+                                    key: const Key('amountDisplay'),
+                                    txCurrency == null
+                                        ? MoneyFormat.symbol(amount)
+                                        : MoneyFormat.symbolIn(
+                                            amount,
+                                            txCurrency,
+                                          ),
+                                    style: theme.textTheme.displayMedium
+                                        ?.copyWith(
+                                          fontWeight: FontWeight.w700,
+                                          color: colorForTxType(_type),
+                                          fontFeatures: kTabularFigures,
+                                        ),
+                                  ),
+                                ),
                               ),
                             ),
-                          ),
+                            // Right against the figure's edge, never off
+                            // in a corner — and only for someone with
+                            // another currency to use.
+                            if (offersForeign) _foreignCurrencyButton(),
+                          ],
                         ),
                       ),
+                      if (!_isEditingTemplate) _whenLabel(theme),
                       if (_desktop)
                         Padding(
                           padding: const EdgeInsets.only(top: 4),
@@ -2583,12 +2788,43 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
                         ),
                       ),
                       if (!_textFieldFocused && !_desktop)
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
-                          child: AmountKeypadGrid(
-                            onDigit: _onKey,
-                            onBackspace: _onBackspace,
-                          ),
+                        AnimatedSize(
+                          duration: const Duration(milliseconds: 200),
+                          curve: Curves.easeOutCubic,
+                          alignment: Alignment.topCenter,
+                          child: _keypadHidden
+                              ? const SizedBox(width: double.infinity)
+                              : Padding(
+                                  padding: const EdgeInsets.fromLTRB(
+                                    12,
+                                    0,
+                                    12,
+                                    8,
+                                  ),
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    crossAxisAlignment: CrossAxisAlignment.end,
+                                    children: [
+                                      TextButton.icon(
+                                        key: const Key('keypadDone'),
+                                        style: TextButton.styleFrom(
+                                          visualDensity: VisualDensity.compact,
+                                        ),
+                                        onPressed: () => setState(
+                                          () => _keypadHidden = true,
+                                        ),
+                                        icon: const AppIcon(
+                                          Icons.keyboard_arrow_down_rounded,
+                                        ),
+                                        label: const Tr('Done'),
+                                      ),
+                                      AmountKeypadGrid(
+                                        onDigit: _onKey,
+                                        onBackspace: _onBackspace,
+                                      ),
+                                    ],
+                                  ),
+                                ),
                         ),
                     ],
                   ),
@@ -2602,7 +2838,14 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
     Map<int, AccountRow> accountMap,
     Map<int, CategoryRow> categoryMap,
   ) {
+    if (_isEditingTemplate) return _templatePickers(accountMap, categoryMap);
     final tiles = <Widget>[];
+    // Foreign currency's editor sits right under the amount it's about,
+    // opened from the 🌐 beside it ([_foreignCurrencyButton]).
+    if (_isForeignCurrency && _offersForeignCurrency(accountMap)) {
+      tiles.add(_foreignCurrencyEditorCard());
+      tiles.add(const SizedBox(height: 12));
+    }
 
     if (_mode != null) {
       tiles.add(_modeToggleTile(_mode!));
@@ -2616,22 +2859,24 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
 
     if (_type == TxType.transfer) {
       tiles.add(
-        _pickerTile(
-          icon: AppIcons.resolve('bank'),
+        AccountStrip(
+          key: const Key('fromAccountStrip'),
           label: tr('From account'),
-          value: accountMap[_accountId]?.name ?? tr('Select account'),
-          selected: _accountId != null,
-          onTap: () => _pickAccount(isFrom: true),
+          selectedId: _accountId,
+          onSelected: (id) => _selectAccount(id, forTo: false),
+          onMore: () => _pickAccount(isFrom: true),
+          modeId: _pickerModeId,
         ),
       );
       tiles.add(const SizedBox(height: 12));
       tiles.add(
-        _pickerTile(
-          icon: AppIcons.resolve('transfer'),
+        AccountStrip(
+          key: const Key('toAccountStrip'),
           label: tr('To account'),
-          value: accountMap[_toAccountId]?.name ?? tr('Select account'),
-          selected: _toAccountId != null,
-          onTap: () => _pickAccount(isFrom: false),
+          selectedId: _toAccountId,
+          onSelected: (id) => _selectAccount(id, forTo: true),
+          onMore: () => _pickAccount(isFrom: false),
+          excludeId: _accountId,
         ),
       );
       final preview = _crossCurrencyTransferPreview(accountMap);
@@ -2649,12 +2894,15 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
       // editor below picks each leg's account instead.
       if (!_isHybrid) {
         tiles.add(
-          _pickerTile(
-            icon: AppIcons.resolve('wallet'),
+          AccountStrip(
+            key: const Key('accountStrip:main'),
             label: _type == TxType.income ? tr('Deposit to') : tr('Paid via'),
-            value: accountMap[_accountId]?.name ?? tr('Select account'),
-            selected: _accountId != null,
-            onTap: () => _pickAccount(isFrom: true),
+            selectedId: _accountId,
+            onSelected: (id) => _selectAccount(id, forTo: false),
+            onMore: () => _pickAccount(isFrom: true),
+            modeId: _pickerModeId,
+            excludeGoals: true,
+            moneyInOut: true,
           ),
         );
         tiles.add(const SizedBox(height: 12));
@@ -2663,16 +2911,6 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
           tiles.add(warning);
           tiles.add(const SizedBox(height: 12));
         }
-      }
-      // Foreign currency applies to both income and expense (unlike
-      // split/hybrid/change, which are expense-only) and stays available
-      // while editing. Hidden once the account itself already carries a
-      // non-parent currency — the transaction's real amount is already
-      // natively foreign then, so a second manual foreign-currency
-      // annotation on top would be redundant and confusing.
-      if (_currencyForAccount(_accountId, accountMap) == null) {
-        tiles.add(_foreignToggleTile());
-        tiles.add(const SizedBox(height: 12));
       }
       if (_type == TxType.expense) {
         // Editing an existing hybrid payment's legs together isn't
@@ -2709,10 +2947,6 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
         tiles.add(_changeEditorCard(accountMap));
         tiles.add(const SizedBox(height: 12));
       }
-      if (_isForeignCurrency) {
-        tiles.add(_foreignCurrencyEditorCard());
-        tiles.add(const SizedBox(height: 12));
-      }
       if (_isSplitting) {
         tiles.add(_splitEditorCard(categoryMap));
       } else {
@@ -2743,16 +2977,12 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
       }
     }
 
-    tiles.add(const SizedBox(height: 12));
-    tiles.add(_dateTile());
     if (_type == TxType.expense || _type == TxType.income) {
       tiles.add(const SizedBox(height: 12));
       tiles.add(_payeeCard());
     }
     tiles.add(const SizedBox(height: 12));
     tiles.add(_noteCard());
-    tiles.add(const SizedBox(height: 12));
-    tiles.add(_nctToggleTile());
     return tiles;
   }
 
@@ -2833,62 +3063,70 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
     );
   }
 
-  Widget _nctToggleTile() {
-    final theme = Theme.of(context);
-    return AppCard(
-      margin: EdgeInsets.zero,
-      clipBehavior: Clip.antiAlias,
-      child: AppSwitchListTile(
-        value: _isNct,
-        onChanged: (v) => setState(() => _isNct = v),
-        secondary: AppIcon(
-          _isNct ? Icons.visibility_off_rounded : Icons.visibility_off_outlined,
-          color: theme.colorScheme.onSurfaceVariant,
-        ),
-        title: const Tr('Hide from screenshots'),
-        subtitle: Text(
-          _isNct
-              ? tr('NCT · hidden in lists until held, captures blocked when open')
-              : tr('NCT · keep it out of screenshots and recordings'),
-        ),
+  /// AppBar toggle, next to the icon/emoji button — "Hide from screenshots"
+  /// (NCT). An open eye while the transaction is visible, a crossed-out,
+  /// highlighted one once it's hidden; a snackbar says what the tap did.
+  Widget _nctAction(ThemeData theme) {
+    return IconButton(
+      key: const Key('nctToggle'),
+      isSelected: _isNct,
+      icon: AppIcon(
+        _isNct ? Icons.visibility_off_rounded : Icons.visibility_outlined,
+        color: _isNct
+            ? theme.colorScheme.primary
+            : theme.colorScheme.onSurfaceVariant,
       ),
+      tooltip: tr('Hide from screenshots'),
+      onPressed: () {
+        setState(() => _isNct = !_isNct);
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              duration: const Duration(seconds: 2),
+              content: Text(
+                _isNct
+                    ? tr(
+                        'NCT · hidden in lists until held, captures blocked when open',
+                      )
+                    : tr('NCT · keep it out of screenshots and recordings'),
+              ),
+            ),
+          );
+      },
     );
   }
 
-  /// Like [_pickerTile], but with a second, independent tap target: the
-  /// clock icon opens [_pickTime] without disturbing the date, while the
-  /// rest of the card still opens [_pickDate] — same card, two pickers,
-  /// so adjusting one never has to go through the other (GitHub #124).
-  Widget _dateTile() {
-    final theme = Theme.of(context);
-    return AppCard(
-      margin: EdgeInsets.zero,
-      clipBehavior: Clip.antiAlias,
-      child: AppListTile(
-        onTap: _pickDate,
-        leading: AppIcon(
-          Icons.event_outlined,
-          color: theme.colorScheme.onSurfaceVariant,
-        ),
-        title: Tr(
-          'Date',
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
+  /// When the entry happened, small at the amount's bottom-left —
+  /// `23 NOV 2:17 PM`, with the year only when it isn't this one. A tap
+  /// opens the date and time together ([_pickWhen]).
+  Widget _whenLabel(ThemeData theme) {
+    final when = _when;
+    final day = when.year == DateTime.now().year ? 'd MMM' : 'd MMM yyyy';
+    final time = MediaQuery.alwaysUse24HourFormatOf(context)
+        ? 'HH:mm'
+        : 'h:mm a';
+    final color = theme.colorScheme.onSurfaceVariant;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 2, 16, 0),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: TextButton.icon(
+          key: const Key('whenLabel'),
+          // The theme stretches buttons full width.
+          style: TextButton.styleFrom(
+            minimumSize: const Size(0, 32),
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            visualDensity: VisualDensity.compact,
+            foregroundColor: color,
+            textStyle: theme.textTheme.labelMedium?.copyWith(
+              fontWeight: FontWeight.w600,
+              letterSpacing: 0.6,
+            ),
           ),
-        ),
-        subtitle: Text(
-          DateFormat('d MMM yyyy, h:mm a').format(_date),
-          style: theme.textTheme.titleMedium?.copyWith(
-            color: theme.colorScheme.onSurface,
-          ),
-        ),
-        trailing: IconButton(
-          tooltip: tr('Change time'),
-          icon: AppIcon(
-            Icons.access_time_rounded,
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
-          onPressed: _pickTime,
+          onPressed: _pickWhen,
+          icon: AppIcon(Icons.schedule_rounded, size: 14, color: color),
+          label: Text(DateFormat('$day $time').format(when).toUpperCase()),
         ),
       ),
     );
@@ -3083,10 +3321,12 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
   /// scrollable field list below.
   Widget _selectedTagsChips() {
     final tagMap = ref.watch(tagMapProvider);
+    // A smart tag (GitHub #189) shows what it will save as on this date.
     final selected = [
       for (final id in _tagIds)
-        if (tagMap[id] != null) tagMap[id]!,
-    ]..sort((a, b) => a.name.compareTo(b.name));
+        if (tagMap[id] != null)
+          (tag: tagMap[id]!, label: SmartTags.label(tagMap[id]!.name, _when)),
+    ]..sort((a, b) => a.label.compareTo(b.label));
     if (selected.isEmpty) return const SizedBox.shrink();
 
     return Padding(
@@ -3096,12 +3336,19 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
         spacing: 8,
         runSpacing: 8,
         children: [
-          for (final tag in selected)
+          for (final (:tag, :label) in selected)
             InkWell(
               onTap: _pickTags,
               borderRadius: BorderRadius.circular(20),
               child: Chip(
-                label: Text(tag.name),
+                avatar: SmartTags.isSmart(tag.name)
+                    ? AppIcon(
+                        Icons.auto_awesome_outlined,
+                        size: 14,
+                        color: Color(tag.colorValue),
+                      )
+                    : null,
+                label: Text(label),
                 backgroundColor: Color(tag.colorValue).withValues(alpha: 0.15),
                 labelStyle: TextStyle(color: Color(tag.colorValue)),
                 visualDensity: VisualDensity.compact,
@@ -3269,18 +3516,15 @@ class _AccountPickerSheet extends ConsumerWidget {
                   ),
                 ),
                 data: (accounts) {
-                  final list = accounts
-                      .where((a) => a.id != excludeId)
-                      .where((a) => !excludeIds.contains(a.id))
-                      .where(
-                        (a) =>
-                            !excludeGoals ||
-                            a.type != AccountType.goal ||
-                            moneyInOutGoals.contains(a.id),
-                      )
-                      .where((a) => onlyTypes?.contains(a.type) ?? true)
-                      .where((a) => allowed.isEmpty || allowed.contains(a.id))
-                      .toList();
+                  final list = eligibleAccounts(
+                    accounts,
+                    excludeId: excludeId,
+                    excludeIds: excludeIds,
+                    excludeGoals: excludeGoals,
+                    moneyInOutGoals: moneyInOutGoals,
+                    onlyTypes: onlyTypes,
+                    allowed: allowed,
+                  );
                   if (list.isEmpty) {
                     return Padding(
                       padding: const EdgeInsets.all(32),
@@ -3632,6 +3876,121 @@ class _CategoryPickerSheetState extends ConsumerState<_CategoryPickerSheet> {
               },
             ),
         ],
+      ),
+    );
+  }
+}
+
+/// The date and the time of an entry, chosen together: Today / Yesterday,
+/// a calendar, and the time beneath it. Pops `(at:, now: false)` on Done,
+/// or `(at:, now: true)` for "Now" — the entry going back to the clock.
+class _WhenSheet extends StatefulWidget {
+  const _WhenSheet({required this.initial, required this.isNow});
+
+  final DateTime initial;
+
+  /// Whether the entry is following the clock, nothing chosen yet.
+  final bool isNow;
+
+  @override
+  State<_WhenSheet> createState() => _WhenSheetState();
+}
+
+class _WhenSheetState extends State<_WhenSheet> {
+  late DateTime _at = widget.initial;
+
+  void _setDay(DateTime day) => setState(
+    () => _at = combineDateAndTime(day, TimeOfDay.fromDateTime(_at)),
+  );
+
+  Future<void> _pickTime() async {
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay.fromDateTime(_at),
+    );
+    if (picked == null || !mounted) return;
+    setState(() => _at = combineDateAndTime(_at, picked));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final today = DateUtils.dateOnly(DateTime.now());
+    final yesterday = today.subtract(const Duration(days: 1));
+    final day = DateUtils.dateOnly(_at);
+    final time = MaterialLocalizations.of(context).formatTimeOfDay(
+      TimeOfDay.fromDateTime(_at),
+      alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(context),
+    );
+
+    return SafeArea(
+      top: false,
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Tr(
+                    'Date & time',
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                if (!widget.isNow)
+                  TextButton(
+                    key: const Key('whenNow'),
+                    style: TextButton.styleFrom(minimumSize: const Size(0, 40)),
+                    onPressed: () => Navigator.pop(context, (
+                      at: DateTime.now(),
+                      now: true,
+                    )),
+                    child: const Tr('Now'),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              children: [
+                ChoiceChip(
+                  label: const Tr('Today'),
+                  selected: day == today,
+                  onSelected: (_) => _setDay(today),
+                ),
+                ChoiceChip(
+                  label: const Tr('Yesterday'),
+                  selected: day == yesterday,
+                  onSelected: (_) => _setDay(yesterday),
+                ),
+              ],
+            ),
+            CalendarDatePicker(
+              // A chip's pick moves the calendar to it too.
+              key: ValueKey(day),
+              initialDate: day,
+              firstDate: DateTime(2000),
+              lastDate: DateTime(2100),
+              onDateChanged: _setDay,
+            ),
+            OutlinedButton.icon(
+              key: const Key('whenTime'),
+              onPressed: _pickTime,
+              icon: const AppIcon(Icons.schedule_rounded, size: 18),
+              label: Text(tr('Time · {0}', [time])),
+            ),
+            const SizedBox(height: 12),
+            FilledButton(
+              key: const Key('whenDone'),
+              onPressed: () => Navigator.pop(context, (at: _at, now: false)),
+              child: const Tr('Done'),
+            ),
+          ],
+        ),
       ),
     );
   }

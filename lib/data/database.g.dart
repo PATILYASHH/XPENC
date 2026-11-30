@@ -219,6 +219,21 @@ class $AccountsTable extends Accounts
     ),
     defaultValue: const Constant(true),
   );
+  static const VerificationMeta _showOnAddPageMeta = const VerificationMeta(
+    'showOnAddPage',
+  );
+  @override
+  late final GeneratedColumn<bool> showOnAddPage = GeneratedColumn<bool>(
+    'show_on_add_page',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("show_on_add_page" IN (0, 1))',
+    ),
+    defaultValue: const Constant(true),
+  );
   static const VerificationMeta _includeInNetWorthMeta = const VerificationMeta(
     'includeInNetWorth',
   );
@@ -277,6 +292,7 @@ class $AccountsTable extends Accounts
     envelopeMode,
     showTransferIn,
     showTransferOut,
+    showOnAddPage,
     includeInNetWorth,
     currencyCode,
     minimumBalance,
@@ -386,6 +402,15 @@ class $AccountsTable extends Accounts
         ),
       );
     }
+    if (data.containsKey('show_on_add_page')) {
+      context.handle(
+        _showOnAddPageMeta,
+        showOnAddPage.isAcceptableOrUnknown(
+          data['show_on_add_page']!,
+          _showOnAddPageMeta,
+        ),
+      );
+    }
     if (data.containsKey('include_in_net_worth')) {
       context.handle(
         _includeInNetWorthMeta,
@@ -489,6 +514,10 @@ class $AccountsTable extends Accounts
         DriftSqlType.bool,
         data['${effectivePrefix}show_transfer_out'],
       )!,
+      showOnAddPage: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}show_on_add_page'],
+      )!,
       includeInNetWorth: attachedDatabase.typeMapping.read(
         DriftSqlType.bool,
         data['${effectivePrefix}include_in_net_worth'],
@@ -574,6 +603,12 @@ class AccountRow extends DataClass implements Insertable<AccountRow> {
   /// (GitHub #199). On by default.
   final bool showTransferOut;
 
+  /// Whether this account has a card in Add Transaction's account strip.
+  /// Off = taken off the strip by holding it ("Remove from here") — still
+  /// pickable from the strip's "More" card, and put back from the strip's
+  /// edit mode. On by default.
+  final bool showOnAddPage;
+
   /// Whether this account's balance counts toward Net Worth (dashboard,
   /// Accounts screen total, More screen subtitle — see
   /// `AppDatabase.watchNetWorth`). On by default; a user turns a specific
@@ -615,6 +650,7 @@ class AccountRow extends DataClass implements Insertable<AccountRow> {
     required this.envelopeMode,
     required this.showTransferIn,
     required this.showTransferOut,
+    required this.showOnAddPage,
     required this.includeInNetWorth,
     this.currencyCode,
     this.minimumBalance,
@@ -659,6 +695,7 @@ class AccountRow extends DataClass implements Insertable<AccountRow> {
     map['envelope_mode'] = Variable<bool>(envelopeMode);
     map['show_transfer_in'] = Variable<bool>(showTransferIn);
     map['show_transfer_out'] = Variable<bool>(showTransferOut);
+    map['show_on_add_page'] = Variable<bool>(showOnAddPage);
     map['include_in_net_worth'] = Variable<bool>(includeInNetWorth);
     if (!nullToAbsent || currencyCode != null) {
       map['currency_code'] = Variable<String>(currencyCode);
@@ -698,6 +735,7 @@ class AccountRow extends DataClass implements Insertable<AccountRow> {
       envelopeMode: Value(envelopeMode),
       showTransferIn: Value(showTransferIn),
       showTransferOut: Value(showTransferOut),
+      showOnAddPage: Value(showOnAddPage),
       includeInNetWorth: Value(includeInNetWorth),
       currencyCode: currencyCode == null && nullToAbsent
           ? const Value.absent()
@@ -735,6 +773,7 @@ class AccountRow extends DataClass implements Insertable<AccountRow> {
       envelopeMode: serializer.fromJson<bool>(json['envelopeMode']),
       showTransferIn: serializer.fromJson<bool>(json['showTransferIn']),
       showTransferOut: serializer.fromJson<bool>(json['showTransferOut']),
+      showOnAddPage: serializer.fromJson<bool>(json['showOnAddPage']),
       includeInNetWorth: serializer.fromJson<bool>(json['includeInNetWorth']),
       currencyCode: serializer.fromJson<String?>(json['currencyCode']),
       minimumBalance: serializer.fromJson<Money?>(json['minimumBalance']),
@@ -765,6 +804,7 @@ class AccountRow extends DataClass implements Insertable<AccountRow> {
       'envelopeMode': serializer.toJson<bool>(envelopeMode),
       'showTransferIn': serializer.toJson<bool>(showTransferIn),
       'showTransferOut': serializer.toJson<bool>(showTransferOut),
+      'showOnAddPage': serializer.toJson<bool>(showOnAddPage),
       'includeInNetWorth': serializer.toJson<bool>(includeInNetWorth),
       'currencyCode': serializer.toJson<String?>(currencyCode),
       'minimumBalance': serializer.toJson<Money?>(minimumBalance),
@@ -789,6 +829,7 @@ class AccountRow extends DataClass implements Insertable<AccountRow> {
     bool? envelopeMode,
     bool? showTransferIn,
     bool? showTransferOut,
+    bool? showOnAddPage,
     bool? includeInNetWorth,
     Value<String?> currencyCode = const Value.absent(),
     Value<Money?> minimumBalance = const Value.absent(),
@@ -812,6 +853,7 @@ class AccountRow extends DataClass implements Insertable<AccountRow> {
     envelopeMode: envelopeMode ?? this.envelopeMode,
     showTransferIn: showTransferIn ?? this.showTransferIn,
     showTransferOut: showTransferOut ?? this.showTransferOut,
+    showOnAddPage: showOnAddPage ?? this.showOnAddPage,
     includeInNetWorth: includeInNetWorth ?? this.includeInNetWorth,
     currencyCode: currencyCode.present ? currencyCode.value : this.currencyCode,
     minimumBalance: minimumBalance.present
@@ -853,6 +895,9 @@ class AccountRow extends DataClass implements Insertable<AccountRow> {
       showTransferOut: data.showTransferOut.present
           ? data.showTransferOut.value
           : this.showTransferOut,
+      showOnAddPage: data.showOnAddPage.present
+          ? data.showOnAddPage.value
+          : this.showOnAddPage,
       includeInNetWorth: data.includeInNetWorth.present
           ? data.includeInNetWorth.value
           : this.includeInNetWorth,
@@ -885,6 +930,7 @@ class AccountRow extends DataClass implements Insertable<AccountRow> {
           ..write('envelopeMode: $envelopeMode, ')
           ..write('showTransferIn: $showTransferIn, ')
           ..write('showTransferOut: $showTransferOut, ')
+          ..write('showOnAddPage: $showOnAddPage, ')
           ..write('includeInNetWorth: $includeInNetWorth, ')
           ..write('currencyCode: $currencyCode, ')
           ..write('minimumBalance: $minimumBalance')
@@ -893,7 +939,7 @@ class AccountRow extends DataClass implements Insertable<AccountRow> {
   }
 
   @override
-  int get hashCode => Object.hash(
+  int get hashCode => Object.hashAll([
     id,
     name,
     type,
@@ -911,10 +957,11 @@ class AccountRow extends DataClass implements Insertable<AccountRow> {
     envelopeMode,
     showTransferIn,
     showTransferOut,
+    showOnAddPage,
     includeInNetWorth,
     currencyCode,
     minimumBalance,
-  );
+  ]);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -936,6 +983,7 @@ class AccountRow extends DataClass implements Insertable<AccountRow> {
           other.envelopeMode == this.envelopeMode &&
           other.showTransferIn == this.showTransferIn &&
           other.showTransferOut == this.showTransferOut &&
+          other.showOnAddPage == this.showOnAddPage &&
           other.includeInNetWorth == this.includeInNetWorth &&
           other.currencyCode == this.currencyCode &&
           other.minimumBalance == this.minimumBalance);
@@ -959,6 +1007,7 @@ class AccountsCompanion extends UpdateCompanion<AccountRow> {
   final Value<bool> envelopeMode;
   final Value<bool> showTransferIn;
   final Value<bool> showTransferOut;
+  final Value<bool> showOnAddPage;
   final Value<bool> includeInNetWorth;
   final Value<String?> currencyCode;
   final Value<Money?> minimumBalance;
@@ -980,6 +1029,7 @@ class AccountsCompanion extends UpdateCompanion<AccountRow> {
     this.envelopeMode = const Value.absent(),
     this.showTransferIn = const Value.absent(),
     this.showTransferOut = const Value.absent(),
+    this.showOnAddPage = const Value.absent(),
     this.includeInNetWorth = const Value.absent(),
     this.currencyCode = const Value.absent(),
     this.minimumBalance = const Value.absent(),
@@ -1002,6 +1052,7 @@ class AccountsCompanion extends UpdateCompanion<AccountRow> {
     this.envelopeMode = const Value.absent(),
     this.showTransferIn = const Value.absent(),
     this.showTransferOut = const Value.absent(),
+    this.showOnAddPage = const Value.absent(),
     this.includeInNetWorth = const Value.absent(),
     this.currencyCode = const Value.absent(),
     this.minimumBalance = const Value.absent(),
@@ -1029,6 +1080,7 @@ class AccountsCompanion extends UpdateCompanion<AccountRow> {
     Expression<bool>? envelopeMode,
     Expression<bool>? showTransferIn,
     Expression<bool>? showTransferOut,
+    Expression<bool>? showOnAddPage,
     Expression<bool>? includeInNetWorth,
     Expression<String>? currencyCode,
     Expression<int>? minimumBalance,
@@ -1051,6 +1103,7 @@ class AccountsCompanion extends UpdateCompanion<AccountRow> {
       if (envelopeMode != null) 'envelope_mode': envelopeMode,
       if (showTransferIn != null) 'show_transfer_in': showTransferIn,
       if (showTransferOut != null) 'show_transfer_out': showTransferOut,
+      if (showOnAddPage != null) 'show_on_add_page': showOnAddPage,
       if (includeInNetWorth != null) 'include_in_net_worth': includeInNetWorth,
       if (currencyCode != null) 'currency_code': currencyCode,
       if (minimumBalance != null) 'minimum_balance': minimumBalance,
@@ -1075,6 +1128,7 @@ class AccountsCompanion extends UpdateCompanion<AccountRow> {
     Value<bool>? envelopeMode,
     Value<bool>? showTransferIn,
     Value<bool>? showTransferOut,
+    Value<bool>? showOnAddPage,
     Value<bool>? includeInNetWorth,
     Value<String?>? currencyCode,
     Value<Money?>? minimumBalance,
@@ -1097,6 +1151,7 @@ class AccountsCompanion extends UpdateCompanion<AccountRow> {
       envelopeMode: envelopeMode ?? this.envelopeMode,
       showTransferIn: showTransferIn ?? this.showTransferIn,
       showTransferOut: showTransferOut ?? this.showTransferOut,
+      showOnAddPage: showOnAddPage ?? this.showOnAddPage,
       includeInNetWorth: includeInNetWorth ?? this.includeInNetWorth,
       currencyCode: currencyCode ?? this.currencyCode,
       minimumBalance: minimumBalance ?? this.minimumBalance,
@@ -1165,6 +1220,9 @@ class AccountsCompanion extends UpdateCompanion<AccountRow> {
     if (showTransferOut.present) {
       map['show_transfer_out'] = Variable<bool>(showTransferOut.value);
     }
+    if (showOnAddPage.present) {
+      map['show_on_add_page'] = Variable<bool>(showOnAddPage.value);
+    }
     if (includeInNetWorth.present) {
       map['include_in_net_worth'] = Variable<bool>(includeInNetWorth.value);
     }
@@ -1199,6 +1257,7 @@ class AccountsCompanion extends UpdateCompanion<AccountRow> {
           ..write('envelopeMode: $envelopeMode, ')
           ..write('showTransferIn: $showTransferIn, ')
           ..write('showTransferOut: $showTransferOut, ')
+          ..write('showOnAddPage: $showOnAddPage, ')
           ..write('includeInNetWorth: $includeInNetWorth, ')
           ..write('currencyCode: $currencyCode, ')
           ..write('minimumBalance: $minimumBalance')
@@ -6463,7 +6522,7 @@ class TransactionRow extends DataClass implements Insertable<TransactionRow> {
 
   /// A per-transaction visual marker, independent of [categoryId] — picked
   /// from the Add/Edit screen's icon/emoji button next to the tags button.
-  /// Two encodings share this one column: an XPENC icon-library pick is
+  /// Two encodings share this one column: an Exo icons pick is
   /// stored as `"icon:<AppIcons key>"` (see
   /// `CustomIconBadge.encodeIconKey`); anything else is the raw emoji the
   /// user typed via their own keyboard. Null means no custom marker — the
@@ -8330,19 +8389,28 @@ class $PersonEntriesTable extends PersonEntries
     if (data.containsKey('remote_entry_id')) {
       context.handle(
         _remoteEntryIdMeta,
-        remoteEntryId.isAcceptableOrUnknown(data['remote_entry_id']!, _remoteEntryIdMeta),
+        remoteEntryId.isAcceptableOrUnknown(
+          data['remote_entry_id']!,
+          _remoteEntryIdMeta,
+        ),
       );
     }
     if (data.containsKey('shared_status')) {
       context.handle(
         _sharedStatusMeta,
-        sharedStatus.isAcceptableOrUnknown(data['shared_status']!, _sharedStatusMeta),
+        sharedStatus.isAcceptableOrUnknown(
+          data['shared_status']!,
+          _sharedStatusMeta,
+        ),
       );
     }
     if (data.containsKey('shared_account')) {
       context.handle(
         _sharedAccountMeta,
-        sharedAccount.isAcceptableOrUnknown(data['shared_account']!, _sharedAccountMeta),
+        sharedAccount.isAcceptableOrUnknown(
+          data['shared_account']!,
+          _sharedAccountMeta,
+        ),
       );
     }
     return context;
@@ -8465,9 +8533,27 @@ class PersonEntryRow extends DataClass implements Insertable<PersonEntryRow> {
   /// balance counts only these; everywhere else they count like any other.
   final int? modeId;
   final DateTime createdAt;
+
+  /// This phone's own id for an entry it shared (the server's `client_ref`):
+  /// how edits and deletes name it, and how the server's copy is matched
+  /// back to it. Unique where set (`person_entries_shared_ref`).
   final String? sharedRef;
+
+  /// The server's id for the entry, once known. Unique where set
+  /// (`person_entries_remote_entry_id`). An entry a friend shared and this
+  /// phone accepted has this and no [sharedRef].
   final String? remoteEntryId;
+
+  /// Where it stands with the friend — `SharedStatus`'s names: sending,
+  /// pending, accepted, rejected, failed (all for an entry made here), or
+  /// received (a friend's, accepted here). Accepted and received entries
+  /// are the same on both sides, so their amount, date, direction and note
+  /// can't change any more.
   final String? sharedStatus;
+
+  /// The Connector account it was shared under. A different account
+  /// signed in on Connector later doesn't see it — which mustn't read as
+  /// "unfriended".
   final String? sharedAccount;
   const PersonEntryRow({
     required this.id,
@@ -8660,9 +8746,13 @@ class PersonEntryRow extends DataClass implements Insertable<PersonEntryRow> {
     modeId: modeId.present ? modeId.value : this.modeId,
     createdAt: createdAt ?? this.createdAt,
     sharedRef: sharedRef.present ? sharedRef.value : this.sharedRef,
-    remoteEntryId: remoteEntryId.present ? remoteEntryId.value : this.remoteEntryId,
+    remoteEntryId: remoteEntryId.present
+        ? remoteEntryId.value
+        : this.remoteEntryId,
     sharedStatus: sharedStatus.present ? sharedStatus.value : this.sharedStatus,
-    sharedAccount: sharedAccount.present ? sharedAccount.value : this.sharedAccount,
+    sharedAccount: sharedAccount.present
+        ? sharedAccount.value
+        : this.sharedAccount,
   );
   PersonEntryRow copyWithCompanion(PersonEntriesCompanion data) {
     return PersonEntryRow(
@@ -8683,9 +8773,15 @@ class PersonEntryRow extends DataClass implements Insertable<PersonEntryRow> {
       modeId: data.modeId.present ? data.modeId.value : this.modeId,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       sharedRef: data.sharedRef.present ? data.sharedRef.value : this.sharedRef,
-      remoteEntryId: data.remoteEntryId.present ? data.remoteEntryId.value : this.remoteEntryId,
-      sharedStatus: data.sharedStatus.present ? data.sharedStatus.value : this.sharedStatus,
-      sharedAccount: data.sharedAccount.present ? data.sharedAccount.value : this.sharedAccount,
+      remoteEntryId: data.remoteEntryId.present
+          ? data.remoteEntryId.value
+          : this.remoteEntryId,
+      sharedStatus: data.sharedStatus.present
+          ? data.sharedStatus.value
+          : this.sharedStatus,
+      sharedAccount: data.sharedAccount.present
+          ? data.sharedAccount.value
+          : this.sharedAccount,
     );
   }
 
@@ -12109,6 +12205,31 @@ class $SettingsTable extends Settings
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _countryCodeMeta = const VerificationMeta(
+    'countryCode',
+  );
+  @override
+  late final GeneratedColumn<String> countryCode = GeneratedColumn<String>(
+    'country_code',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _shareDuesWithPlanrMeta =
+      const VerificationMeta('shareDuesWithPlanr');
+  @override
+  late final GeneratedColumn<bool> shareDuesWithPlanr = GeneratedColumn<bool>(
+    'share_dues_with_planr',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("share_dues_with_planr" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
   static const VerificationMeta _extraBottomInsetMeta = const VerificationMeta(
     'extraBottomInset',
   );
@@ -12157,6 +12278,18 @@ class $SettingsTable extends Settings
         defaultValue: const Constant('slider'),
       ).withConverter<DashboardAccountsStyle>(
         $SettingsTable.$converterdashboardAccountsStyle,
+      );
+  static const VerificationMeta _dashboardWidgetOptionsMeta =
+      const VerificationMeta('dashboardWidgetOptions');
+  @override
+  late final GeneratedColumn<String> dashboardWidgetOptions =
+      GeneratedColumn<String>(
+        'dashboard_widget_options',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+        defaultValue: const Constant(''),
       );
   static const VerificationMeta _incomeColorMeta = const VerificationMeta(
     'incomeColor',
@@ -12355,10 +12488,13 @@ class $SettingsTable extends Settings
     fontWeightDelta,
     fontFamily,
     languageCode,
+    countryCode,
+    shareDuesWithPlanr,
     extraBottomInset,
     frequentIconKeys,
     dashboardLayout,
     dashboardAccountsStyle,
+    dashboardWidgetOptions,
     incomeColor,
     expenseColor,
     transferColor,
@@ -12902,7 +13038,28 @@ class $SettingsTable extends Settings
     if (data.containsKey('language_code')) {
       context.handle(
         _languageCodeMeta,
-        languageCode.isAcceptableOrUnknown(data['language_code']!, _languageCodeMeta),
+        languageCode.isAcceptableOrUnknown(
+          data['language_code']!,
+          _languageCodeMeta,
+        ),
+      );
+    }
+    if (data.containsKey('country_code')) {
+      context.handle(
+        _countryCodeMeta,
+        countryCode.isAcceptableOrUnknown(
+          data['country_code']!,
+          _countryCodeMeta,
+        ),
+      );
+    }
+    if (data.containsKey('share_dues_with_planr')) {
+      context.handle(
+        _shareDuesWithPlanrMeta,
+        shareDuesWithPlanr.isAcceptableOrUnknown(
+          data['share_dues_with_planr']!,
+          _shareDuesWithPlanrMeta,
+        ),
       );
     }
     if (data.containsKey('extra_bottom_inset')) {
@@ -12929,6 +13086,15 @@ class $SettingsTable extends Settings
         dashboardLayout.isAcceptableOrUnknown(
           data['dashboard_layout']!,
           _dashboardLayoutMeta,
+        ),
+      );
+    }
+    if (data.containsKey('dashboard_widget_options')) {
+      context.handle(
+        _dashboardWidgetOptionsMeta,
+        dashboardWidgetOptions.isAcceptableOrUnknown(
+          data['dashboard_widget_options']!,
+          _dashboardWidgetOptionsMeta,
         ),
       );
     }
@@ -13307,6 +13473,14 @@ class $SettingsTable extends Settings
         DriftSqlType.string,
         data['${effectivePrefix}language_code'],
       ),
+      countryCode: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}country_code'],
+      ),
+      shareDuesWithPlanr: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}share_dues_with_planr'],
+      )!,
       extraBottomInset: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}extra_bottom_inset'],
@@ -13326,6 +13500,10 @@ class $SettingsTable extends Settings
               data['${effectivePrefix}dashboard_accounts_style'],
             )!,
           ),
+      dashboardWidgetOptions: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}dashboard_widget_options'],
+      )!,
       incomeColor: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}income_color'],
@@ -13711,10 +13889,10 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
   /// should still be hidden the next time the app opens, not reset.
   final bool hideAmounts;
 
-  /// Which of the 7 catalog destinations occupy the two configurable
-  /// bottom-nav slots flanking the ➕ button — left, then right. Dashboard
-  /// and More are pinned and never appear here (see `AppShell`'s
-  /// `BottomNavCatalog`). GitHub #70.
+  /// The bottom bar's tabs, comma-joined: four ids left to right (see
+  /// `bottom_nav_layout.dart`), or — as older builds wrote it, and as the
+  /// default still reads — just the two middle slots, with Dashboard and
+  /// More at the ends. GitHub #70.
   final String bottomNavSlots;
 
   /// Whether each bottom-nav item shows its small text label under the icon.
@@ -13761,6 +13939,19 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
   /// language (GitHub #191).
   final String? languageCode;
 
+  /// Where the user lives, as an ISO 3166-1 alpha-2 code (`IN`, `US`) —
+  /// picked on onboarding's country step or in Settings → Country. It
+  /// decides which country-specific features are on by default (UPI and
+  /// India's tools for `IN`, Venmo for `US`…) and which voice-add phrases
+  /// apply. Null on databases from before it existed: `homeCountryProvider`
+  /// then falls back to the parent currency (₹ → India).
+  final String? countryCode;
+
+  /// Settings → Notifications → "Send dues to PLANR": XPENC's upcoming dues
+  /// handed to the Connector app, which passes them to PLANR as reminders
+  /// (`core/connector/dues/dues_feed.dart`). Off by default.
+  final bool shareDuesWithPlanr;
+
   /// Extra logical pixels of bottom clearance added app-wide, on top of
   /// whatever the OS reports as the system nav bar's safe-area inset — a
   /// manual escape hatch for OEM devices that misreport (or don't report at
@@ -13788,6 +13979,12 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
   /// [DashboardAccountsStyle]. Defaults to `slider`, the original layout, so
   /// nobody's dashboard changes until they pick the other one.
   final DashboardAccountsStyle dashboardAccountsStyle;
+
+  /// Each Dashboard widget's own options, comma-joined `widget.key=value`
+  /// (e.g. `recent.count=10,people.filter=owesYou`) — see
+  /// `DashboardWidgetX.options` in `dashboard_layout.dart`. Only choices
+  /// that differ from the default are kept; `''` is every widget as built.
+  final String dashboardWidgetOptions;
 
   /// Settings → Colours (GitHub #156): the person's pick for each money
   /// direction, as ARGB. Null keeps the built-in colour (`AppColors`'
@@ -13894,10 +14091,13 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
     required this.fontWeightDelta,
     this.fontFamily,
     this.languageCode,
+    this.countryCode,
+    required this.shareDuesWithPlanr,
     required this.extraBottomInset,
     required this.frequentIconKeys,
     required this.dashboardLayout,
     required this.dashboardAccountsStyle,
+    required this.dashboardWidgetOptions,
     this.incomeColor,
     this.expenseColor,
     this.transferColor,
@@ -14057,6 +14257,10 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
     if (!nullToAbsent || languageCode != null) {
       map['language_code'] = Variable<String>(languageCode);
     }
+    if (!nullToAbsent || countryCode != null) {
+      map['country_code'] = Variable<String>(countryCode);
+    }
+    map['share_dues_with_planr'] = Variable<bool>(shareDuesWithPlanr);
     map['extra_bottom_inset'] = Variable<int>(extraBottomInset);
     map['frequent_icon_keys'] = Variable<String>(frequentIconKeys);
     map['dashboard_layout'] = Variable<String>(dashboardLayout);
@@ -14067,6 +14271,7 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
         ),
       );
     }
+    map['dashboard_widget_options'] = Variable<String>(dashboardWidgetOptions);
     if (!nullToAbsent || incomeColor != null) {
       map['income_color'] = Variable<int>(incomeColor);
     }
@@ -14211,10 +14416,15 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
       languageCode: languageCode == null && nullToAbsent
           ? const Value.absent()
           : Value(languageCode),
+      countryCode: countryCode == null && nullToAbsent
+          ? const Value.absent()
+          : Value(countryCode),
+      shareDuesWithPlanr: Value(shareDuesWithPlanr),
       extraBottomInset: Value(extraBottomInset),
       frequentIconKeys: Value(frequentIconKeys),
       dashboardLayout: Value(dashboardLayout),
       dashboardAccountsStyle: Value(dashboardAccountsStyle),
+      dashboardWidgetOptions: Value(dashboardWidgetOptions),
       incomeColor: incomeColor == null && nullToAbsent
           ? const Value.absent()
           : Value(incomeColor),
@@ -14371,6 +14581,8 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
       fontWeightDelta: serializer.fromJson<int>(json['fontWeightDelta']),
       fontFamily: serializer.fromJson<String?>(json['fontFamily']),
       languageCode: serializer.fromJson<String?>(json['languageCode']),
+      countryCode: serializer.fromJson<String?>(json['countryCode']),
+      shareDuesWithPlanr: serializer.fromJson<bool>(json['shareDuesWithPlanr']),
       extraBottomInset: serializer.fromJson<int>(json['extraBottomInset']),
       frequentIconKeys: serializer.fromJson<String>(json['frequentIconKeys']),
       dashboardLayout: serializer.fromJson<String>(json['dashboardLayout']),
@@ -14378,6 +14590,9 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
           .fromJson(
             serializer.fromJson<String>(json['dashboardAccountsStyle']),
           ),
+      dashboardWidgetOptions: serializer.fromJson<String>(
+        json['dashboardWidgetOptions'],
+      ),
       incomeColor: serializer.fromJson<int?>(json['incomeColor']),
       expenseColor: serializer.fromJson<int?>(json['expenseColor']),
       transferColor: serializer.fromJson<int?>(json['transferColor']),
@@ -14505,6 +14720,8 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
       'fontWeightDelta': serializer.toJson<int>(fontWeightDelta),
       'fontFamily': serializer.toJson<String?>(fontFamily),
       'languageCode': serializer.toJson<String?>(languageCode),
+      'countryCode': serializer.toJson<String?>(countryCode),
+      'shareDuesWithPlanr': serializer.toJson<bool>(shareDuesWithPlanr),
       'extraBottomInset': serializer.toJson<int>(extraBottomInset),
       'frequentIconKeys': serializer.toJson<String>(frequentIconKeys),
       'dashboardLayout': serializer.toJson<String>(dashboardLayout),
@@ -14512,6 +14729,9 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
         $SettingsTable.$converterdashboardAccountsStyle.toJson(
           dashboardAccountsStyle,
         ),
+      ),
+      'dashboardWidgetOptions': serializer.toJson<String>(
+        dashboardWidgetOptions,
       ),
       'incomeColor': serializer.toJson<int?>(incomeColor),
       'expenseColor': serializer.toJson<int?>(expenseColor),
@@ -14606,10 +14826,13 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
     int? fontWeightDelta,
     Value<String?> fontFamily = const Value.absent(),
     Value<String?> languageCode = const Value.absent(),
+    Value<String?> countryCode = const Value.absent(),
+    bool? shareDuesWithPlanr,
     int? extraBottomInset,
     String? frequentIconKeys,
     String? dashboardLayout,
     DashboardAccountsStyle? dashboardAccountsStyle,
+    String? dashboardWidgetOptions,
     Value<int?> incomeColor = const Value.absent(),
     Value<int?> expenseColor = const Value.absent(),
     Value<int?> transferColor = const Value.absent(),
@@ -14713,11 +14936,15 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
     fontWeightDelta: fontWeightDelta ?? this.fontWeightDelta,
     fontFamily: fontFamily.present ? fontFamily.value : this.fontFamily,
     languageCode: languageCode.present ? languageCode.value : this.languageCode,
+    countryCode: countryCode.present ? countryCode.value : this.countryCode,
+    shareDuesWithPlanr: shareDuesWithPlanr ?? this.shareDuesWithPlanr,
     extraBottomInset: extraBottomInset ?? this.extraBottomInset,
     frequentIconKeys: frequentIconKeys ?? this.frequentIconKeys,
     dashboardLayout: dashboardLayout ?? this.dashboardLayout,
     dashboardAccountsStyle:
         dashboardAccountsStyle ?? this.dashboardAccountsStyle,
+    dashboardWidgetOptions:
+        dashboardWidgetOptions ?? this.dashboardWidgetOptions,
     incomeColor: incomeColor.present ? incomeColor.value : this.incomeColor,
     expenseColor: expenseColor.present ? expenseColor.value : this.expenseColor,
     transferColor: transferColor.present
@@ -14925,6 +15152,12 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
       languageCode: data.languageCode.present
           ? data.languageCode.value
           : this.languageCode,
+      countryCode: data.countryCode.present
+          ? data.countryCode.value
+          : this.countryCode,
+      shareDuesWithPlanr: data.shareDuesWithPlanr.present
+          ? data.shareDuesWithPlanr.value
+          : this.shareDuesWithPlanr,
       extraBottomInset: data.extraBottomInset.present
           ? data.extraBottomInset.value
           : this.extraBottomInset,
@@ -14937,6 +15170,9 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
       dashboardAccountsStyle: data.dashboardAccountsStyle.present
           ? data.dashboardAccountsStyle.value
           : this.dashboardAccountsStyle,
+      dashboardWidgetOptions: data.dashboardWidgetOptions.present
+          ? data.dashboardWidgetOptions.value
+          : this.dashboardWidgetOptions,
       incomeColor: data.incomeColor.present
           ? data.incomeColor.value
           : this.incomeColor,
@@ -15048,10 +15284,13 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
           ..write('fontWeightDelta: $fontWeightDelta, ')
           ..write('fontFamily: $fontFamily, ')
           ..write('languageCode: $languageCode, ')
+          ..write('countryCode: $countryCode, ')
+          ..write('shareDuesWithPlanr: $shareDuesWithPlanr, ')
           ..write('extraBottomInset: $extraBottomInset, ')
           ..write('frequentIconKeys: $frequentIconKeys, ')
           ..write('dashboardLayout: $dashboardLayout, ')
           ..write('dashboardAccountsStyle: $dashboardAccountsStyle, ')
+          ..write('dashboardWidgetOptions: $dashboardWidgetOptions, ')
           ..write('incomeColor: $incomeColor, ')
           ..write('expenseColor: $expenseColor, ')
           ..write('transferColor: $transferColor, ')
@@ -15139,10 +15378,13 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
     fontWeightDelta,
     fontFamily,
     languageCode,
+    countryCode,
+    shareDuesWithPlanr,
     extraBottomInset,
     frequentIconKeys,
     dashboardLayout,
     dashboardAccountsStyle,
+    dashboardWidgetOptions,
     incomeColor,
     expenseColor,
     transferColor,
@@ -15232,10 +15474,13 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
           other.fontWeightDelta == this.fontWeightDelta &&
           other.fontFamily == this.fontFamily &&
           other.languageCode == this.languageCode &&
+          other.countryCode == this.countryCode &&
+          other.shareDuesWithPlanr == this.shareDuesWithPlanr &&
           other.extraBottomInset == this.extraBottomInset &&
           other.frequentIconKeys == this.frequentIconKeys &&
           other.dashboardLayout == this.dashboardLayout &&
           other.dashboardAccountsStyle == this.dashboardAccountsStyle &&
+          other.dashboardWidgetOptions == this.dashboardWidgetOptions &&
           other.incomeColor == this.incomeColor &&
           other.expenseColor == this.expenseColor &&
           other.transferColor == this.transferColor &&
@@ -15319,15 +15564,14 @@ class SettingsCompanion extends UpdateCompanion<SettingRow> {
   final Value<int> fontScalePercent;
   final Value<int> fontWeightDelta;
   final Value<String?> fontFamily;
-
-  /// The interface language picked in Settings → Language, as an
-  /// `AppLanguage.code` (e.g. `hi`), or null to follow the phone's own
-  /// language (GitHub #191).
   final Value<String?> languageCode;
+  final Value<String?> countryCode;
+  final Value<bool> shareDuesWithPlanr;
   final Value<int> extraBottomInset;
   final Value<String> frequentIconKeys;
   final Value<String> dashboardLayout;
   final Value<DashboardAccountsStyle> dashboardAccountsStyle;
+  final Value<String> dashboardWidgetOptions;
   final Value<int?> incomeColor;
   final Value<int?> expenseColor;
   final Value<int?> transferColor;
@@ -15410,10 +15654,13 @@ class SettingsCompanion extends UpdateCompanion<SettingRow> {
     this.fontWeightDelta = const Value.absent(),
     this.fontFamily = const Value.absent(),
     this.languageCode = const Value.absent(),
+    this.countryCode = const Value.absent(),
+    this.shareDuesWithPlanr = const Value.absent(),
     this.extraBottomInset = const Value.absent(),
     this.frequentIconKeys = const Value.absent(),
     this.dashboardLayout = const Value.absent(),
     this.dashboardAccountsStyle = const Value.absent(),
+    this.dashboardWidgetOptions = const Value.absent(),
     this.incomeColor = const Value.absent(),
     this.expenseColor = const Value.absent(),
     this.transferColor = const Value.absent(),
@@ -15497,10 +15744,13 @@ class SettingsCompanion extends UpdateCompanion<SettingRow> {
     this.fontWeightDelta = const Value.absent(),
     this.fontFamily = const Value.absent(),
     this.languageCode = const Value.absent(),
+    this.countryCode = const Value.absent(),
+    this.shareDuesWithPlanr = const Value.absent(),
     this.extraBottomInset = const Value.absent(),
     this.frequentIconKeys = const Value.absent(),
     this.dashboardLayout = const Value.absent(),
     this.dashboardAccountsStyle = const Value.absent(),
+    this.dashboardWidgetOptions = const Value.absent(),
     this.incomeColor = const Value.absent(),
     this.expenseColor = const Value.absent(),
     this.transferColor = const Value.absent(),
@@ -15584,10 +15834,13 @@ class SettingsCompanion extends UpdateCompanion<SettingRow> {
     Expression<int>? fontWeightDelta,
     Expression<String>? fontFamily,
     Expression<String>? languageCode,
+    Expression<String>? countryCode,
+    Expression<bool>? shareDuesWithPlanr,
     Expression<int>? extraBottomInset,
     Expression<String>? frequentIconKeys,
     Expression<String>? dashboardLayout,
     Expression<String>? dashboardAccountsStyle,
+    Expression<String>? dashboardWidgetOptions,
     Expression<int>? incomeColor,
     Expression<int>? expenseColor,
     Expression<int>? transferColor,
@@ -15694,11 +15947,16 @@ class SettingsCompanion extends UpdateCompanion<SettingRow> {
       if (fontWeightDelta != null) 'font_weight_delta': fontWeightDelta,
       if (fontFamily != null) 'font_family': fontFamily,
       if (languageCode != null) 'language_code': languageCode,
+      if (countryCode != null) 'country_code': countryCode,
+      if (shareDuesWithPlanr != null)
+        'share_dues_with_planr': shareDuesWithPlanr,
       if (extraBottomInset != null) 'extra_bottom_inset': extraBottomInset,
       if (frequentIconKeys != null) 'frequent_icon_keys': frequentIconKeys,
       if (dashboardLayout != null) 'dashboard_layout': dashboardLayout,
       if (dashboardAccountsStyle != null)
         'dashboard_accounts_style': dashboardAccountsStyle,
+      if (dashboardWidgetOptions != null)
+        'dashboard_widget_options': dashboardWidgetOptions,
       if (incomeColor != null) 'income_color': incomeColor,
       if (expenseColor != null) 'expense_color': expenseColor,
       if (transferColor != null) 'transfer_color': transferColor,
@@ -15786,10 +16044,13 @@ class SettingsCompanion extends UpdateCompanion<SettingRow> {
     Value<int>? fontWeightDelta,
     Value<String?>? fontFamily,
     Value<String?>? languageCode,
+    Value<String?>? countryCode,
+    Value<bool>? shareDuesWithPlanr,
     Value<int>? extraBottomInset,
     Value<String>? frequentIconKeys,
     Value<String>? dashboardLayout,
     Value<DashboardAccountsStyle>? dashboardAccountsStyle,
+    Value<String>? dashboardWidgetOptions,
     Value<int?>? incomeColor,
     Value<int?>? expenseColor,
     Value<int?>? transferColor,
@@ -15886,11 +16147,15 @@ class SettingsCompanion extends UpdateCompanion<SettingRow> {
       fontWeightDelta: fontWeightDelta ?? this.fontWeightDelta,
       fontFamily: fontFamily ?? this.fontFamily,
       languageCode: languageCode ?? this.languageCode,
+      countryCode: countryCode ?? this.countryCode,
+      shareDuesWithPlanr: shareDuesWithPlanr ?? this.shareDuesWithPlanr,
       extraBottomInset: extraBottomInset ?? this.extraBottomInset,
       frequentIconKeys: frequentIconKeys ?? this.frequentIconKeys,
       dashboardLayout: dashboardLayout ?? this.dashboardLayout,
       dashboardAccountsStyle:
           dashboardAccountsStyle ?? this.dashboardAccountsStyle,
+      dashboardWidgetOptions:
+          dashboardWidgetOptions ?? this.dashboardWidgetOptions,
       incomeColor: incomeColor ?? this.incomeColor,
       expenseColor: expenseColor ?? this.expenseColor,
       transferColor: transferColor ?? this.transferColor,
@@ -16167,6 +16432,12 @@ class SettingsCompanion extends UpdateCompanion<SettingRow> {
     if (languageCode.present) {
       map['language_code'] = Variable<String>(languageCode.value);
     }
+    if (countryCode.present) {
+      map['country_code'] = Variable<String>(countryCode.value);
+    }
+    if (shareDuesWithPlanr.present) {
+      map['share_dues_with_planr'] = Variable<bool>(shareDuesWithPlanr.value);
+    }
     if (extraBottomInset.present) {
       map['extra_bottom_inset'] = Variable<int>(extraBottomInset.value);
     }
@@ -16181,6 +16452,11 @@ class SettingsCompanion extends UpdateCompanion<SettingRow> {
         $SettingsTable.$converterdashboardAccountsStyle.toSql(
           dashboardAccountsStyle.value,
         ),
+      );
+    }
+    if (dashboardWidgetOptions.present) {
+      map['dashboard_widget_options'] = Variable<String>(
+        dashboardWidgetOptions.value,
       );
     }
     if (incomeColor.present) {
@@ -16304,10 +16580,13 @@ class SettingsCompanion extends UpdateCompanion<SettingRow> {
           ..write('fontWeightDelta: $fontWeightDelta, ')
           ..write('fontFamily: $fontFamily, ')
           ..write('languageCode: $languageCode, ')
+          ..write('countryCode: $countryCode, ')
+          ..write('shareDuesWithPlanr: $shareDuesWithPlanr, ')
           ..write('extraBottomInset: $extraBottomInset, ')
           ..write('frequentIconKeys: $frequentIconKeys, ')
           ..write('dashboardLayout: $dashboardLayout, ')
           ..write('dashboardAccountsStyle: $dashboardAccountsStyle, ')
+          ..write('dashboardWidgetOptions: $dashboardWidgetOptions, ')
           ..write('incomeColor: $incomeColor, ')
           ..write('expenseColor: $expenseColor, ')
           ..write('transferColor: $transferColor, ')
@@ -16538,6 +16817,19 @@ class $PendingTxnsTable extends PendingTxns
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _aiReadMeta = const VerificationMeta('aiRead');
+  @override
+  late final GeneratedColumn<bool> aiRead = GeneratedColumn<bool>(
+    'ai_read',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("ai_read" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -16559,6 +16851,7 @@ class $PendingTxnsTable extends PendingTxns
     dedupeKey,
     createdAt,
     sourceImagePath,
+    aiRead,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -16679,6 +16972,12 @@ class $PendingTxnsTable extends PendingTxns
         ),
       );
     }
+    if (data.containsKey('ai_read')) {
+      context.handle(
+        _aiReadMeta,
+        aiRead.isAcceptableOrUnknown(data['ai_read']!, _aiReadMeta),
+      );
+    }
     return context;
   }
 
@@ -16778,6 +17077,10 @@ class $PendingTxnsTable extends PendingTxns
         DriftSqlType.string,
         data['${effectivePrefix}source_image_path'],
       ),
+      aiRead: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}ai_read'],
+      )!,
     );
   }
 
@@ -16842,6 +17145,10 @@ class PendingTxnRow extends DataClass implements Insertable<PendingTxnRow> {
   /// attached receipt lives in, so an approved card needs no second copy:
   /// this path is used directly as the new transaction's `imagePath`.
   final String? sourceImagePath;
+
+  /// Read by Local AI, because the built-in parser couldn't make it out.
+  /// Shown on the card as something to check, and never auto-posted.
+  final bool aiRead;
   const PendingTxnRow({
     required this.id,
     required this.source,
@@ -16862,6 +17169,7 @@ class PendingTxnRow extends DataClass implements Insertable<PendingTxnRow> {
     required this.dedupeKey,
     required this.createdAt,
     this.sourceImagePath,
+    required this.aiRead,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -16919,6 +17227,7 @@ class PendingTxnRow extends DataClass implements Insertable<PendingTxnRow> {
     if (!nullToAbsent || sourceImagePath != null) {
       map['source_image_path'] = Variable<String>(sourceImagePath);
     }
+    map['ai_read'] = Variable<bool>(aiRead);
     return map;
   }
 
@@ -16963,6 +17272,7 @@ class PendingTxnRow extends DataClass implements Insertable<PendingTxnRow> {
       sourceImagePath: sourceImagePath == null && nullToAbsent
           ? const Value.absent()
           : Value(sourceImagePath),
+      aiRead: Value(aiRead),
     );
   }
 
@@ -17001,6 +17311,7 @@ class PendingTxnRow extends DataClass implements Insertable<PendingTxnRow> {
       dedupeKey: serializer.fromJson<String>(json['dedupeKey']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       sourceImagePath: serializer.fromJson<String?>(json['sourceImagePath']),
+      aiRead: serializer.fromJson<bool>(json['aiRead']),
     );
   }
   @override
@@ -17032,6 +17343,7 @@ class PendingTxnRow extends DataClass implements Insertable<PendingTxnRow> {
       'dedupeKey': serializer.toJson<String>(dedupeKey),
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'sourceImagePath': serializer.toJson<String?>(sourceImagePath),
+      'aiRead': serializer.toJson<bool>(aiRead),
     };
   }
 
@@ -17055,6 +17367,7 @@ class PendingTxnRow extends DataClass implements Insertable<PendingTxnRow> {
     String? dedupeKey,
     DateTime? createdAt,
     Value<String?> sourceImagePath = const Value.absent(),
+    bool? aiRead,
   }) => PendingTxnRow(
     id: id ?? this.id,
     source: source ?? this.source,
@@ -17091,6 +17404,7 @@ class PendingTxnRow extends DataClass implements Insertable<PendingTxnRow> {
     sourceImagePath: sourceImagePath.present
         ? sourceImagePath.value
         : this.sourceImagePath,
+    aiRead: aiRead ?? this.aiRead,
   );
   PendingTxnRow copyWithCompanion(PendingTxnsCompanion data) {
     return PendingTxnRow(
@@ -17135,6 +17449,7 @@ class PendingTxnRow extends DataClass implements Insertable<PendingTxnRow> {
       sourceImagePath: data.sourceImagePath.present
           ? data.sourceImagePath.value
           : this.sourceImagePath,
+      aiRead: data.aiRead.present ? data.aiRead.value : this.aiRead,
     );
   }
 
@@ -17159,7 +17474,8 @@ class PendingTxnRow extends DataClass implements Insertable<PendingTxnRow> {
           ..write('createdTransactionId: $createdTransactionId, ')
           ..write('dedupeKey: $dedupeKey, ')
           ..write('createdAt: $createdAt, ')
-          ..write('sourceImagePath: $sourceImagePath')
+          ..write('sourceImagePath: $sourceImagePath, ')
+          ..write('aiRead: $aiRead')
           ..write(')'))
         .toString();
   }
@@ -17185,6 +17501,7 @@ class PendingTxnRow extends DataClass implements Insertable<PendingTxnRow> {
     dedupeKey,
     createdAt,
     sourceImagePath,
+    aiRead,
   );
   @override
   bool operator ==(Object other) =>
@@ -17208,7 +17525,8 @@ class PendingTxnRow extends DataClass implements Insertable<PendingTxnRow> {
           other.createdTransactionId == this.createdTransactionId &&
           other.dedupeKey == this.dedupeKey &&
           other.createdAt == this.createdAt &&
-          other.sourceImagePath == this.sourceImagePath);
+          other.sourceImagePath == this.sourceImagePath &&
+          other.aiRead == this.aiRead);
 }
 
 class PendingTxnsCompanion extends UpdateCompanion<PendingTxnRow> {
@@ -17231,6 +17549,7 @@ class PendingTxnsCompanion extends UpdateCompanion<PendingTxnRow> {
   final Value<String> dedupeKey;
   final Value<DateTime> createdAt;
   final Value<String?> sourceImagePath;
+  final Value<bool> aiRead;
   const PendingTxnsCompanion({
     this.id = const Value.absent(),
     this.source = const Value.absent(),
@@ -17251,6 +17570,7 @@ class PendingTxnsCompanion extends UpdateCompanion<PendingTxnRow> {
     this.dedupeKey = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.sourceImagePath = const Value.absent(),
+    this.aiRead = const Value.absent(),
   });
   PendingTxnsCompanion.insert({
     this.id = const Value.absent(),
@@ -17272,6 +17592,7 @@ class PendingTxnsCompanion extends UpdateCompanion<PendingTxnRow> {
     required String dedupeKey,
     this.createdAt = const Value.absent(),
     this.sourceImagePath = const Value.absent(),
+    this.aiRead = const Value.absent(),
   }) : source = Value(source),
        rawBody = Value(rawBody),
        sender = Value(sender),
@@ -17297,6 +17618,7 @@ class PendingTxnsCompanion extends UpdateCompanion<PendingTxnRow> {
     Expression<String>? dedupeKey,
     Expression<DateTime>? createdAt,
     Expression<String>? sourceImagePath,
+    Expression<bool>? aiRead,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -17319,6 +17641,7 @@ class PendingTxnsCompanion extends UpdateCompanion<PendingTxnRow> {
       if (dedupeKey != null) 'dedupe_key': dedupeKey,
       if (createdAt != null) 'created_at': createdAt,
       if (sourceImagePath != null) 'source_image_path': sourceImagePath,
+      if (aiRead != null) 'ai_read': aiRead,
     });
   }
 
@@ -17342,6 +17665,7 @@ class PendingTxnsCompanion extends UpdateCompanion<PendingTxnRow> {
     Value<String>? dedupeKey,
     Value<DateTime>? createdAt,
     Value<String?>? sourceImagePath,
+    Value<bool>? aiRead,
   }) {
     return PendingTxnsCompanion(
       id: id ?? this.id,
@@ -17363,6 +17687,7 @@ class PendingTxnsCompanion extends UpdateCompanion<PendingTxnRow> {
       dedupeKey: dedupeKey ?? this.dedupeKey,
       createdAt: createdAt ?? this.createdAt,
       sourceImagePath: sourceImagePath ?? this.sourceImagePath,
+      aiRead: aiRead ?? this.aiRead,
     );
   }
 
@@ -17438,6 +17763,9 @@ class PendingTxnsCompanion extends UpdateCompanion<PendingTxnRow> {
     if (sourceImagePath.present) {
       map['source_image_path'] = Variable<String>(sourceImagePath.value);
     }
+    if (aiRead.present) {
+      map['ai_read'] = Variable<bool>(aiRead.value);
+    }
     return map;
   }
 
@@ -17462,7 +17790,8 @@ class PendingTxnsCompanion extends UpdateCompanion<PendingTxnRow> {
           ..write('createdTransactionId: $createdTransactionId, ')
           ..write('dedupeKey: $dedupeKey, ')
           ..write('createdAt: $createdAt, ')
-          ..write('sourceImagePath: $sourceImagePath')
+          ..write('sourceImagePath: $sourceImagePath, ')
+          ..write('aiRead: $aiRead')
           ..write(')'))
         .toString();
   }
@@ -23116,8 +23445,9 @@ class LoanDetailRow extends DataClass implements Insertable<LoanDetailRow> {
   final int? tenureMonths;
 
   /// When repayment began — needed to know how many installments have
-  /// already elapsed for the prepayment-savings projection. Defaults to the
-  /// loan's creation date when a rate is set; otherwise unused.
+  /// already elapsed for the prepayment-savings projection (rate-based
+  /// loans) and for the XPENC Score. Saved with or without a rate; null only
+  /// on loans saved before that, which fall back to their creation date.
   final DateTime? startDate;
   const LoanDetailRow({
     required this.accountId,
@@ -28217,6 +28547,259 @@ class TransactionTemplateTagsCompanion
   }
 }
 
+class $AiMemoriesTable extends AiMemories
+    with TableInfo<$AiMemoriesTable, AiMemoryRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $AiMemoriesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _contentMeta = const VerificationMeta(
+    'content',
+  );
+  @override
+  late final GeneratedColumn<String> content = GeneratedColumn<String>(
+    'content',
+    aliasedName,
+    false,
+    additionalChecks: GeneratedColumn.checkTextLength(
+      minTextLength: 1,
+      maxTextLength: 300,
+    ),
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+    defaultValue: currentDateAndTime,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [id, content, createdAt];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'ai_memories';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<AiMemoryRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('content')) {
+      context.handle(
+        _contentMeta,
+        content.isAcceptableOrUnknown(data['content']!, _contentMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_contentMeta);
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  AiMemoryRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return AiMemoryRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      content: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}content'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+    );
+  }
+
+  @override
+  $AiMemoriesTable createAlias(String alias) {
+    return $AiMemoriesTable(attachedDatabase, alias);
+  }
+}
+
+class AiMemoryRow extends DataClass implements Insertable<AiMemoryRow> {
+  final int id;
+  final String content;
+  final DateTime createdAt;
+  const AiMemoryRow({
+    required this.id,
+    required this.content,
+    required this.createdAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['content'] = Variable<String>(content);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    return map;
+  }
+
+  AiMemoriesCompanion toCompanion(bool nullToAbsent) {
+    return AiMemoriesCompanion(
+      id: Value(id),
+      content: Value(content),
+      createdAt: Value(createdAt),
+    );
+  }
+
+  factory AiMemoryRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return AiMemoryRow(
+      id: serializer.fromJson<int>(json['id']),
+      content: serializer.fromJson<String>(json['content']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'content': serializer.toJson<String>(content),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+    };
+  }
+
+  AiMemoryRow copyWith({int? id, String? content, DateTime? createdAt}) =>
+      AiMemoryRow(
+        id: id ?? this.id,
+        content: content ?? this.content,
+        createdAt: createdAt ?? this.createdAt,
+      );
+  AiMemoryRow copyWithCompanion(AiMemoriesCompanion data) {
+    return AiMemoryRow(
+      id: data.id.present ? data.id.value : this.id,
+      content: data.content.present ? data.content.value : this.content,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AiMemoryRow(')
+          ..write('id: $id, ')
+          ..write('content: $content, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, content, createdAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is AiMemoryRow &&
+          other.id == this.id &&
+          other.content == this.content &&
+          other.createdAt == this.createdAt);
+}
+
+class AiMemoriesCompanion extends UpdateCompanion<AiMemoryRow> {
+  final Value<int> id;
+  final Value<String> content;
+  final Value<DateTime> createdAt;
+  const AiMemoriesCompanion({
+    this.id = const Value.absent(),
+    this.content = const Value.absent(),
+    this.createdAt = const Value.absent(),
+  });
+  AiMemoriesCompanion.insert({
+    this.id = const Value.absent(),
+    required String content,
+    this.createdAt = const Value.absent(),
+  }) : content = Value(content);
+  static Insertable<AiMemoryRow> custom({
+    Expression<int>? id,
+    Expression<String>? content,
+    Expression<DateTime>? createdAt,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (content != null) 'content': content,
+      if (createdAt != null) 'created_at': createdAt,
+    });
+  }
+
+  AiMemoriesCompanion copyWith({
+    Value<int>? id,
+    Value<String>? content,
+    Value<DateTime>? createdAt,
+  }) {
+    return AiMemoriesCompanion(
+      id: id ?? this.id,
+      content: content ?? this.content,
+      createdAt: createdAt ?? this.createdAt,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (content.present) {
+      map['content'] = Variable<String>(content.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AiMemoriesCompanion(')
+          ..write('id: $id, ')
+          ..write('content: $content, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -28284,6 +28867,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
       $TransactionTemplatesTable(this);
   late final $TransactionTemplateTagsTable transactionTemplateTags =
       $TransactionTemplateTagsTable(this);
+  late final $AiMemoriesTable aiMemories = $AiMemoriesTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -28334,6 +28918,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     categoryTemplateItems,
     transactionTemplates,
     transactionTemplateTags,
+    aiMemories,
   ];
   @override
   StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
@@ -28373,6 +28958,7 @@ typedef $$AccountsTableCreateCompanionBuilder =
       Value<bool> envelopeMode,
       Value<bool> showTransferIn,
       Value<bool> showTransferOut,
+      Value<bool> showOnAddPage,
       Value<bool> includeInNetWorth,
       Value<String?> currencyCode,
       Value<Money?> minimumBalance,
@@ -28396,6 +28982,7 @@ typedef $$AccountsTableUpdateCompanionBuilder =
       Value<bool> envelopeMode,
       Value<bool> showTransferIn,
       Value<bool> showTransferOut,
+      Value<bool> showOnAddPage,
       Value<bool> includeInNetWorth,
       Value<String?> currencyCode,
       Value<Money?> minimumBalance,
@@ -28717,12 +29304,19 @@ class $$AccountsTableFilterComposer
     column: $table.envelopeMode,
     builder: (column) => ColumnFilters(column),
   );
+
   ColumnFilters<bool> get showTransferIn => $composableBuilder(
     column: $table.showTransferIn,
     builder: (column) => ColumnFilters(column),
   );
+
   ColumnFilters<bool> get showTransferOut => $composableBuilder(
     column: $table.showTransferOut,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get showOnAddPage => $composableBuilder(
+    column: $table.showOnAddPage,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -29119,12 +29713,19 @@ class $$AccountsTableOrderingComposer
     column: $table.envelopeMode,
     builder: (column) => ColumnOrderings(column),
   );
+
   ColumnOrderings<bool> get showTransferIn => $composableBuilder(
     column: $table.showTransferIn,
     builder: (column) => ColumnOrderings(column),
   );
+
   ColumnOrderings<bool> get showTransferOut => $composableBuilder(
     column: $table.showTransferOut,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get showOnAddPage => $composableBuilder(
+    column: $table.showOnAddPage,
     builder: (column) => ColumnOrderings(column),
   );
 
@@ -29229,12 +29830,19 @@ class $$AccountsTableAnnotationComposer
     column: $table.envelopeMode,
     builder: (column) => column,
   );
+
   GeneratedColumn<bool> get showTransferIn => $composableBuilder(
     column: $table.showTransferIn,
     builder: (column) => column,
   );
+
   GeneratedColumn<bool> get showTransferOut => $composableBuilder(
     column: $table.showTransferOut,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get showOnAddPage => $composableBuilder(
+    column: $table.showOnAddPage,
     builder: (column) => column,
   );
 
@@ -29612,6 +30220,7 @@ class $$AccountsTableTableManager
                 Value<bool> envelopeMode = const Value.absent(),
                 Value<bool> showTransferIn = const Value.absent(),
                 Value<bool> showTransferOut = const Value.absent(),
+                Value<bool> showOnAddPage = const Value.absent(),
                 Value<bool> includeInNetWorth = const Value.absent(),
                 Value<String?> currencyCode = const Value.absent(),
                 Value<Money?> minimumBalance = const Value.absent(),
@@ -29633,6 +30242,7 @@ class $$AccountsTableTableManager
                 envelopeMode: envelopeMode,
                 showTransferIn: showTransferIn,
                 showTransferOut: showTransferOut,
+                showOnAddPage: showOnAddPage,
                 includeInNetWorth: includeInNetWorth,
                 currencyCode: currencyCode,
                 minimumBalance: minimumBalance,
@@ -29656,6 +30266,7 @@ class $$AccountsTableTableManager
                 Value<bool> envelopeMode = const Value.absent(),
                 Value<bool> showTransferIn = const Value.absent(),
                 Value<bool> showTransferOut = const Value.absent(),
+                Value<bool> showOnAddPage = const Value.absent(),
                 Value<bool> includeInNetWorth = const Value.absent(),
                 Value<String?> currencyCode = const Value.absent(),
                 Value<Money?> minimumBalance = const Value.absent(),
@@ -29677,6 +30288,7 @@ class $$AccountsTableTableManager
                 envelopeMode: envelopeMode,
                 showTransferIn: showTransferIn,
                 showTransferOut: showTransferOut,
+                showOnAddPage: showOnAddPage,
                 includeInNetWorth: includeInNetWorth,
                 currencyCode: currencyCode,
                 minimumBalance: minimumBalance,
@@ -38779,6 +39391,10 @@ typedef $$PersonEntriesTableCreateCompanionBuilder =
       Value<int?> categoryId,
       Value<int?> modeId,
       Value<DateTime> createdAt,
+      Value<String?> sharedRef,
+      Value<String?> remoteEntryId,
+      Value<String?> sharedStatus,
+      Value<String?> sharedAccount,
     });
 typedef $$PersonEntriesTableUpdateCompanionBuilder =
     PersonEntriesCompanion Function({
@@ -38794,6 +39410,10 @@ typedef $$PersonEntriesTableUpdateCompanionBuilder =
       Value<int?> categoryId,
       Value<int?> modeId,
       Value<DateTime> createdAt,
+      Value<String?> sharedRef,
+      Value<String?> remoteEntryId,
+      Value<String?> sharedStatus,
+      Value<String?> sharedAccount,
     });
 
 final class $$PersonEntriesTableReferences
@@ -38995,6 +39615,26 @@ class $$PersonEntriesTableFilterComposer
 
   ColumnFilters<DateTime> get createdAt => $composableBuilder(
     column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get sharedRef => $composableBuilder(
+    column: $table.sharedRef,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get remoteEntryId => $composableBuilder(
+    column: $table.remoteEntryId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get sharedStatus => $composableBuilder(
+    column: $table.sharedStatus,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get sharedAccount => $composableBuilder(
+    column: $table.sharedAccount,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -39208,6 +39848,26 @@ class $$PersonEntriesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get sharedRef => $composableBuilder(
+    column: $table.sharedRef,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get remoteEntryId => $composableBuilder(
+    column: $table.remoteEntryId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get sharedStatus => $composableBuilder(
+    column: $table.sharedStatus,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get sharedAccount => $composableBuilder(
+    column: $table.sharedAccount,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$PersonsTableOrderingComposer get personId {
     final $$PersonsTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -39353,6 +40013,24 @@ class $$PersonEntriesTableAnnotationComposer
 
   GeneratedColumn<DateTime> get createdAt =>
       $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<String> get sharedRef =>
+      $composableBuilder(column: $table.sharedRef, builder: (column) => column);
+
+  GeneratedColumn<String> get remoteEntryId => $composableBuilder(
+    column: $table.remoteEntryId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get sharedStatus => $composableBuilder(
+    column: $table.sharedStatus,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get sharedAccount => $composableBuilder(
+    column: $table.sharedAccount,
+    builder: (column) => column,
+  );
 
   $$PersonsTableAnnotationComposer get personId {
     final $$PersonsTableAnnotationComposer composer = $composerBuilder(
@@ -39569,6 +40247,10 @@ class $$PersonEntriesTableTableManager
                 Value<int?> categoryId = const Value.absent(),
                 Value<int?> modeId = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
+                Value<String?> sharedRef = const Value.absent(),
+                Value<String?> remoteEntryId = const Value.absent(),
+                Value<String?> sharedStatus = const Value.absent(),
+                Value<String?> sharedAccount = const Value.absent(),
               }) => PersonEntriesCompanion(
                 id: id,
                 personId: personId,
@@ -39582,6 +40264,10 @@ class $$PersonEntriesTableTableManager
                 categoryId: categoryId,
                 modeId: modeId,
                 createdAt: createdAt,
+                sharedRef: sharedRef,
+                remoteEntryId: remoteEntryId,
+                sharedStatus: sharedStatus,
+                sharedAccount: sharedAccount,
               ),
           createCompanionCallback:
               ({
@@ -39597,6 +40283,10 @@ class $$PersonEntriesTableTableManager
                 Value<int?> categoryId = const Value.absent(),
                 Value<int?> modeId = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
+                Value<String?> sharedRef = const Value.absent(),
+                Value<String?> remoteEntryId = const Value.absent(),
+                Value<String?> sharedStatus = const Value.absent(),
+                Value<String?> sharedAccount = const Value.absent(),
               }) => PersonEntriesCompanion.insert(
                 id: id,
                 personId: personId,
@@ -39610,6 +40300,10 @@ class $$PersonEntriesTableTableManager
                 categoryId: categoryId,
                 modeId: modeId,
                 createdAt: createdAt,
+                sharedRef: sharedRef,
+                remoteEntryId: remoteEntryId,
+                sharedStatus: sharedStatus,
+                sharedAccount: sharedAccount,
               ),
           withReferenceMapper: (p0) => p0
               .map(
@@ -42480,10 +43174,13 @@ typedef $$SettingsTableCreateCompanionBuilder =
       Value<int> fontWeightDelta,
       Value<String?> fontFamily,
       Value<String?> languageCode,
+      Value<String?> countryCode,
+      Value<bool> shareDuesWithPlanr,
       Value<int> extraBottomInset,
       Value<String> frequentIconKeys,
       Value<String> dashboardLayout,
       Value<DashboardAccountsStyle> dashboardAccountsStyle,
+      Value<String> dashboardWidgetOptions,
       Value<int?> incomeColor,
       Value<int?> expenseColor,
       Value<int?> transferColor,
@@ -42568,10 +43265,13 @@ typedef $$SettingsTableUpdateCompanionBuilder =
       Value<int> fontWeightDelta,
       Value<String?> fontFamily,
       Value<String?> languageCode,
+      Value<String?> countryCode,
+      Value<bool> shareDuesWithPlanr,
       Value<int> extraBottomInset,
       Value<String> frequentIconKeys,
       Value<String> dashboardLayout,
       Value<DashboardAccountsStyle> dashboardAccountsStyle,
+      Value<String> dashboardWidgetOptions,
       Value<int?> incomeColor,
       Value<int?> expenseColor,
       Value<int?> transferColor,
@@ -42972,8 +43672,19 @@ class $$SettingsTableFilterComposer
     column: $table.fontFamily,
     builder: (column) => ColumnFilters(column),
   );
+
   ColumnFilters<String> get languageCode => $composableBuilder(
     column: $table.languageCode,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get countryCode => $composableBuilder(
+    column: $table.countryCode,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get shareDuesWithPlanr => $composableBuilder(
+    column: $table.shareDuesWithPlanr,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -43000,6 +43711,11 @@ class $$SettingsTableFilterComposer
   get dashboardAccountsStyle => $composableBuilder(
     column: $table.dashboardAccountsStyle,
     builder: (column) => ColumnWithTypeConverterFilters(column),
+  );
+
+  ColumnFilters<String> get dashboardWidgetOptions => $composableBuilder(
+    column: $table.dashboardWidgetOptions,
+    builder: (column) => ColumnFilters(column),
   );
 
   ColumnFilters<int> get incomeColor => $composableBuilder(
@@ -43432,8 +44148,19 @@ class $$SettingsTableOrderingComposer
     column: $table.fontFamily,
     builder: (column) => ColumnOrderings(column),
   );
+
   ColumnOrderings<String> get languageCode => $composableBuilder(
     column: $table.languageCode,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get countryCode => $composableBuilder(
+    column: $table.countryCode,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get shareDuesWithPlanr => $composableBuilder(
+    column: $table.shareDuesWithPlanr,
     builder: (column) => ColumnOrderings(column),
   );
 
@@ -43454,6 +44181,11 @@ class $$SettingsTableOrderingComposer
 
   ColumnOrderings<String> get dashboardAccountsStyle => $composableBuilder(
     column: $table.dashboardAccountsStyle,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get dashboardWidgetOptions => $composableBuilder(
+    column: $table.dashboardWidgetOptions,
     builder: (column) => ColumnOrderings(column),
   );
 
@@ -43870,8 +44602,19 @@ class $$SettingsTableAnnotationComposer
     column: $table.fontFamily,
     builder: (column) => column,
   );
+
   GeneratedColumn<String> get languageCode => $composableBuilder(
     column: $table.languageCode,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get countryCode => $composableBuilder(
+    column: $table.countryCode,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get shareDuesWithPlanr => $composableBuilder(
+    column: $table.shareDuesWithPlanr,
     builder: (column) => column,
   );
 
@@ -43893,6 +44636,11 @@ class $$SettingsTableAnnotationComposer
   GeneratedColumnWithTypeConverter<DashboardAccountsStyle, String>
   get dashboardAccountsStyle => $composableBuilder(
     column: $table.dashboardAccountsStyle,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get dashboardWidgetOptions => $composableBuilder(
+    column: $table.dashboardWidgetOptions,
     builder: (column) => column,
   );
 
@@ -44076,11 +44824,14 @@ class $$SettingsTableTableManager
                 Value<int> fontWeightDelta = const Value.absent(),
                 Value<String?> fontFamily = const Value.absent(),
                 Value<String?> languageCode = const Value.absent(),
+                Value<String?> countryCode = const Value.absent(),
+                Value<bool> shareDuesWithPlanr = const Value.absent(),
                 Value<int> extraBottomInset = const Value.absent(),
                 Value<String> frequentIconKeys = const Value.absent(),
                 Value<String> dashboardLayout = const Value.absent(),
                 Value<DashboardAccountsStyle> dashboardAccountsStyle =
                     const Value.absent(),
+                Value<String> dashboardWidgetOptions = const Value.absent(),
                 Value<int?> incomeColor = const Value.absent(),
                 Value<int?> expenseColor = const Value.absent(),
                 Value<int?> transferColor = const Value.absent(),
@@ -44163,10 +44914,13 @@ class $$SettingsTableTableManager
                 fontWeightDelta: fontWeightDelta,
                 fontFamily: fontFamily,
                 languageCode: languageCode,
+                countryCode: countryCode,
+                shareDuesWithPlanr: shareDuesWithPlanr,
                 extraBottomInset: extraBottomInset,
                 frequentIconKeys: frequentIconKeys,
                 dashboardLayout: dashboardLayout,
                 dashboardAccountsStyle: dashboardAccountsStyle,
+                dashboardWidgetOptions: dashboardWidgetOptions,
                 incomeColor: incomeColor,
                 expenseColor: expenseColor,
                 transferColor: transferColor,
@@ -44254,11 +45008,14 @@ class $$SettingsTableTableManager
                 Value<int> fontWeightDelta = const Value.absent(),
                 Value<String?> fontFamily = const Value.absent(),
                 Value<String?> languageCode = const Value.absent(),
+                Value<String?> countryCode = const Value.absent(),
+                Value<bool> shareDuesWithPlanr = const Value.absent(),
                 Value<int> extraBottomInset = const Value.absent(),
                 Value<String> frequentIconKeys = const Value.absent(),
                 Value<String> dashboardLayout = const Value.absent(),
                 Value<DashboardAccountsStyle> dashboardAccountsStyle =
                     const Value.absent(),
+                Value<String> dashboardWidgetOptions = const Value.absent(),
                 Value<int?> incomeColor = const Value.absent(),
                 Value<int?> expenseColor = const Value.absent(),
                 Value<int?> transferColor = const Value.absent(),
@@ -44341,10 +45098,13 @@ class $$SettingsTableTableManager
                 fontWeightDelta: fontWeightDelta,
                 fontFamily: fontFamily,
                 languageCode: languageCode,
+                countryCode: countryCode,
+                shareDuesWithPlanr: shareDuesWithPlanr,
                 extraBottomInset: extraBottomInset,
                 frequentIconKeys: frequentIconKeys,
                 dashboardLayout: dashboardLayout,
                 dashboardAccountsStyle: dashboardAccountsStyle,
+                dashboardWidgetOptions: dashboardWidgetOptions,
                 incomeColor: incomeColor,
                 expenseColor: expenseColor,
                 transferColor: transferColor,
@@ -44445,6 +45205,7 @@ typedef $$PendingTxnsTableCreateCompanionBuilder =
       required String dedupeKey,
       Value<DateTime> createdAt,
       Value<String?> sourceImagePath,
+      Value<bool> aiRead,
     });
 typedef $$PendingTxnsTableUpdateCompanionBuilder =
     PendingTxnsCompanion Function({
@@ -44467,6 +45228,7 @@ typedef $$PendingTxnsTableUpdateCompanionBuilder =
       Value<String> dedupeKey,
       Value<DateTime> createdAt,
       Value<String?> sourceImagePath,
+      Value<bool> aiRead,
     });
 
 final class $$PendingTxnsTableReferences
@@ -44616,6 +45378,11 @@ class $$PendingTxnsTableFilterComposer
     builder: (column) => ColumnFilters(column),
   );
 
+  ColumnFilters<bool> get aiRead => $composableBuilder(
+    column: $table.aiRead,
+    builder: (column) => ColumnFilters(column),
+  );
+
   $$AccountsTableFilterComposer get matchedAccountId {
     final $$AccountsTableFilterComposer composer = $composerBuilder(
       composer: this,
@@ -44757,6 +45524,11 @@ class $$PendingTxnsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<bool> get aiRead => $composableBuilder(
+    column: $table.aiRead,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$AccountsTableOrderingComposer get matchedAccountId {
     final $$AccountsTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -44885,6 +45657,9 @@ class $$PendingTxnsTableAnnotationComposer
     builder: (column) => column,
   );
 
+  GeneratedColumn<bool> get aiRead =>
+      $composableBuilder(column: $table.aiRead, builder: (column) => column);
+
   $$AccountsTableAnnotationComposer get matchedAccountId {
     final $$AccountsTableAnnotationComposer composer = $composerBuilder(
       composer: this,
@@ -44982,6 +45757,7 @@ class $$PendingTxnsTableTableManager
                 Value<String> dedupeKey = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<String?> sourceImagePath = const Value.absent(),
+                Value<bool> aiRead = const Value.absent(),
               }) => PendingTxnsCompanion(
                 id: id,
                 source: source,
@@ -45002,6 +45778,7 @@ class $$PendingTxnsTableTableManager
                 dedupeKey: dedupeKey,
                 createdAt: createdAt,
                 sourceImagePath: sourceImagePath,
+                aiRead: aiRead,
               ),
           createCompanionCallback:
               ({
@@ -45024,6 +45801,7 @@ class $$PendingTxnsTableTableManager
                 required String dedupeKey,
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<String?> sourceImagePath = const Value.absent(),
+                Value<bool> aiRead = const Value.absent(),
               }) => PendingTxnsCompanion.insert(
                 id: id,
                 source: source,
@@ -45044,6 +45822,7 @@ class $$PendingTxnsTableTableManager
                 dedupeKey: dedupeKey,
                 createdAt: createdAt,
                 sourceImagePath: sourceImagePath,
+                aiRead: aiRead,
               ),
           withReferenceMapper: (p0) => p0
               .map(
@@ -56599,6 +57378,162 @@ typedef $$TransactionTemplateTagsTableProcessedTableManager =
       TransactionTemplateTagRow,
       PrefetchHooks Function({bool templateId, bool tagId})
     >;
+typedef $$AiMemoriesTableCreateCompanionBuilder =
+    AiMemoriesCompanion Function({
+      Value<int> id,
+      required String content,
+      Value<DateTime> createdAt,
+    });
+typedef $$AiMemoriesTableUpdateCompanionBuilder =
+    AiMemoriesCompanion Function({
+      Value<int> id,
+      Value<String> content,
+      Value<DateTime> createdAt,
+    });
+
+class $$AiMemoriesTableFilterComposer
+    extends Composer<_$AppDatabase, $AiMemoriesTable> {
+  $$AiMemoriesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get content => $composableBuilder(
+    column: $table.content,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$AiMemoriesTableOrderingComposer
+    extends Composer<_$AppDatabase, $AiMemoriesTable> {
+  $$AiMemoriesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get content => $composableBuilder(
+    column: $table.content,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$AiMemoriesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $AiMemoriesTable> {
+  $$AiMemoriesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get content =>
+      $composableBuilder(column: $table.content, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+}
+
+class $$AiMemoriesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $AiMemoriesTable,
+          AiMemoryRow,
+          $$AiMemoriesTableFilterComposer,
+          $$AiMemoriesTableOrderingComposer,
+          $$AiMemoriesTableAnnotationComposer,
+          $$AiMemoriesTableCreateCompanionBuilder,
+          $$AiMemoriesTableUpdateCompanionBuilder,
+          (
+            AiMemoryRow,
+            BaseReferences<_$AppDatabase, $AiMemoriesTable, AiMemoryRow>,
+          ),
+          AiMemoryRow,
+          PrefetchHooks Function()
+        > {
+  $$AiMemoriesTableTableManager(_$AppDatabase db, $AiMemoriesTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$AiMemoriesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$AiMemoriesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$AiMemoriesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<String> content = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+              }) => AiMemoriesCompanion(
+                id: id,
+                content: content,
+                createdAt: createdAt,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required String content,
+                Value<DateTime> createdAt = const Value.absent(),
+              }) => AiMemoriesCompanion.insert(
+                id: id,
+                content: content,
+                createdAt: createdAt,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$AiMemoriesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $AiMemoriesTable,
+      AiMemoryRow,
+      $$AiMemoriesTableFilterComposer,
+      $$AiMemoriesTableOrderingComposer,
+      $$AiMemoriesTableAnnotationComposer,
+      $$AiMemoriesTableCreateCompanionBuilder,
+      $$AiMemoriesTableUpdateCompanionBuilder,
+      (
+        AiMemoryRow,
+        BaseReferences<_$AppDatabase, $AiMemoriesTable, AiMemoryRow>,
+      ),
+      AiMemoryRow,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -56695,4 +57630,6 @@ class $AppDatabaseManager {
         _db,
         _db.transactionTemplateTags,
       );
+  $$AiMemoriesTableTableManager get aiMemories =>
+      $$AiMemoriesTableTableManager(_db, _db.aiMemories);
 }

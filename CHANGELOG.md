@@ -8,6 +8,146 @@ Release process: see [docs/RELEASING.md](docs/RELEASING.md).
 
 ## [Unreleased]
 
+### Added
+- **Send dues to PLANR** (Settings → Notifications): reminders, bills, card bills and money lent or borrowed go to PLANR as reminders, through the Connector app. Only names, amounts and dates — never balances.
+
+## [1.6.7] — beta
+
+### Added
+- **Encrypted backups** (#41, optional). Backup & Restore → **Encrypt
+  backups** locks every backup from then on with a password you pick
+  (AES-256-GCM, key from PBKDF2-HMAC-SHA256 at 600,000 rounds). The file
+  keeps its `DDMMYYXPENCEBACKUP.json` name, so automatic backups, retention,
+  Share and Connector work as before, but anyone else with the file (a file
+  manager, a cloud copy, Connector's GitHub repo) sees only scrambled data.
+  Restoring on the same phone needs no password; anywhere else XPENC asks
+  for it, then remembers it for the next backup from that phone. There's
+  no way to reset the password. Backups made before you turn it on stay
+  readable. Not available on XPENC web, though web can still open an
+  encrypted backup with Import from file.
+- **Total money, taken apart.** Tapping the dashboard's Total money card
+  now zooms into a page of where that money is: every account by kind
+  (cash, bank, prepaid, goals, cards, pay later, loans) with each kind's
+  share and subtotal, what you own against what you owe, goal and loan
+  progress, foreign accounts in your own currency, and what's between you
+  and people (shown apart, since it isn't in the total). It follows the
+  dashboard's month. The card used to open Customize dashboard, which keeps
+  its link at the foot of the dashboard.
+- **Local AI, meet Exo** (optional, Android). Settings → **Local AI**
+  turns on **Exo**, the one assistant of every ExoSynk Labs app (✨ Ask Exo
+  on the Dashboard, **Explain my month** in Stats): ask about your money in
+  plain words and get an answer from a model running on the phone. Exo
+  knows who it is and who makes it, so "who built you?" or "does my data
+  leave the phone?" get true answers, from one shared dataset every
+  ExoSynk app will use.
+  XPENC works out the figures itself (this month against last, the pace,
+  budgets, dues, what's coming, balances and goals) and shows them under
+  every answer; the model only puts them into words. It only reads and can't
+  change anything. Models are files you download from
+  [xpenc.in/local-ai](https://xpenc.in/local-ai) and import, so the app stays
+  small and still has no internet permission. **AI Memory** keeps the notes
+  you want it to know (only you add them; they're in backups). With a voice
+  model, tap 🎤 to ask by voice, transcribed on the phone. Built on
+  llama.cpp and whisper.cpp, compiled from source (adds about 4.7 MB to the
+  arm64 APK). Adds the optional microphone permission, for voice input only.
+- **Smarter sharing in.** Categorise in the Review Inbox now starts on the
+  category you taught XPENC for that payee ("Remember this merchant").
+  With Local AI on, a shared bank message or payment screenshot the
+  built-in reader can't make out is read by the model instead: the card
+  says so, its amount must appear in the text word for word, and it never
+  posts by itself. Local AI also suggests a category from your own list.
+  OTPs, offers and declined payments are still turned away.
+- **Smart tags** (#189). A tag can hold a date part: in More → Tags → +,
+  tap **Month**, **Short month**, **Year** or **Quarter** to add
+  `{month}`, `{mon}`, `{year}` or `{quarter}`, mixed with any text (e.g.
+  `{month} {year}` or `Coffee {mon}`). When a transaction is saved it gets
+  the plain tag that reads on its own date, "December 2026" now and
+  "January 2027" next month, so templates and Auto rules carrying a smart
+  tag never need editing. A tag you already have with that name (like
+  "december") is reused. Auto rules tag each posting with its own month,
+  and **Save as template** turns the date tag back into the smart tag.
+  Month names follow the app language.
+- **Archived goals & loans** (Goals & Loans → archive button). Archived
+  goals and loans now have their own list, with **Restore**. They used to
+  be reachable only from Accounts → Archived.
+- **Edit a saved template** (#205). In the ➕ sheet, tap ✏️ next to a
+  template to change its name, amount, type, accounts, category, payee,
+  note or tags. You no longer have to delete it and save it again from a
+  transaction. Transactions already made from it stay as they are.
+- **Search everything** (#209). Hold ➕ to search the whole app: pages
+  and settings, transactions (by note, payee, category, account or exact
+  amount), accounts, categories, people, payees, tags, trips and shopping
+  lists. Type several words to narrow it down. With the radial hold menu
+  on, add **Search** to one of its slots in Settings → Quick Actions.
+- **CSV import reads European dates** (#206). `16.11.2026`, `1.2.2026`
+  and `16.11.26` now import, alongside the slash and dash dates that
+  already worked.
+- **A person's entry opens its own page.** Tapping an entry in someone's
+  history now shows everything about it: the account, due date, group,
+  tags and note, and what the balance was right after it. Share sends a
+  receipt of just that entry as an image or PDF. Edit and Delete are in the
+  top bar. Holding an entry still opens the edit sheet straight away.
+- **Exo icons.** The icon library is now Exo icons, with about 290 icons in
+  14 sections (food, transport, home and bills, faith and more). It also
+  has an iOS-style set and about 70 brand logos for subscriptions, apps,
+  cards and wallets (Spotify, YouTube, Visa, PayPal and more). Search looks
+  through all of them, and a section name finds its whole section, so
+  "food" brings up every food icon. Icons you already picked look the same.
+
+### Changed
+- **Transactions opens on this month.** The card over the list shows the
+  month's entries, money in and money out instead of all-time totals. Use
+  ‹ › or swipe the card to change month, or tap the month for a picker
+  where a dot marks each month that has entries. It also has **All time**.
+  Filters' date options are now Month, Week, Custom and All. When the list
+  covers more than one month, each month gets a header with its own totals.
+  Searching and the Linked view still look through every month.
+- **Persons: Pay and Request moved to the top bar.** The payment buttons
+  are now one Pay (or Request) button next to Share. It opens a sheet with
+  UPI, PayPal, Venmo, Cash App and Revolut. A method that isn't set up says
+  what's missing, and tapping it takes you where to add it.
+- **Persons: history by month.** A person's entries are grouped under each
+  month's name, newest first.
+- **Bouncier, smoother motion.** Tapping ➕ grows Add Transaction out of
+  the button on a soft spring, in every theme, and Back folds it into the
+  ➕ again. Tab icons dip under your finger and spring back with a small
+  bounce, and the Glass tab highlight lands with a little give. The Glass
+  ➕ pops back in after a sheet closes instead of sliding out from under
+  the bar.
+- **Quicker, smoother opening animations.** A card zooming into its page
+  takes 340 ms instead of 500, pages growing out of a bar 460 ms instead of
+  720, and sheets drop the still tail at their end. The zoom also stops
+  drawing its window once the page covers it, and Glass's lens shader on a
+  growing sheet or page stops once it's past bar size, so far fewer frames
+  drop on the way.
+- **Glass: Transactions' filter chips** are now the same glass as every
+  card, without a blur and a glow of their own; the chosen one fills with
+  the accent.
+- **Glass: Dashboard's top bar** no longer runs the title into the buttons
+  when it lands there: the month folds into its calendar icon as you
+  scroll, and the title fades before it can reach the buttons.
+
+### Fixed
+- **CSV import reads decimal commas** (#207). A European statement's
+  `-2,10` imported as 210.00. It's 2.10 now. The importer looks at the
+  file's amounts and picks `1,234.56` or `1.234,56` for you. You can switch
+  it under **Amounts are written as** and check the preview before
+  importing.
+- **A loan can be deleted again.** Deleting a loan with no payments did
+  nothing. Now it goes, along with an Auto-pay EMI rule that never posted.
+  A loan with payments still asks to be archived instead.
+- **A loan keeps its repayment start date.** A loan saved without an
+  interest rate came back with today's date. The date you pick is kept now.
+- **Restored loans are back on the Loans tab.** Backups made before 1.6.5
+  didn't save the loan details, so after a restore or a Connector import a
+  loan showed on the Dashboard and in Accounts but not under Loans. The app
+  now puts those loans back on the tab, with the EMI taken from their
+  Auto-pay rule. The interest rate and tenure weren't in the backup, so
+  re-enter them with **Edit loan** to get the interest split back.
+- **Quick add from the notification stops spinning.** After you send an
+  amount, the reply box clears instead of spinning until the app is closed.
+  `12,50` is now read as 12.50, not 1,250.
+
 ## [1.6.6] — 2026-11-15
 
 ### Added
