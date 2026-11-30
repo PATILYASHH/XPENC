@@ -111,6 +111,7 @@ void main() {
       rtaEnabled: false,
       showRunningBalance: false,
       shareFormat: ShareFormat.image,
+      shareDuesWithPlanr: false,
     );
 
     final now = DateTime(2026, 8, 5, 12);
