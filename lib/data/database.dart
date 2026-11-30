@@ -286,7 +286,7 @@ class AppDatabase extends _$AppDatabase {
       );
 
   @override
-  int get schemaVersion => 103;
+  int get schemaVersion => 104;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -975,6 +975,10 @@ class AppDatabase extends _$AppDatabase {
       if (from < 103) {
         // Calendar days can show their amounts instead of dots (#218).
         await _addColumnIfMissing(m, settings, settings.calendarShowsAmounts);
+      }
+      if (from < 104) {
+        // Send dues to PLANR, through Connector.
+        await _addColumnIfMissing(m, settings, settings.shareDuesWithPlanr);
       }
     },
     beforeOpen: (details) async {
@@ -7173,6 +7177,10 @@ class AppDatabase extends _$AppDatabase {
   Future<void> setNotificationsEnabled(bool enabled) => update(
     settings,
   ).write(SettingsCompanion(notificationsEnabled: Value(enabled)));
+
+  Future<void> setShareDuesWithPlanr(bool on) => update(
+    settings,
+  ).write(SettingsCompanion(shareDuesWithPlanr: Value(on)));
 
   Future<void> setNotificationQuickAddEnabled(bool enabled) => update(
     settings,

@@ -8,6 +8,9 @@ Release process: see [docs/RELEASING.md](docs/RELEASING.md).
 
 ## [Unreleased]
 
+### Added
+- **Send dues to PLANR** (Settings → Notifications): reminders, bills, card bills and money lent or borrowed go to PLANR as reminders, through the Connector app. Only names, amounts and dates — never balances.
+
 ## [1.6.7] — beta
 
 ### Added
