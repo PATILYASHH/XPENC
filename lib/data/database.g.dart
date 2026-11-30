@@ -12216,6 +12216,20 @@ class $SettingsTable extends Settings
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _shareDuesWithPlanrMeta =
+      const VerificationMeta('shareDuesWithPlanr');
+  @override
+  late final GeneratedColumn<bool> shareDuesWithPlanr = GeneratedColumn<bool>(
+    'share_dues_with_planr',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("share_dues_with_planr" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
   static const VerificationMeta _extraBottomInsetMeta = const VerificationMeta(
     'extraBottomInset',
   );
@@ -12475,6 +12489,7 @@ class $SettingsTable extends Settings
     fontFamily,
     languageCode,
     countryCode,
+    shareDuesWithPlanr,
     extraBottomInset,
     frequentIconKeys,
     dashboardLayout,
@@ -13038,6 +13053,15 @@ class $SettingsTable extends Settings
         ),
       );
     }
+    if (data.containsKey('share_dues_with_planr')) {
+      context.handle(
+        _shareDuesWithPlanrMeta,
+        shareDuesWithPlanr.isAcceptableOrUnknown(
+          data['share_dues_with_planr']!,
+          _shareDuesWithPlanrMeta,
+        ),
+      );
+    }
     if (data.containsKey('extra_bottom_inset')) {
       context.handle(
         _extraBottomInsetMeta,
@@ -13453,6 +13477,10 @@ class $SettingsTable extends Settings
         DriftSqlType.string,
         data['${effectivePrefix}country_code'],
       ),
+      shareDuesWithPlanr: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}share_dues_with_planr'],
+      )!,
       extraBottomInset: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}extra_bottom_inset'],
@@ -13919,6 +13947,11 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
   /// then falls back to the parent currency (₹ → India).
   final String? countryCode;
 
+  /// Settings → Notifications → "Send dues to PLANR": XPENC's upcoming dues
+  /// handed to the Connector app, which passes them to PLANR as reminders
+  /// (`core/connector/dues/dues_feed.dart`). Off by default.
+  final bool shareDuesWithPlanr;
+
   /// Extra logical pixels of bottom clearance added app-wide, on top of
   /// whatever the OS reports as the system nav bar's safe-area inset — a
   /// manual escape hatch for OEM devices that misreport (or don't report at
@@ -14059,6 +14092,7 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
     this.fontFamily,
     this.languageCode,
     this.countryCode,
+    required this.shareDuesWithPlanr,
     required this.extraBottomInset,
     required this.frequentIconKeys,
     required this.dashboardLayout,
@@ -14226,6 +14260,7 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
     if (!nullToAbsent || countryCode != null) {
       map['country_code'] = Variable<String>(countryCode);
     }
+    map['share_dues_with_planr'] = Variable<bool>(shareDuesWithPlanr);
     map['extra_bottom_inset'] = Variable<int>(extraBottomInset);
     map['frequent_icon_keys'] = Variable<String>(frequentIconKeys);
     map['dashboard_layout'] = Variable<String>(dashboardLayout);
@@ -14384,6 +14419,7 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
       countryCode: countryCode == null && nullToAbsent
           ? const Value.absent()
           : Value(countryCode),
+      shareDuesWithPlanr: Value(shareDuesWithPlanr),
       extraBottomInset: Value(extraBottomInset),
       frequentIconKeys: Value(frequentIconKeys),
       dashboardLayout: Value(dashboardLayout),
@@ -14546,6 +14582,7 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
       fontFamily: serializer.fromJson<String?>(json['fontFamily']),
       languageCode: serializer.fromJson<String?>(json['languageCode']),
       countryCode: serializer.fromJson<String?>(json['countryCode']),
+      shareDuesWithPlanr: serializer.fromJson<bool>(json['shareDuesWithPlanr']),
       extraBottomInset: serializer.fromJson<int>(json['extraBottomInset']),
       frequentIconKeys: serializer.fromJson<String>(json['frequentIconKeys']),
       dashboardLayout: serializer.fromJson<String>(json['dashboardLayout']),
@@ -14684,6 +14721,7 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
       'fontFamily': serializer.toJson<String?>(fontFamily),
       'languageCode': serializer.toJson<String?>(languageCode),
       'countryCode': serializer.toJson<String?>(countryCode),
+      'shareDuesWithPlanr': serializer.toJson<bool>(shareDuesWithPlanr),
       'extraBottomInset': serializer.toJson<int>(extraBottomInset),
       'frequentIconKeys': serializer.toJson<String>(frequentIconKeys),
       'dashboardLayout': serializer.toJson<String>(dashboardLayout),
@@ -14789,6 +14827,7 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
     Value<String?> fontFamily = const Value.absent(),
     Value<String?> languageCode = const Value.absent(),
     Value<String?> countryCode = const Value.absent(),
+    bool? shareDuesWithPlanr,
     int? extraBottomInset,
     String? frequentIconKeys,
     String? dashboardLayout,
@@ -14898,6 +14937,7 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
     fontFamily: fontFamily.present ? fontFamily.value : this.fontFamily,
     languageCode: languageCode.present ? languageCode.value : this.languageCode,
     countryCode: countryCode.present ? countryCode.value : this.countryCode,
+    shareDuesWithPlanr: shareDuesWithPlanr ?? this.shareDuesWithPlanr,
     extraBottomInset: extraBottomInset ?? this.extraBottomInset,
     frequentIconKeys: frequentIconKeys ?? this.frequentIconKeys,
     dashboardLayout: dashboardLayout ?? this.dashboardLayout,
@@ -15115,6 +15155,9 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
       countryCode: data.countryCode.present
           ? data.countryCode.value
           : this.countryCode,
+      shareDuesWithPlanr: data.shareDuesWithPlanr.present
+          ? data.shareDuesWithPlanr.value
+          : this.shareDuesWithPlanr,
       extraBottomInset: data.extraBottomInset.present
           ? data.extraBottomInset.value
           : this.extraBottomInset,
@@ -15242,6 +15285,7 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
           ..write('fontFamily: $fontFamily, ')
           ..write('languageCode: $languageCode, ')
           ..write('countryCode: $countryCode, ')
+          ..write('shareDuesWithPlanr: $shareDuesWithPlanr, ')
           ..write('extraBottomInset: $extraBottomInset, ')
           ..write('frequentIconKeys: $frequentIconKeys, ')
           ..write('dashboardLayout: $dashboardLayout, ')
@@ -15335,6 +15379,7 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
     fontFamily,
     languageCode,
     countryCode,
+    shareDuesWithPlanr,
     extraBottomInset,
     frequentIconKeys,
     dashboardLayout,
@@ -15430,6 +15475,7 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
           other.fontFamily == this.fontFamily &&
           other.languageCode == this.languageCode &&
           other.countryCode == this.countryCode &&
+          other.shareDuesWithPlanr == this.shareDuesWithPlanr &&
           other.extraBottomInset == this.extraBottomInset &&
           other.frequentIconKeys == this.frequentIconKeys &&
           other.dashboardLayout == this.dashboardLayout &&
@@ -15520,6 +15566,7 @@ class SettingsCompanion extends UpdateCompanion<SettingRow> {
   final Value<String?> fontFamily;
   final Value<String?> languageCode;
   final Value<String?> countryCode;
+  final Value<bool> shareDuesWithPlanr;
   final Value<int> extraBottomInset;
   final Value<String> frequentIconKeys;
   final Value<String> dashboardLayout;
@@ -15608,6 +15655,7 @@ class SettingsCompanion extends UpdateCompanion<SettingRow> {
     this.fontFamily = const Value.absent(),
     this.languageCode = const Value.absent(),
     this.countryCode = const Value.absent(),
+    this.shareDuesWithPlanr = const Value.absent(),
     this.extraBottomInset = const Value.absent(),
     this.frequentIconKeys = const Value.absent(),
     this.dashboardLayout = const Value.absent(),
@@ -15697,6 +15745,7 @@ class SettingsCompanion extends UpdateCompanion<SettingRow> {
     this.fontFamily = const Value.absent(),
     this.languageCode = const Value.absent(),
     this.countryCode = const Value.absent(),
+    this.shareDuesWithPlanr = const Value.absent(),
     this.extraBottomInset = const Value.absent(),
     this.frequentIconKeys = const Value.absent(),
     this.dashboardLayout = const Value.absent(),
@@ -15786,6 +15835,7 @@ class SettingsCompanion extends UpdateCompanion<SettingRow> {
     Expression<String>? fontFamily,
     Expression<String>? languageCode,
     Expression<String>? countryCode,
+    Expression<bool>? shareDuesWithPlanr,
     Expression<int>? extraBottomInset,
     Expression<String>? frequentIconKeys,
     Expression<String>? dashboardLayout,
@@ -15898,6 +15948,8 @@ class SettingsCompanion extends UpdateCompanion<SettingRow> {
       if (fontFamily != null) 'font_family': fontFamily,
       if (languageCode != null) 'language_code': languageCode,
       if (countryCode != null) 'country_code': countryCode,
+      if (shareDuesWithPlanr != null)
+        'share_dues_with_planr': shareDuesWithPlanr,
       if (extraBottomInset != null) 'extra_bottom_inset': extraBottomInset,
       if (frequentIconKeys != null) 'frequent_icon_keys': frequentIconKeys,
       if (dashboardLayout != null) 'dashboard_layout': dashboardLayout,
@@ -15993,6 +16045,7 @@ class SettingsCompanion extends UpdateCompanion<SettingRow> {
     Value<String?>? fontFamily,
     Value<String?>? languageCode,
     Value<String?>? countryCode,
+    Value<bool>? shareDuesWithPlanr,
     Value<int>? extraBottomInset,
     Value<String>? frequentIconKeys,
     Value<String>? dashboardLayout,
@@ -16095,6 +16148,7 @@ class SettingsCompanion extends UpdateCompanion<SettingRow> {
       fontFamily: fontFamily ?? this.fontFamily,
       languageCode: languageCode ?? this.languageCode,
       countryCode: countryCode ?? this.countryCode,
+      shareDuesWithPlanr: shareDuesWithPlanr ?? this.shareDuesWithPlanr,
       extraBottomInset: extraBottomInset ?? this.extraBottomInset,
       frequentIconKeys: frequentIconKeys ?? this.frequentIconKeys,
       dashboardLayout: dashboardLayout ?? this.dashboardLayout,
@@ -16381,6 +16435,9 @@ class SettingsCompanion extends UpdateCompanion<SettingRow> {
     if (countryCode.present) {
       map['country_code'] = Variable<String>(countryCode.value);
     }
+    if (shareDuesWithPlanr.present) {
+      map['share_dues_with_planr'] = Variable<bool>(shareDuesWithPlanr.value);
+    }
     if (extraBottomInset.present) {
       map['extra_bottom_inset'] = Variable<int>(extraBottomInset.value);
     }
@@ -16524,6 +16581,7 @@ class SettingsCompanion extends UpdateCompanion<SettingRow> {
           ..write('fontFamily: $fontFamily, ')
           ..write('languageCode: $languageCode, ')
           ..write('countryCode: $countryCode, ')
+          ..write('shareDuesWithPlanr: $shareDuesWithPlanr, ')
           ..write('extraBottomInset: $extraBottomInset, ')
           ..write('frequentIconKeys: $frequentIconKeys, ')
           ..write('dashboardLayout: $dashboardLayout, ')
@@ -43117,6 +43175,7 @@ typedef $$SettingsTableCreateCompanionBuilder =
       Value<String?> fontFamily,
       Value<String?> languageCode,
       Value<String?> countryCode,
+      Value<bool> shareDuesWithPlanr,
       Value<int> extraBottomInset,
       Value<String> frequentIconKeys,
       Value<String> dashboardLayout,
@@ -43207,6 +43266,7 @@ typedef $$SettingsTableUpdateCompanionBuilder =
       Value<String?> fontFamily,
       Value<String?> languageCode,
       Value<String?> countryCode,
+      Value<bool> shareDuesWithPlanr,
       Value<int> extraBottomInset,
       Value<String> frequentIconKeys,
       Value<String> dashboardLayout,
@@ -43620,6 +43680,11 @@ class $$SettingsTableFilterComposer
 
   ColumnFilters<String> get countryCode => $composableBuilder(
     column: $table.countryCode,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get shareDuesWithPlanr => $composableBuilder(
+    column: $table.shareDuesWithPlanr,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -44094,6 +44159,11 @@ class $$SettingsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<bool> get shareDuesWithPlanr => $composableBuilder(
+    column: $table.shareDuesWithPlanr,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<int> get extraBottomInset => $composableBuilder(
     column: $table.extraBottomInset,
     builder: (column) => ColumnOrderings(column),
@@ -44543,6 +44613,11 @@ class $$SettingsTableAnnotationComposer
     builder: (column) => column,
   );
 
+  GeneratedColumn<bool> get shareDuesWithPlanr => $composableBuilder(
+    column: $table.shareDuesWithPlanr,
+    builder: (column) => column,
+  );
+
   GeneratedColumn<int> get extraBottomInset => $composableBuilder(
     column: $table.extraBottomInset,
     builder: (column) => column,
@@ -44750,6 +44825,7 @@ class $$SettingsTableTableManager
                 Value<String?> fontFamily = const Value.absent(),
                 Value<String?> languageCode = const Value.absent(),
                 Value<String?> countryCode = const Value.absent(),
+                Value<bool> shareDuesWithPlanr = const Value.absent(),
                 Value<int> extraBottomInset = const Value.absent(),
                 Value<String> frequentIconKeys = const Value.absent(),
                 Value<String> dashboardLayout = const Value.absent(),
@@ -44839,6 +44915,7 @@ class $$SettingsTableTableManager
                 fontFamily: fontFamily,
                 languageCode: languageCode,
                 countryCode: countryCode,
+                shareDuesWithPlanr: shareDuesWithPlanr,
                 extraBottomInset: extraBottomInset,
                 frequentIconKeys: frequentIconKeys,
                 dashboardLayout: dashboardLayout,
@@ -44932,6 +45009,7 @@ class $$SettingsTableTableManager
                 Value<String?> fontFamily = const Value.absent(),
                 Value<String?> languageCode = const Value.absent(),
                 Value<String?> countryCode = const Value.absent(),
+                Value<bool> shareDuesWithPlanr = const Value.absent(),
                 Value<int> extraBottomInset = const Value.absent(),
                 Value<String> frequentIconKeys = const Value.absent(),
                 Value<String> dashboardLayout = const Value.absent(),
@@ -45021,6 +45099,7 @@ class $$SettingsTableTableManager
                 fontFamily: fontFamily,
                 languageCode: languageCode,
                 countryCode: countryCode,
+                shareDuesWithPlanr: shareDuesWithPlanr,
                 extraBottomInset: extraBottomInset,
                 frequentIconKeys: frequentIconKeys,
                 dashboardLayout: dashboardLayout,

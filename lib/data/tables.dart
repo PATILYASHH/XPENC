@@ -1510,6 +1510,12 @@ class Settings extends Table {
   /// then falls back to the parent currency (₹ → India).
   TextColumn get countryCode => text().nullable()();
 
+  /// Settings → Notifications → "Send dues to PLANR": XPENC's upcoming dues
+  /// handed to the Connector app, which passes them to PLANR as reminders
+  /// (`core/connector/dues/dues_feed.dart`). Off by default.
+  BoolColumn get shareDuesWithPlanr =>
+      boolean().withDefault(const Constant(false))();
+
   /// Extra logical pixels of bottom clearance added app-wide, on top of
   /// whatever the OS reports as the system nav bar's safe-area inset — a
   /// manual escape hatch for OEM devices that misreport (or don't report at

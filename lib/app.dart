@@ -33,6 +33,7 @@ import 'core/l10n/pack_store.dart';
 import 'features/persons/shared_entries.dart';
 import 'features/security/lock_screen.dart';
 import 'core/l10n/l10n.dart';
+import 'core/connector/dues/dues_feed.dart';
 
 class XpencApp extends ConsumerStatefulWidget {
   const XpencApp({super.key});
@@ -195,6 +196,8 @@ class _XpencAppState extends ConsumerState<XpencApp>
     // date, not whatever was true at cold start (GitHub #91).
     await notifications.syncCreditCardReminders();
     if (posted > 0) await notifications.notifyAutoPosted(posted);
+    // After the rules moved on, so PLANR sees each bill's next date.
+    await publishDues(ref.read(dbProvider));
   }
 
   /// Send a first-time user through onboarding before anything else.
@@ -240,6 +243,10 @@ class _XpencAppState extends ConsumerState<XpencApp>
       // Restores the shortcut if the system cleared it under memory
       // pressure while `ongoing: true` normally keeps a swipe from doing so.
       ref.read(notificationServiceProvider).syncQuickAddNotification();
+    }
+    // A reminder added a moment ago reaches PLANR when the user switches over.
+    if (state == AppLifecycleState.paused) {
+      publishDues(ref.read(dbProvider)).ignore();
     }
     // `_passcodeKnown` guards a launch race: if the very first backgrounding
     // somehow lands before the initial settings read, there is nothing yet

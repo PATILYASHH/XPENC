@@ -32,6 +32,8 @@ private const val AUTHORITY = "com.yash.xpenc.conectr.friends"
  *   friends — what Connector last saw, queueing an add / edit / delete /
  *   answer, and asking it to sync now. `xpenc/connector/changes` fires when
  *   any of it (or the friends list) changes, while XPENC listens.
+ * - `publishDues`: XPENC's upcoming dues (or null: stop sharing them), kept
+ *   by Connector for PLANR's reminders — `core/connector/dues/dues_feed.dart`.
  * - `open`: opens Connector.
  *
  * App to app on the device — XPENC still has no INTERNET permission. Dart
@@ -51,6 +53,7 @@ class ConnectorChannel(private val context: Context) {
                     callOk("sharedOp", call.arguments as? String),
                 )
                 "sharedSync" -> result.success(callOk("sharedSync"))
+                "publishDues" -> result.success(callOk("dues", call.arguments as? String))
                 "inbox" -> result.success(inbox())
                 "readPending" -> readPending(result)
                 "confirmImport" -> result.success(
