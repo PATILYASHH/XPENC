@@ -286,7 +286,7 @@ class AppDatabase extends _$AppDatabase {
       );
 
   @override
-  int get schemaVersion => 104;
+  int get schemaVersion => 105;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -979,6 +979,10 @@ class AppDatabase extends _$AppDatabase {
       if (from < 104) {
         // Send dues to PLANR, through Connector.
         await _addColumnIfMissing(m, settings, settings.shareDuesWithPlanr);
+      }
+      if (from < 105) {
+        // Dues reach PLANR by default — the switch was off for a day of beta.
+        await customStatement('UPDATE settings SET share_dues_with_planr = 1');
       }
     },
     beforeOpen: (details) async {
