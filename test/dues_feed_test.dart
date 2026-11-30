@@ -1,3 +1,4 @@
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:xpenc/core/connector/dues/dues_feed.dart';
 import 'package:xpenc/core/money.dart';
@@ -161,5 +162,78 @@ void main() {
     expect(personDueDate(const Money(500), entries), DateTime(2026, 12, 4));
     expect(personDueDate(const Money(-500), entries), DateTime(2026, 12, 1));
     expect(personDueDate(const Money(0), entries), isNull);
+  });
+
+  test('an Auto rule into a loan is its EMI; into a goal, an auto-save', () {
+    RecurringRuleRow into(int id, int to) =>
+        rule(id).copyWith(toAccountId: Value(to));
+    final out = dues(
+      buildDuesFeed(
+        now: now,
+        reminders: const [],
+        rules: [into(1, 7), into(2, 8), rule(3)],
+        cards: const [],
+        people: const [],
+        money: money,
+        targets: {
+          7: (loan: true, name: 'Home loan'),
+          8: (loan: false, name: 'Trip'),
+        },
+      ),
+    );
+    expect(out[0]['into'], 'loan');
+    expect(out[0]['account'], 'Home loan');
+    expect(out[0]['kind'], 'bill');
+    expect(out[1]['into'], 'goal');
+    expect(out[1]['account'], 'Trip');
+    expect(out[2].containsKey('into'), isFalse);
+  });
+
+  test('a loan with no Auto rule sends its EMI on its own', () {
+    final out = dues(
+      buildDuesFeed(
+        now: now,
+        reminders: const [],
+        rules: const [],
+        cards: const [],
+        people: const [],
+        money: money,
+        loans: [
+          (
+            accountId: 7,
+            name: 'Car loan',
+            emi: const Money(1500000),
+            due: DateTime(2026, 12, 10),
+          ),
+          (accountId: 8, name: 'Far', emi: null, due: DateTime(2027, 6, 1)),
+        ],
+      ),
+    );
+    expect(out, [
+      {
+        'key': 'emi:7',
+        'kind': 'emi',
+        'title': 'Car loan',
+        'amount': '₹15000',
+        'direction': 'pay',
+        'due': '2026-12-10',
+        'notifyDaysBefore': 3,
+      },
+    ]);
+  });
+
+  test('nextEmiDate: start day each month, snapped to short months', () {
+    final today = DateTime(2026, 11, 30);
+    expect(nextEmiDate(DateTime(2025, 3, 10), today), DateTime(2026, 12, 10));
+    expect(nextEmiDate(DateTime(2025, 3, 30), today), DateTime(2026, 11, 30));
+    expect(nextEmiDate(DateTime(2027, 1, 5), today), DateTime(2027, 1, 5));
+    expect(
+      nextEmiDate(DateTime(2025, 1, 31), DateTime(2027, 2, 1)),
+      DateTime(2027, 2, 28),
+    );
+    expect(
+      nextEmiDate(DateTime(2025, 1, 31), DateTime(2026, 12, 1)),
+      DateTime(2026, 12, 31),
+    );
   });
 }

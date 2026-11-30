@@ -12228,7 +12228,7 @@ class $SettingsTable extends Settings
     defaultConstraints: GeneratedColumn.constraintIsAlways(
       'CHECK ("share_dues_with_planr" IN (0, 1))',
     ),
-    defaultValue: const Constant(false),
+    defaultValue: const Constant(true),
   );
   static const VerificationMeta _extraBottomInsetMeta = const VerificationMeta(
     'extraBottomInset',
