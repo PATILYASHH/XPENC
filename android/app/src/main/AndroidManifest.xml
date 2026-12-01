@@ -53,8 +53,11 @@
     <uses-permission android:name="android.permission.READ_CONTACTS"/>
     <!-- Voice add (double-tap ➕): asked the first time it listens, never
          otherwise. The phone's own on-device recognizer turns speech into
-         text; nothing is recorded or sent (SpeechChannel.kt). -->
+         text; nothing is recorded or sent (SpeechChannel.kt). Without
+         required="false" Play reads the permission as "needs a microphone"
+         and drops every device without one (19 on the 1.6.7 upload). -->
     <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+    <uses-feature android:name="android.hardware.microphone" android:required="false"/>
     <application
         android:label="@string/app_name"
         android:name="${applicationName}"

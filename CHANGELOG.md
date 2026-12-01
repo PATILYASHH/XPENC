@@ -8,6 +8,9 @@ Release process: see [docs/RELEASING.md](docs/RELEASING.md).
 
 ## [Unreleased]
 
+### Fixed
+- **Google Play no longer hides XPENC from devices without a microphone.** Voice add's microphone permission made Play treat a microphone as required, which dropped 19 devices (some tablets and TVs) on the first 1.6.7 upload. The microphone is now marked optional, as the camera already was. The Play build of 1.6.7 is versionCode 37 for this.
+
 ## [1.6.7] — 2026-12-02
 
 ### Added
