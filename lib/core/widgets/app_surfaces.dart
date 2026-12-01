@@ -17,6 +17,22 @@ import 'sharp_glyphs.dart';
 
 export 'glass_sheet.dart' show GlassBarScope, GlassSheetRoute;
 
+/// Pass as `persist:` on every [SnackBar] that has an `action` (Undo, Edit,
+/// Review…).
+///
+/// Flutter 3.38 (CI builds with 3.38.9) defaults `SnackBar.persist` to
+/// `action != null`, so a snackbar with a button never timed out: "Saved
+/// €21.99 · Edit" sat over every screen until the app was killed (GitHub
+/// #220). Older Flutter kept one up only while a screen reader was on, so
+/// TalkBack users have time to reach the button; this keeps that and lets
+/// it time out for everyone else. `test/snack_bar_persist_test.dart` fails
+/// any SnackBar with an action that doesn't set `persist`.
+bool get snackBarWithActionPersists => WidgetsBinding
+    .instance
+    .platformDispatcher
+    .accessibilityFeatures
+    .accessibleNavigation;
+
 /// The app's card. Outside Glass it *is* a [Card] — same arguments, same
 /// result. Under Glass it becomes a frosted [GlassPane] that blurs the
 /// wallpaper behind it.

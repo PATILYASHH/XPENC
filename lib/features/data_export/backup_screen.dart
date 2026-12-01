@@ -104,6 +104,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
             label: tr('Back up now'),
             onPressed: _backupNow,
           ),
+          persist: snackBarWithActionPersists,
         ),
       );
   }

@@ -194,6 +194,7 @@ class PendingCard extends ConsumerWidget {
           onPressed: () =>
               db.setPendingStatus(pending.id, PendingStatus.pending),
         ),
+        persist: snackBarWithActionPersists,
       ),
     );
   }

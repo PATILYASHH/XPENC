@@ -225,7 +225,9 @@ class _TransactionView extends ConsumerWidget {
                     _valueText(context, _foreignAmountValue(t)),
                   ),
                 ],
-                if (t.type == TxType.expense) ...[
+                // Income takes a payee too (#62) — a refund's shop, a salary's
+                // employer — so show it for both, not only money out (#224).
+                if (t.type.isIncomeOrExpense) ...[
                   _divider(theme),
                   _detailRow(
                     context,

@@ -467,6 +467,7 @@ Future<void> _confirmArchive(
         label: tr('Undo'),
         onPressed: () => db.unarchiveCategory(category.id),
       ),
+      persist: snackBarWithActionPersists,
     ),
   );
 }

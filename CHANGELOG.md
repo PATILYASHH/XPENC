@@ -9,7 +9,11 @@ Release process: see [docs/RELEASING.md](docs/RELEASING.md).
 ## [Unreleased]
 
 ### Added
-- **Send dues to PLANR** (Settings → Notifications): reminders, bills, card bills and money lent or borrowed go to PLANR as reminders, through the Connector app. Only names, amounts and dates — never balances.
+- **Send dues to PLANR** (Settings → Notifications): reminders, bills, card bills and money lent or borrowed go to PLANR as reminders, through the Connector app. Only names, amounts and dates — never balances. On by default; nothing goes online. The privacy policy (PRIVACY.md and xpenc.in/privacy) now describes it, along with entries shared with a friend, which the website's copy had missed.
+
+### Fixed
+- **Snackbars with a button never went away** (#220). "Saved €21.99 · Edit" after Type it, Undo after archiving a category, and the rest stayed on screen until XPENC was closed: Flutter 3.38 keeps any snackbar with a button up until it's dismissed. They time out again; with TalkBack on they stay, so there's time to reach the button.
+- **A refund's payee didn't show** (#224). The transaction page showed the Payee row only for money out, though money in has taken a payee since #62.
 
 ## [1.6.7] — beta
 

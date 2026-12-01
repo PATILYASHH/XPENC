@@ -54,6 +54,7 @@ class _DownloadDataScreenState extends ConsumerState<DownloadDataScreen> {
               label: tr('Share again'),
               onPressed: () => service.share(f, subject: subject),
             ),
+            persist: snackBarWithActionPersists,
           ),
         );
     } catch (e) {

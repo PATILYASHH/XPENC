@@ -258,6 +258,8 @@ class _SmsTrackingScreenState extends ConsumerState<SmsTrackingScreen>
                     onPressed: () => router.push('/inbox'),
                   )
                 : null,
+            persist:
+                waiting > 0 && router != null && snackBarWithActionPersists,
           ),
         );
     } finally {

@@ -126,7 +126,13 @@ void showAppSnackBar(String message, {SnackBarAction? action}) {
   if (context == null) return;
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(content: Text(message), action: action));
+    ..showSnackBar(
+      SnackBar(
+        content: Text(message),
+        action: action,
+        persist: action != null && snackBarWithActionPersists,
+      ),
+    );
 }
 
 /// The raw text ML Kit recognised off a shared screenshot XPENC couldn't

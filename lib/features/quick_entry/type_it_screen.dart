@@ -148,6 +148,7 @@ class _TypeItScreenState extends ConsumerState<TypeItScreen> {
           label: tr('Edit'),
           onPressed: () => router.push('/add?id=$id'),
         ),
+        persist: snackBarWithActionPersists,
       ),
     );
   }

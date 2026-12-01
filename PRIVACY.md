@@ -1,6 +1,6 @@
 # XPENC Privacy Policy
 
-**Effective date:** 27 November 2026
+**Effective date:** 1 December 2026
 **Applies to:** XPENC for Android (package name `com.yash.xpenc`), version 1.1.0 and later
 **Developer:** Yash Patil (individual developer)
 **Contact:** feedback.yashpatil@gmail.com
@@ -93,6 +93,19 @@ entry. The account money moved through, categories, tags and everything else
 stay on your phone. Unfriending deletes your shared entries from the server;
 both of you keep them as ordinary entries. XPENC still has no internet
 permission — Connector does the sending.
+
+**Dues for PLANR.** On Android, if the Connector app is installed, XPENC hands
+it what's due in the next two months (and anything overdue), so PLANR,
+ExoSynk Labs' offline planner, can remind you: your reminders, Auto payments,
+card bills, loan EMIs and money owed between you and a person. Each due
+carries only a name (the reminder's, Auto rule's, card's, loan's, goal's or
+person's), an amount, a date and whether you pay or receive. Account
+balances, transactions, categories, notes and everything else stay in XPENC.
+Connector keeps the list in its own storage on the phone and gives it to
+PLANR alone; neither Connector nor PLANR sends it anywhere, and PLANR has no
+internet permission. This is on by default. Turn it off in Settings →
+Notifications → Send dues to PLANR: Connector deletes the list and PLANR
+clears its XPENC reminders.
 
 ## Backups and exports
 
