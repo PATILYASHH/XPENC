@@ -8,16 +8,10 @@ Release process: see [docs/RELEASING.md](docs/RELEASING.md).
 
 ## [Unreleased]
 
+## [1.6.7] — 2026-12-02
+
 ### Added
 - **Send dues to PLANR** (Settings → Notifications): reminders, bills, card bills and money lent or borrowed go to PLANR as reminders, through the Connector app. Only names, amounts and dates — never balances. On by default; nothing goes online. The privacy policy (PRIVACY.md and xpenc.in/privacy) now describes it, along with entries shared with a friend, which the website's copy had missed.
-
-### Fixed
-- **Snackbars with a button never went away** (#220). "Saved €21.99 · Edit" after Type it, Undo after archiving a category, and the rest stayed on screen until XPENC was closed: Flutter 3.38 keeps any snackbar with a button up until it's dismissed. They time out again; with TalkBack on they stay, so there's time to reach the button.
-- **A refund's payee didn't show** (#224). The transaction page showed the Payee row only for money out, though money in has taken a payee since #62.
-
-## [1.6.7] — beta
-
-### Added
 - **Encrypted backups** (#41, optional). Backup & Restore → **Encrypt
   backups** locks every backup from then on with a password you pick
   (AES-256-GCM, key from PBKDF2-HMAC-SHA256 at 600,000 rounds). The file
@@ -247,6 +241,9 @@ Release process: see [docs/RELEASING.md](docs/RELEASING.md).
   Voice add (double-tap ➕) stays: it never used the AI.
 
 ### Fixed
+- **Snackbars with a button never went away** (#220). "Saved €21.99 · Edit" after Type it, Undo after archiving a category, and the rest stayed on screen until XPENC was closed: Flutter 3.38 keeps any snackbar with a button up until it's dismissed. They time out again; with TalkBack on they stay, so there's time to reach the button.
+- **A refund's payee didn't show** (#224). The transaction page showed the Payee row only for money out, though money in has taken a payee since #62.
+- **What's New mentioned bank-SMS tracking in builds that can't read SMS.** Stable, Play and F-Droid builds never ask for SMS, so its entry now shows only in the beta's opt-in SMS build.
 - **Bank SMS with TRAI's new sender IDs** (`JD-HDFCBK-S`) count as a
   bank again, HDFC's `Sent Rs.… From … To …` UPI debits are read, and
   Federal Bank's `BAL-Rs.` balances and `spent@ SHOP on` card spends come
@@ -1890,7 +1887,8 @@ First public release. 🎉
 - `tool/verify_apk.sh` gates every shipped APK against the missing
   `libsqlite3.so` class of crash.
 
-[Unreleased]: https://github.com/PATILYASHH/XPENC/compare/v1.6.6...HEAD
+[Unreleased]: https://github.com/PATILYASHH/XPENC/compare/v1.6.7...HEAD
+[1.6.7]: https://github.com/PATILYASHH/XPENC/compare/v1.6.6...v1.6.7
 [1.6.6]: https://github.com/PATILYASHH/XPENC/compare/v1.6.5...v1.6.6
 [1.6.5]: https://github.com/PATILYASHH/XPENC/compare/v1.6.4...v1.6.5
 [1.6.4]: https://github.com/PATILYASHH/XPENC/compare/v1.6.3...v1.6.4

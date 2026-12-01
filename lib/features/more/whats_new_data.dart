@@ -17,6 +17,7 @@ class WhatsNewEntry {
     required String description,
     this.aboutConectr = false,
     this.androidOnly = false,
+    this.smsBuildOnly = false,
   }) : _title = title,
        _location = location,
        _description = description;
@@ -38,13 +39,22 @@ class WhatsNewEntry {
   /// News of what only the Android app has (sharing into XPENC, bank-SMS
   /// tracking) — left out on iPhone and XPENC web.
   final bool androidOnly;
+
+  /// News of bank-SMS reading — left out of every build that can't read SMS:
+  /// stable releases, Play and F-Droid, which never ask for it.
+  final bool smsBuildOnly;
 }
+
+/// Built with `--dart-define=XPENC_SMS=on`: the beta's opt-in SMS APK, the
+/// only shipped build that requests READ_SMS (android/app/build.gradle.kts).
+const _smsBuild = String.fromEnvironment('XPENC_SMS') == 'on';
 
 /// This version's entries, as this build may show them.
 List<WhatsNewEntry> get whatsNewEntries => [
   for (final e in _whatsNewEntries)
     if ((!e.aboutConectr || Distribution.promotesConectr) &&
-        (!e.androidOnly || PlatformFeatures.isAndroid))
+        (!e.androidOnly || PlatformFeatures.isAndroid) &&
+        (!e.smsBuildOnly || _smsBuild))
       e,
 ];
 
@@ -73,6 +83,7 @@ const _whatsNewEntries = <WhatsNewEntry>[
     icon: Icons.sms_outlined,
     title: 'Auto money tracking (BETA)',
     androidOnly: true,
+    smsBuildOnly: true,
     location: 'Settings → Advanced Features',
     description:
         'XPENC can read bank SMS again — only from the bank senders you '

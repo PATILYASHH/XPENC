@@ -34,6 +34,14 @@ void main() {
     expect(all.length, greaterThan(titles.length));
   });
 
+  test("What's new doesn't tell a build that can't read SMS about bank-SMS "
+      'tracking', () {
+    // Tests build without XPENC_SMS, like stable, Play and F-Droid.
+    final titles = [for (final e in whatsNewEntries) e.title];
+    expect(titles, isNot(contains('Auto money tracking (BETA)')));
+    expect(titles, contains('Sharing in, made smarter'));
+  });
+
   for (final promotes in [false, true]) {
     testWidgets('Settings → More from us '
         '${promotes ? 'shows' : 'hides'} CONECTR', (tester) async {
