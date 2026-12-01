@@ -10,6 +10,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:drift/drift.dart' show Variable;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -75,6 +76,52 @@ ThemeData _withFallback(ThemeData t) {
   );
 }
 
+/// Real banks, shops and brands in the demo ledger, and what the store
+/// screenshots say instead: a store listing mustn't look like it speaks for
+/// a bank. Longest first, so "HDFC Salary" goes before "HDFC Bank".
+const _brands = {
+  'State Bank of India': 'Tara Bank',
+  'ICICI Credit Card': 'Credit Card',
+  'HP Petrol Pump': 'City Fuels',
+  'HDFC Salary': 'Salary Account',
+  'HDFC Debit': 'Debit Card',
+  'SBI Savings': 'Savings Account',
+  'Paytm Wallet': 'Wallet',
+  'HDFC Bank': 'Neelam Bank',
+  'ICICI Bank': 'Neelam Bank',
+  'MacBook': 'laptop',
+  'MSEDCL': 'Power Board',
+};
+
+/// Every text column of every table, with [_brands] swapped out.
+Future<void> _scrubBrands(AppDatabase db) async {
+  final tables = await db
+      .customSelect(
+        "SELECT name FROM sqlite_master WHERE type = 'table' "
+        "AND name NOT LIKE 'sqlite_%'",
+      )
+      .get();
+  for (final t in tables) {
+    final table = t.read<String>('name');
+    final columns = await db.customSelect('PRAGMA table_info("$table")').get();
+    for (final c in columns) {
+      if (c.read<String>('type').toUpperCase() != 'TEXT') continue;
+      final column = c.read<String>('name');
+      for (final e in _brands.entries) {
+        await db.customUpdate(
+          'UPDATE "$table" SET "$column" = REPLACE("$column", ?, ?) '
+          'WHERE "$column" LIKE ?',
+          variables: [
+            Variable.withString(e.key),
+            Variable.withString(e.value),
+            Variable.withString('%${e.key}%'),
+          ],
+        );
+      }
+    }
+  }
+}
+
 /// A 1080 × 2400 phone (360 × 800 dp at 3x) with a status bar and a gesture
 /// bar's worth of inset.
 const _size = Size(360, 800);
@@ -113,6 +160,7 @@ void main() {
       addTearDown(db.close);
       await tester.runAsync(() async {
         await seedDemoLedger(db, theme: theme, now: DateTime.now());
+        await _scrubBrands(db);
         await db.setShowBottomNavLabels(true);
       });
       tester.view.physicalSize = _size * _dpr;

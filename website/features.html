@@ -207,7 +207,7 @@
         "applicationCategory": "FinanceApplication",
         "applicationSubCategory": "Personal finance, expense tracker, budget planner",
         "operatingSystem": "Android 7.0+, iOS 15+",
-        "softwareVersion": "1.6.6",
+        "softwareVersion": "1.6.7",
         "datePublished": "2026-10-23",
         "releaseNotes": "https://github.com/PATILYASHH/XPENC/blob/master/CHANGELOG.md",
         "description": "XPENC is a free, open-source, offline-first personal finance app. It tracks money in, money out and transfers across accounts, with budgets, envelope budgeting, dues and group splits, savings goals, loans with EMI schedules, recurring Auto rules, trip Modes, multi-currency accounts and a 0-100 XPENC Score. All data stays in an on-device SQLite database: no server, no account, no analytics, and Android release builds request no INTERNET permission.",
@@ -373,7 +373,7 @@
       <div class="kicker">Complete feature reference</div>
       <h1>XPENC features: the complete list</h1>
       <p class="lede">XPENC is a free, open-source, offline-first personal finance app for Android, iPhone and the web, made by Yash Patil at ExoSynk Labs. This page lists every feature, where it lives in the app, which platforms have it, and what XPENC deliberately does not do. It is written to be read by people, search engines and AI assistants alike.</p>
-      <p class="meta">Last updated <time datetime="2026-11-27">27 November 2026</time> · Stable release <b>1.6.6</b> (15 November 2026) · Features marked <span class="tag">1.6.6</span> arrived in that release; ones marked <span class="tag">1.6.7 beta</span> are in the beta and not yet in a stable release. A plain-text copy is at <a href="/llms-full.txt">xpenc.in/llms-full.txt</a>.</p>
+      <p class="meta">Last updated <time datetime="2026-12-02">2 December 2026</time> · Stable release <b>1.6.7</b> (2 December 2026) · Features marked <span class="tag">1.6.7</span> arrived in that release, and <span class="tag">1.6.6</span> in the one before. A plain-text copy is at <a href="/llms-full.txt">xpenc.in/llms-full.txt</a>.</p>
     </header>
 
     <nav class="toc" aria-label="On this page">
@@ -423,12 +423,12 @@
             <dt>Platforms</dt><dd>Android 7.0+, iPhone on iOS 15+, and the web at <a href="/web">xpenc.in/web</a> (Chrome, Edge, Firefox, Safari).</dd>
             <dt>Price</dt><dd>Free. No ads, no in-app purchases, no subscription, no paid tier.</dd>
             <dt>License</dt><dd>MIT open source. Code at <a href="https://github.com/PATILYASHH/XPENC">github.com/PATILYASHH/XPENC</a>.</dd>
-            <dt>Versions</dt><dd>Stable 1.6.6 (15 November 2026). New work ships first as a GitHub beta pre-release: 1.6.7 is in beta now, and XPENC web runs it. Features tagged <span class="tag">1.6.7 beta</span> below are in that beta only.</dd>
+            <dt>Versions</dt><dd>Stable 1.6.7 (2 December 2026), which XPENC web runs too. New work ships first as a GitHub beta pre-release. Features tagged <span class="tag">beta</span> below are in that beta only.</dd>
             <dt>Where data lives</dt><dd>An on-device SQLite database. Amounts are stored as whole minor units (paise, cents), never as floating point.</dd>
             <dt>Network access</dt><dd>Android release builds request no INTERNET permission. The iPhone app makes no network requests. XPENC web is offline after the first visit and sends nothing unless its built-in Connector is turned on.</dd>
             <dt>Sign-up</dt><dd>None. No user account exists.</dd>
             <dt>Tracking</dt><dd>No analytics, no trackers, no ads, no crash reporting service.</dd>
-            <dt>Language</dt><dd>English, Hindi, German, Japanese and Russian built in (since 1.6.6), plus language packs from <a href="/languages">xpenc.in/languages</a>: Bengali, and Arabic with a right-to-left layout (1.6.7 beta). Packs for Marathi, Tamil, Telugu, French, Spanish, Italian and Portuguese are only started (about 3% translated).</dd>
+            <dt>Language</dt><dd>English, Hindi, German, Japanese and Russian built in (since 1.6.6), plus language packs from <a href="/languages">xpenc.in/languages</a>: Bengali, and Arabic with a right-to-left layout (since 1.6.7). Packs for Marathi, Tamil, Telugu, French, Spanish, Italian and Portuguese are only started (about 3% translated).</dd>
             <dt>Ledger rule</dt><dd>Net worth is the sum of all account balances. A transfer leaves it unchanged, money in raises it, money out lowers it. Lending to a person is not spending, and being repaid is not income.</dd>
           </dl>
         </section>
@@ -453,7 +453,7 @@
             <li><strong>Not on iPhone yet:</strong> home screen widgets, sharing into XPENC, reading payment screenshots, screenshot blocking and the quick-add notification.</li>
           </ul>
 
-          <h3 id="web">XPENC web <span class="tag">preview · 1.6.7 beta</span></h3>
+          <h3 id="web">XPENC web <span class="tag">preview · 1.6.7</span></h3>
           <ul>
             <li><strong>Address:</strong> <a href="/web">xpenc.in/web</a>. Nothing to install. Works in current Chrome, Edge, Firefox and Safari.</li>
             <li><strong>Offline:</strong> fully offline after the first visit. Data stays in that browser.</li>
@@ -646,9 +646,9 @@
             <li><strong>Shortcuts</strong> on every module to its related pages.</li>
             <li><strong>Display:</strong> app-wide text size, boldness and font family; your own colours for money in, money out, transfers and people; week starts on Sunday or Monday.</li>
             <li><strong>Hide amounts:</strong> one tap hides balances on screen.</li>
-            <li><strong>Edit in place:</strong> hold a Dashboard widget to rearrange, remove or add widgets right there, each with its own ⚙ options; hold the bottom bar to pick any module for any of its four tabs; hold ➕ and slide onto ⚙ Edit to choose what each bubble opens. <span class="tag">1.6.7 beta</span></li>
-            <li><strong>Total money, taken apart:</strong> tap the Total money card for every account by kind with each kind's share, what you own against what you owe, goal and loan progress, and what's between you and people. <span class="tag">1.6.7 beta</span></li>
-            <li><strong>Search everything:</strong> pages and settings, transactions (by note, payee, category, account or exact amount), accounts, categories, people, payees, tags, trips and shopping lists. <span class="tag">1.6.7 beta</span></li>
+            <li><strong>Edit in place:</strong> hold a Dashboard widget to rearrange, remove or add widgets right there, each with its own ⚙ options; hold the bottom bar to pick any module for any of its four tabs; hold ➕ and slide onto ⚙ Edit to choose what each bubble opens. <span class="tag">1.6.7</span></li>
+            <li><strong>Total money, taken apart:</strong> tap the Total money card for every account by kind with each kind's share, what you own against what you owe, goal and loan progress, and what's between you and people. <span class="tag">1.6.7</span></li>
+            <li><strong>Search everything:</strong> pages and settings, transactions (by note, payee, category, account or exact amount), accounts, categories, people, payees, tags, trips and shopping lists. <span class="tag">1.6.7</span></li>
           </ul>
         </section>
 
@@ -656,8 +656,8 @@
           <h2 id="h-capture">Faster entry and capture</h2>
           <ul>
             <li><strong>Share a bank SMS in</strong> (Android): share the message to XPENC from the Share sheet; it is parsed on the phone and lands in the Review Inbox. XPENC from Google Play, F-Droid and GitHub stable has no SMS permission and never reads the inbox itself.</li>
-            <li><strong>Auto money tracking</strong> (Android, test builds only): Settings → Advanced Features reads payments from the banks on its list, on the phone, into the Review Inbox. Only a separate, opt-in beta APK (<code>xpenc-beta-sms-arm64-v8a.apk</code>) asks for <code>READ_SMS</code>; see <a href="/privacy#bank-messages">privacy</a>. <span class="tag">1.6.7 beta</span></li>
-            <li><strong>Voice add</strong> (India, Android 12+): double-tap ➕ and say the transaction, in Indian English or Hinglish; Add Transaction opens filled in. Android's on-device speech recognizer only. <span class="tag">1.6.7 beta</span></li>
+            <li><strong>Auto money tracking</strong> (Android, test builds only): Settings → Advanced Features reads payments from the banks on its list, on the phone, into the Review Inbox. Only a separate, opt-in beta APK (<code>xpenc-beta-sms-arm64-v8a.apk</code>) asks for <code>READ_SMS</code>; see <a href="/privacy#bank-messages">privacy</a>. <span class="tag">beta</span></li>
+            <li><strong>Voice add</strong> (India, Android 12+): double-tap ➕ and say the transaction, in Indian English or Hinglish; Add Transaction opens filled in. Android's on-device speech recognizer only. <span class="tag">1.6.7</span></li>
             <li><strong>Share a payment screenshot in</strong> (Android): Paytm, Google Pay and PhonePe screenshots are read with on-device Tesseract text recognition. OCR corrections teach it fixes for your screenshots.</li>
             <li><strong>CSV bank statement import</strong> with an optional Category column.</li>
             <li><strong>Templates:</strong> reusable transaction templates; ➕ offers "start from scratch or a template".</li>
@@ -675,8 +675,8 @@
             <li><strong>Archive and restore</strong> categories; delete one that nothing has ever used. A used category cannot be deleted, so past reports never break.</li>
             <li><strong>Category templates:</strong> save your whole structure and switch between saved templates without touching any transaction. Built-in 50/30/20 (Needs, Wants, Goals), share a template as a file and import one, and more at <a href="/templates">xpenc.in/templates</a>. <span class="tag">1.6.6</span></li>
             <li><strong>Tags</strong> cut across categories; <strong>tag groups</strong> bundle tags picked together (for example "Work trip" = Travel + Meals).</li>
-            <li><strong>Smart tags:</strong> a tag like <code>{month} {year}</code> becomes "December 2026" on the transaction's own date, so templates and Auto rules never need editing. <span class="tag">1.6.7 beta</span></li>
-            <li><strong>Move in bulk:</strong> on a category's or tag's page, select transactions and move them to another category. <span class="tag">1.6.7 beta</span></li>
+            <li><strong>Smart tags:</strong> a tag like <code>{month} {year}</code> becomes "December 2026" on the transaction's own date, so templates and Auto rules never need editing. <span class="tag">1.6.7</span></li>
+            <li><strong>Move in bulk:</strong> on a category's or tag's page, select transactions and move them to another category. <span class="tag">1.6.7</span></li>
             <li><strong>Payees</strong> are collected automatically from what you type, with net paid vs received and full history. A payee can be connected to a person.</li>
           </ul>
         </section>
@@ -724,7 +724,7 @@
             <li><strong>Export:</strong> CSV for spreadsheets and accounting tools, JSON, and PDF statements.</li>
             <li><strong>Clear all data</strong> wipes the ledger; if it ever fails it says nothing was deleted.</li>
             <li>Backups no longer carry the PIN hash, recovery phrase hash or authenticator secret. <span class="tag">1.6.6</span></li>
-            <li><strong>Encrypted backups</strong> (optional): Backup &amp; Restore → Encrypt backups locks every backup from then on with a password, or with your master recovery phrase (AES-256-GCM, key from PBKDF2-HMAC-SHA256 at 600,000 rounds). Same file name, so automatic backups, Share and CONECTR carry on; anyone else with the file sees scrambled data. The same phone restores without asking; another phone asks once and remembers. The password can't be reset. Turning it on is phone-only, but XPENC web opens encrypted backups. <span class="tag">1.6.7 beta</span></li>
+            <li><strong>Encrypted backups</strong> (optional): Backup &amp; Restore → Encrypt backups locks every backup from then on with a password, or with your master recovery phrase (AES-256-GCM, key from PBKDF2-HMAC-SHA256 at 600,000 rounds). Same file name, so automatic backups, Share and CONECTR carry on; anyone else with the file sees scrambled data. The same phone restores without asking; another phone asks once and remembers. The password can't be reset. Turning it on is phone-only, but XPENC web opens encrypted backups. <span class="tag">1.6.7</span></li>
           </ul>
         </section>
 
@@ -746,8 +746,8 @@
             <li><strong>Classic</strong> (monochrome, default) and <strong>Noir</strong> (bolder text and outlines), each in light, true-black dark or system mode.</li>
             <li><strong>Glass:</strong> an iOS-style Liquid Glass theme on black — a floating glass tab bar with a sliding droplet, a glass top bar that the large title flies into, sheets and pages that grow out of the tab bar, a quick-actions arc from ➕, frosted amounts when hidden, and refraction on devices with the Impeller renderer.</li>
             <li>Up to the display's full refresh rate (90/120 Hz where available).</li>
-            <li><strong>Tablets:</strong> the tabs sit in a vertical rail in the bottom-right corner, a ☰ menu lists every page, lists read as a centred column and the dashboard goes to two columns. <span class="tag">1.6.7 beta</span></li>
-            <li><strong>Classic is quicker, Noir is bolder:</strong> Classic opens pages with the phone's own transition in about half the time; Noir has heavier text, square-cornered icons and a floating bottom bar. <span class="tag">1.6.7 beta</span></li>
+            <li><strong>Tablets:</strong> the tabs sit in a vertical rail in the bottom-right corner, a ☰ menu lists every page, lists read as a centred column and the dashboard goes to two columns. <span class="tag">1.6.7</span></li>
+            <li><strong>Classic is quicker, Noir is bolder:</strong> Classic opens pages with the phone's own transition in about half the time; Noir has heavier text, square-cornered icons and a floating bottom bar. <span class="tag">1.6.7</span></li>
           </ul>
         </section>
 
@@ -784,7 +784,7 @@
           <h3>Limits</h3>
           <ul>
             <li>XPENC itself still has no internet access. Only CONECTR goes online, and only if installed.</li>
-            <li>On Google Drive or GitHub the backup is the plain file XPENC writes, unless XPENC's own Encrypt backups is on (1.6.7 beta). ExoCloud is always encrypted.</li>
+            <li>On Google Drive or GitHub the backup is the plain file XPENC writes, unless XPENC's own Encrypt backups is on (1.6.7 and later). ExoCloud is always encrypted.</li>
             <li>CONECTR 1.3.2 and later are signed with a new key: coming from 1.3.1 or older, uninstall once, then install.</li>
             <li>Automatic import needs XPENC 1.6.6 or later (GitHub or F-Droid build). XPENC from Google Play is not recognised yet; with older XPENC, use Import from file.</li>
             <li>No iPhone version yet. XPENC web can't sync through Google Drive or ExoCloud yet.</li>
@@ -799,7 +799,7 @@
               <caption>ExoSynk Labs and ExoSynk products</caption>
               <thead><tr><th scope="col">Product</th><th scope="col">What it is</th><th scope="col">Platform</th><th scope="col">Status</th></tr></thead>
               <tbody>
-                <tr><td><strong>XPENC</strong></td><td>Offline-first personal finance — money, tracked honestly. MIT open source.</td><td>Android, iPhone, web</td><td>Available, v1.6.6 (1.6.7 in beta)</td></tr>
+                <tr><td><strong>XPENC</strong></td><td>Offline-first personal finance — money, tracked honestly. MIT open source.</td><td>Android, iPhone, web</td><td>Available, v1.6.7</td></tr>
                 <tr><td><strong>CONECTR</strong></td><td>Backup and sync for XPENC through Google Drive, ExoCloud or the user's own private GitHub repo. MIT open source. <a href="https://github.com/PATILYASHH/CONECTR">GitHub</a></td><td>Android</td><td>Available, v1.4.0</td></tr>
                 <tr><td><strong>FITNS</strong></td><td>An offline, open-source fitness tracker for training, food and your body, with no sign-up. MIT. <a href="https://github.com/parthmagdum/FITNS">GitHub</a></td><td>—</td><td>Coming soon</td></tr>
                 <tr><td><strong>ExoSynk 2D Lab</strong></td><td>Design electronics in the browser: build a circuit and simulate it. <a href="https://exosynk.com/lab">exosynk.com/lab</a></td><td>Browser</td><td>Available</td></tr>
@@ -823,7 +823,7 @@
           <ul>
             <li>No bank account linking, automatic bank feeds, Open Banking, Plaid or Account Aggregator connections.</li>
             <li>No cloud server and no XPENC account. The only sync is the optional CONECTR app, into the user's own Google Drive or GitHub, or ExoSynk's end-to-end encrypted ExoCloud.</li>
-            <li>No reading of the SMS inbox in the Google Play, F-Droid or stable GitHub builds. The SMS permission was dropped in 1.1.0; messages are shared in by hand. Only the opt-in 1.6.7 SMS beta APK reads bank SMS, to test Auto money tracking.</li>
+            <li>No reading of the SMS inbox in the Google Play, F-Droid or stable GitHub builds. The SMS permission was dropped in 1.1.0; messages are shared in by hand. Only the opt-in SMS beta APK reads bank SMS, to test Auto money tracking.</li>
             <li>No live exchange rates or stock prices, and no investment portfolio tracking (investment maths is in the calculators only).</li>
             <li>Not on the Apple App Store; iPhone installs go through SideStore, AltStore or a sideloaded .ipa.</li>
             <li>No ads, no paid tier, no data sale, no analytics.</li>
@@ -837,7 +837,7 @@
             <table>
               <thead><tr><th scope="col">Version</th><th scope="col">Date</th><th scope="col">Highlights</th></tr></thead>
               <tbody>
-                <tr><td>1.6.7 <span class="tag">beta</span></td><td>In testing</td><td>Encrypted backups (password or recovery phrase), search everything, smart tags, a Total money page, the dashboard, bottom bar and ➕ menu edited in place, voice add (India), Arabic with right-to-left layout, Calculations in one place, bulk category moves, a tablet layout, quicker Classic and bolder Noir, Auto money tracking in an opt-in SMS test build. <a href="https://github.com/PATILYASHH/XPENC/releases/tag/beta">Beta build</a>.</td></tr>
+                <tr><td>1.6.7</td><td>2 Dec 2026</td><td>Encrypted backups (password or recovery phrase), search everything, smart tags, a Total money page, the dashboard, bottom bar and ➕ menu edited in place, voice add (India), Arabic with right-to-left layout, Calculations in one place, bulk category moves, a tablet layout, quicker Classic and bolder Noir, Auto money tracking in an opt-in SMS test build. <a href="https://github.com/PATILYASHH/XPENC/releases/tag/beta">Beta build</a>.</td></tr>
                 <tr><td>1.6.6</td><td>15 Nov 2026</td><td>The app in your language (Hindi, German, Japanese, Russian built in; language packs), refunds against a budget, Total money vs Available balance, a backup folder of your own, Settle up with a person, XPENC web with PC layout and built-in Connector, Connector auto-import and friends, card statements that pay themselves, multi-level budget alerts, Skip next, cash-flow projection, new share screen with WhatsApp and payment QR, category templates as files.</td></tr>
                 <tr><td>1.6.5</td><td>23 Oct 2026</td><td>Modes, custom currencies, custom colours, archived categories, category pages, goals as pockets, running balance, auto transfers, "Money in / Money out" naming.</td></tr>
                 <tr><td>1.6.4</td><td>10 Oct 2026</td><td>First iPhone build, Liquid Glass theme, customizable dashboard, past-month view, PDF and image sharing, hide from screenshots, country on first run, emoji category icons.</td></tr>
