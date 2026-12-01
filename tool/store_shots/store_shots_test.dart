@@ -4,7 +4,10 @@
 //   STORE_OUT=<dir> flutter test tool/store_shots/store_shots_test.dart --update-goldens
 //   python tool/store_shots/compose.py <dir> fastlane/metadata/android/en-US/images/phoneScreenshots
 //
-// compose.py adds the headline and the phone frame. Lives outside test/ so
+// STORE_DEVICE=tablet, fold_square or fold_wide renders the same screens at
+// a tablet's or an unfolded foldable's size instead (see [_devices]);
+// compose.py's docstring says which render dir goes to which Play section.
+// compose.py adds the headline and the device frame. Lives outside test/ so
 // CI's `flutter test` never runs it.
 
 import 'dart:convert';
@@ -16,6 +19,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:xpenc/core/layout/desktop.dart';
 import 'package:xpenc/core/routing/app_router.dart';
 import 'package:xpenc/core/theme/app_theme.dart';
 import 'package:xpenc/core/theme/theme_preset.dart';
@@ -54,21 +58,22 @@ Future<void> _loadFonts() async {
 
 /// On a phone the system font fills in glyphs a bundled font lacks (Sora has
 /// no ₹), and a style with no family (FilledButton's) is the system font;
-/// flutter_test has no system fonts, so name Roboto for both.
+/// flutter_test has no system fonts, so name Roboto for both. The SDK's
+/// Roboto has no arrows (a transfer's "Bank → Cash"), so Inter backs it up.
+const _fallback = ['Roboto', 'Inter'];
+
 ThemeData _withFallback(ThemeData t) {
   final filled = t.filledButtonTheme.style;
   final label = filled?.textStyle?.resolve(const {});
   return t.copyWith(
-    textTheme: t.textTheme.apply(fontFamilyFallback: const ['Roboto']),
-    primaryTextTheme: t.primaryTextTheme.apply(
-      fontFamilyFallback: const ['Roboto'],
-    ),
+    textTheme: t.textTheme.apply(fontFamilyFallback: _fallback),
+    primaryTextTheme: t.primaryTextTheme.apply(fontFamilyFallback: _fallback),
     filledButtonTheme: FilledButtonThemeData(
       style: filled?.copyWith(
         textStyle: WidgetStatePropertyAll(
           (label ?? const TextStyle()).copyWith(
             fontFamily: label?.fontFamily ?? 'Roboto',
-            fontFamilyFallback: const ['Roboto'],
+            fontFamilyFallback: _fallback,
           ),
         ),
       ),
@@ -122,16 +127,27 @@ Future<void> _scrubBrands(AppDatabase db) async {
   }
 }
 
-/// A 1080 × 2400 phone (360 × 800 dp at 3x) with a status bar and a gesture
-/// bar's worth of inset.
-const _size = Size(360, 800);
-const _dpr = 3.0;
-const _top = 32.0;
-const _bottom = 16.0;
+/// The screens STORE_DEVICE can render at: pixels, pixel ratio, and the
+/// status bar and gesture bar insets in dp. Play's tablet and foldable
+/// sections want these exact pixel sizes, so they're given in pixels.
+const _devices = {
+  // 360 × 800 dp, a common Android phone.
+  'phone': (px: Size(1080, 2400), dpr: 3.0, top: 32.0, bottom: 16.0),
+  // 800 × 1280 dp: a 10-inch tablet held upright. Play takes 1600 × 2560
+  // for both its 7-inch and 10-inch sections. Upright, not on its side:
+  // landscape puts the dashboard in columns, where the long accounts list
+  // beside Total money leaves a hole under it.
+  'tablet': (px: Size(1600, 2560), dpr: 2.0, top: 24.0, bottom: 16.0),
+  // An unfolded foldable, upright (about 752 dp square) and on its side
+  // (960 × 720 dp): Play's foldable 1:1 and 4:3 inner-screen shots.
+  'fold_square': (px: Size(2106, 2106), dpr: 2.8, top: 28.0, bottom: 16.0),
+  'fold_wide': (px: Size(2688, 2016), dpr: 2.8, top: 28.0, bottom: 16.0),
+};
 
 void main() {
   final out = Platform.environment['STORE_OUT'];
   final only = Platform.environment['STORE_ONLY'];
+  final device = _devices[Platform.environment['STORE_DEVICE'] ?? 'phone']!;
 
   setUpAll(_loadFonts);
 
@@ -163,11 +179,11 @@ void main() {
         await _scrubBrands(db);
         await db.setShowBottomNavLabels(true);
       });
-      tester.view.physicalSize = _size * _dpr;
-      tester.view.devicePixelRatio = _dpr;
-      tester.view.padding = const FakeViewPadding(
-        top: _top * _dpr,
-        bottom: _bottom * _dpr,
+      tester.view.physicalSize = device.px;
+      tester.view.devicePixelRatio = device.dpr;
+      tester.view.padding = FakeViewPadding(
+        top: device.top * device.dpr,
+        bottom: device.bottom * device.dpr,
       );
       addTearDown(tester.view.reset);
 
@@ -194,6 +210,8 @@ void main() {
             darkTheme: themeFor(Brightness.dark),
             themeMode: choice.effectiveMode,
             routerConfig: appRouter,
+            // As app.dart does: picks the phone, tablet or PC layout.
+            builder: (context, child) => DesktopFrame(child: child!),
           ),
         ),
       );
