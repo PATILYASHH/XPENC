@@ -49,6 +49,7 @@ const packNames = {
   'it': ('Italian', 'Italiano'),
   'pt': ('Portuguese', 'Português'),
   'ar': ('Arabic', 'العربية'),
+  'id': ('Indonesian', 'Bahasa Indonesia'),
 };
 
 void main() {

@@ -1,0 +1,327 @@
+@id
+0	{0} telah berakhir
+1	Ringkasan
+2	Tidak dapat memuat cadangan Connector: {0}
+3	Tidak dapat memuat cadangan: {0}
+4	Sudah ada di Kotak Tinjauan Anda
+5	Tidak ditemukan transaksi dalam pesan itu{0}
+6	Lihat teks
+7	 — sepertinya OTP.
+8	 — sepertinya promosi.
+9	 — bukan transaksi, hanya saldo.
+10	 — pembayaran ditolak.
+11	 — jumlah tidak ditemukan.
+12	Tangkapan layar diizinkan
+13	Tidak dapat membuka data Anda
+14	Aplikasi tidak dapat membuka basis datanya, jadi tidak ada yang bisa ditampilkan. Data tersimpan Anda tidak hilang.
+15	hari kerja terakhir
+16	tanggal {0}
+17	Perlu setidaknya satu peserta.
+18	Persentase wajib diisi untuk pembagian berdasarkan persentase.
+19	Total persentase harus 100%.
+20	Jumlah wajib diisi untuk pembagian manual.
+21	Total jumlah harus sama persis dengan totalnya.
+22	Minggu {0}, {1} · {2}
+23	Dasbor
+24	Transaksi
+25	Orang
+26	Akun
+27	Mode
+28	Anggaran
+29	Siap Dialokasikan
+30	Otomatis
+31	Rencana
+32	Kalender
+33	Target & Pinjaman
+34	Daftar Belanja
+35	Penerima
+36	Wawasan
+37	Statistik
+38	Laporan Akun
+39	Kalkulator
+40	Data
+41	Cadangkan & Pulihkan
+42	Unduh Data
+43	Pengaturan Awal
+44	Kategori
+45	Tag
+46	Yang baru
+47	Panduan
+48	Melebihi anggaran {0}
+49	Anda telah membelanjakan {0} dari {1}.
+50	Anggaran {0} sudah habis
+51	Anggaran {0} terpakai {1}%
+52	Anda telah membelanjakan seluruh {0}.
+53	Anda telah membelanjakan {0} dari {1} ({2}%).
+54	Jatuh tempo {0}{1}. Belum ada yang dicatat — konfirmasi di aplikasi.
+55	{0} transaksi terdeteksi
+56	Buka aplikasi untuk meninjau dan mengategorikan.
+57	{0}: pembayaran otomatis segera
+58	{0}: segera diterima
+59	Sisa tagihan akan dibayar dari {0} pada {1}. Siapkan dananya.
+60	{0} akan dipotong otomatis dari {1} pada {2}. Siapkan dana sebanyak itu.
+61	{0} diperkirakan masuk ke {1} pada {2}.
+62	{0}: pembayaran jatuh tempo {1}
+63	Bayar sebelum {0} untuk menghindari bunga atau denda keterlambatan.
+64	{0} transaksi otomatis dicatat
+65	Buka Otomatis untuk meninjau yang telah dicatat.
+66	Catat pengeluaran hari ini
+67	Semenit sekarang lebih baik daripada mengingat-ingatnya nanti.
+68	Tambah cepat
+69	Balas dengan jumlah untuk mencatat uang keluar atau masuk.
+70	Tambah uang keluar
+71	Jumlah
+72	Tambah uang masuk
+73	Tidak dapat membacanya sebagai jumlah — tidak ada yang ditambahkan.
+74	Tidak ada akun untuk dicatat — tidak ada yang ditambahkan.
+75	{0} dari {1} ditambahkan ke {2}.
+76	Uang keluar
+77	Uang masuk
+78	Tidak dapat menyimpannya — tidak ada yang ditambahkan.
+79	Transaksi baru
+80	Profil & pengaturan
+81	Tambah
+82	Lunas
+83	Kotak Tinjauan
+84	Tentang {0}
+85	Diarsipkan
+86	Tambah orang
+87	Hari ini
+88	Ganti bulan
+89	Filter
+90	Tutup pencarian
+91	Cari
+92	Cari transaksi
+93	Tahun sebelumnya
+94	Tahun berikutnya
+95	Bulan ini
+96	Templat
+97	Masukkan semua {0} kata, dipisahkan spasi
+98	kata1 kata2 kata3 …
+99	Transaksi tersembunyi. Sentuh lama untuk melihat.
+100	Tersembunyi · tahan untuk melihat
+101	Tempel kode
+102	OK
+103	Batal
+104	Tutup
+105	Lanjutkan
+106	Simpan
+107	Salin
+108	Potong
+109	Tempel
+110	Pilih semua
+111	Kembali
+112	Hapus
+113	Lainnya
+114	Tampilkan menu
+115	Bulan berikutnya
+116	Bulan sebelumnya
+117	Pilih tanggal
+118	Pilih rentang
+119	Masukkan tanggal
+120	Beralih ke kalender
+121	Beralih ke input
+122	Format tidak valid.
+123	Di luar rentang.
+124	Tanggal mulai
+125	Tanggal akhir
+126	Pilih tahun
+127	Pilih waktu
+128	Masukkan waktu
+129	Jam
+130	Menit
+131	Beralih ke mode input teks
+132	Beralih ke mode pemilih jam
+133	Tutup
+134	Coba lagi
+135	Emoji
+136	Selesai
+137	Ikon
+138	Cari ikon
+139	Tidak ada ikon yang cocok dengan "{0}".
+140	Sering digunakan
+141	Semua ikon
+142	Hasil
+143	Ketik emoji
+144	Pintasan
+145	Tampilkan jumlah
+146	Sembunyikan jumlah
+147	Transfer
+148	Diberikan ke {0}
+149	Diterima dari {0}
+150	Koreksi
+151	Jumlah disembunyikan
+152	Disalin — {0}
+153	Periode tagihan
+154	Sepanjang waktu
+155	Setiap entri, dari yang paling awal
+156	Bulan lalu
+157	Rentang khusus
+158	Tidak dapat memuat riwayat
+159	Saldo berjalan
+160	Kemarin
+161	Itu bukan templat kategori XPENC.
+162	Templat itu dibuat oleh XPENC versi lebih baru — perbarui aplikasi untuk menggunakannya.
+163	Templat itu rusak.
+164	Templat itu tidak memiliki kategori.
+165	Templat itu memiliki terlalu banyak kategori.
+166	Setiap kategori dalam templat perlu nama hingga 40 huruf.
+167	Kategori bersarang dua tingkat — templat itu lebih dalam.
+168	Jumlah valuta asing memerlukan mata uang, dan mata uang asing memerlukan jumlah.
+169	Jumlah valuta asing harus positif.
+170	Kode mata uang tidak dikenal: {0}.
+171	Jumlah tidak boleh negatif; arah ditentukan oleh jenisnya.
+172	Jumlah harus positif; arah ditentukan oleh jenisnya.
+173	Akun target atau pinjaman tidak bisa dibelanjakan — transfer dana saja.
+174	Aktifkan "Tampilkan di Uang masuk / keluar" pada target ini untuk menggunakannya di sini — atau transfer dana saja.
+175	Hanya pergerakan orang atau penerima yang menyebut nama orang.
+176	Hanya uang masuk atau uang keluar yang dapat memiliki penerima.
+177	Hanya uang masuk, uang keluar, atau transfer yang dapat berasal dari aturan.
+178	Transfer memerlukan akun tujuan.
+179	Tidak dapat mentransfer ke akun yang sama.
+180	Hanya setoran target atau pinjaman yang dapat memiliki kategori.
+181	Pergerakan orang harus menyebut nama orangnya.
+182	Meminjamkan bukan membelanjakan — pergerakan orang tidak memiliki kategori.
+183	Hanya transfer yang memiliki akun tujuan.
+184	Koreksi saldo hanya menyebut akun dan jumlahnya.
+185	Kurs untuk {0} belum diatur — tambahkan di Pengaturan > Mata uang sebelum mencatat transaksi ini.
+186	Pembayaran terpisah memerlukan setidaknya dua akun.
+187	Kembalian harus masuk ke akun lain.
+188	Transaksi tidak dapat ditautkan ke dirinya sendiri.
+189	Ini milik seseorang. Hapus dari halaman orang tersebut.
+190	Nama penerima tidak boleh kosong.
+191	Transaksi tidak ditemukan.
+192	Ini tidak dapat dijadikan templat.
+193	Transaksi terpisah belum dapat dijadikan templat.
+194	Jumlah target harus lebih dari nol.
+195	Pokok pinjaman harus lebih dari nol.
+196	Masukkan cicilan bulanan untuk mengatur pembayaran otomatis.
+197	Masukkan jumlah lebih dari nol.
+198	Bunga tidak boleh lebih dari total pembayaran.
+199	Pilih kategori untuk porsi bunga.
+200	Pilih hari antara 1 dan 31.
+201	Hanya kartu kredit yang dapat melacak siklus tagihan.
+202	Aktifkan pelacakan tagihan kartu terlebih dahulu — saat itulah tagihan jatuh tempo.
+203	Jumlah awal tidak boleh negatif.
+204	Akun ini bukan target.
+205	Jumlah harus positif.
+206	Hanya pelunasan yang dapat dihitung sebagai uang masuk.
+207	Pelunasan yang dihitung sebagai uang masuk harus memindahkan uang.
+208	Kurs harus positif.
+209	Jumlah pembagian ({0}) harus sama dengan total transaksi ({1}).
+210	Kartu harus berupa kredit atau debit.
+211	Kartu debit harus ditautkan ke rekening bank sumbernya.
+212	Beri nama akun ini.
+213	Kartu tertaut selalu menggunakan mata uang rekening banknya.
+214	Akun ini sudah memiliki transaksi — mata uangnya terkunci.
+215	Akun ini tidak dapat dikoreksi di sini.
+216	Kartu ini tidak memiliki saldo sendiri.
+217	Akun tidak ditemukan.
+218	Kartu ini tidak memiliki saldo sendiri — koreksi banknya saja.
+219	"{0}" mengambil dana dari akun ini. Hapus kartu itu terlebih dahulu.
+220	Akun ini memiliki riwayat transaksi — arsipkan saja.
+221	Masih ada pengingat yang mengarah ke akun ini.
+222	Masih ada aturan merchant yang mengarah ke akun ini.
+223	"{0}" mencatat otomatis dari akun ini. Hapus aturan itu terlebih dahulu.
+224	Notifikasi tambah cepat masih mencatat ke akun ini. Ubah di Pengaturan terlebih dahulu.
+225	Templat "{0}" masih mengarah ke akun ini. Hapus templat itu terlebih dahulu.
+226	Kategori itu sudah tidak ada.
+227	Anggaran subkategori tidak boleh melebihi induknya ({0}).
+228	{0} sudah dianggarkan {1} — turunkan dulu, atau atur ini setidaknya sebesar itu.
+229	Atur anggaran untuk kategori ini terlebih dahulu.
+230	Kategori tidak dapat meluap ke dirinya sendiri.
+231	Kategori tidak dapat meluap ke induk atau anaknya sendiri — penggabungan anggaran sudah menyatukannya.
+232	Itu akan membuat lingkaran — kategori tujuan sudah meluap (langsung atau tidak langsung) kembali ke kategori ini.
+233	Jumlah tidak boleh nol.
+234	Mode Amplop nonaktif untuk akun ini.
+235	Jumlah harus lebih dari nol.
+236	Pilih dua kategori yang berbeda.
+237	Pilih akun dan kategori untuk bagian Anda sendiri.
+238	Itu kategori {0} — pilih yang sesuai.
+239	Aturan bulanan memerlukan tanggal dalam bulan (1–31).
+240	Hanya aturan tahunan yang menetapkan bulan.
+241	Aturan tahunan memerlukan tanggal dalam bulan (1–31).
+242	Aturan tahunan memerlukan bulan.
+243	Hanya aturan bulanan atau tahunan yang menetapkan tanggal dalam bulan.
+244	Jumlah promo tidak boleh negatif.
+245	Promosi memerlukan setidaknya 1 kejadian.
+246	Promosi memerlukan jumlah promo.
+247	Sumber dan tujuan harus berbeda.
+248	Pilih ke mana uang akan masuk.
+249	"{0}" mengambil dana dari banknya — kirim uangnya ke bank.
+250	Pilih akun yang bisa dibelanjakan sebagai sumber dana.
+251	Transfer antar akun Anda sendiri tidak memiliki kategori.
+252	Pilih kategori.
+253	Pesan ini tidak memiliki jumlah atau arah untuk dicatat.
+254	Kartu ini sudah dicatat.
+255	Beri simbol, seperti ¤ atau Rp.
+256	Simbol maksimal 8 karakter.
+257	Beri nama.
+258	Nama maksimal 40 karakter.
+259	Jumlah desimal harus 0 sampai 3.
+260	Kodenya tiga huruf, seperti XYZ.
+261	{0} sudah ada di daftar — pilih dari sana.
+262	Anda sudah membuat {0}.
+263	Itu mata uang induk Anda. Pilih yang lain terlebih dahulu.
+264	"{0}" dalam {1}.
+265	Transaksi menggunakan {0}.
+266	"{0}" menggunakan {1}.
+267	Item navigasi bawah tidak dikenal.
+268	Dua slot navigasi bawah harus berbeda.
+269	Widget dasbor tidak dikenal.
+270	Widget dasbor yang sama tercantum dua kali.
+271	Menu tahan memerlukan tepat 8 slot.
+272	Aksi cepat yang sama ada di dua slot.
+273	Item menu tahan tidak dikenal.
+274	Atur interval khusus minimal 1 jam.
+275	Jeda tidak boleh negatif.
+276	Hari penyimpanan tidak boleh negatif.
+277	Simpan setidaknya 1 cadangan.
+278	Lama penyimpanan cadangan tidak boleh lebih singkat dari frekuensi pencadangan.
+279	Kategori tidak dapat menjadi induknya sendiri.
+280	Kategori ini memiliki subkategori, jadi harus tetap di tingkat atas. Pindahkan atau hapus subkategorinya terlebih dahulu.
+281	Kategori induk itu tidak tersedia.
+282	Subkategori harus sesuai dengan induknya — keduanya uang masuk atau keduanya uang keluar.
+283	Anda tidak dapat menyarangkan di bawah subkategori. Pilih kategori tingkat atas.
+284	Arsipkan kategori ini sebelum menghapusnya.
+285	Masih ada subkategori (seperti "{0}"). Hapus itu terlebih dahulu.
+286	Templat ini tidak memiliki kategori untuk dialihkan.
+287	Cadangan ini dibuat oleh versi aplikasi yang lebih baru.
+288	File ini bukan cadangan XPENC.
+289	Mode itu sudah tidak ada.
+290	Transaksi itu sudah tidak ada.
+291	Beri nama kategori ini.
+292	Beri nama tag ini.
+293	Sudah ada tag bernama "{0}".
+294	Beri nama biaya ini.
+295	Nama maksimal 60 karakter.
+296	Biaya yang direncanakan harus lebih dari nol.
+297	Beri nama mode ini.
+298	Anggaran harus lebih dari nol.
+299	{0} harus lebih dari nol.
+300	Setiap jumlah yang diatur harus lebih dari nol.
+301	Dompet perjalanan memerlukan jumlah dan akun sumber dananya.
+302	Akun itu sudah tidak ada.
+303	Isi dompet dari akun yang bisa dibelanjakan.
+304	Tanggal akhir tidak boleh sebelum tanggal mulai.
+305	Mata uang tidak dikenal {0}.
+306	Grup itu sudah tidak ada.
+307	{0} sudah ditautkan ke {1}.
+308	Tentang
+309	Google Play
+310	Bagikan XPENC
+311	Pengembang
+312	GitHub
+313	LinkedIn
+314	GitHub Sponsors
+315	Masukan & saran
+316	Email pribadi
+317	Komunitas
+318	Instagram
+319	Saluran WhatsApp
+320	Reddit
+321	Ulas di Google Play
+322	Beri masukan
+323	Proyek
+324	Situs web
+325	Kode sumber
