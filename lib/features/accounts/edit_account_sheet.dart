@@ -35,7 +35,8 @@ Future<void> showEditAccountSheet(BuildContext context, AccountRow account) {
 /// change after creation (see [AppDatabase.updateAccountDetails]). Two
 /// accounts that look alike were otherwise stuck that way, or deleted and
 /// re-created along with their history. Plus which Transfer shortcuts its
-/// page shows (GitHub #199).
+/// page shows (GitHub #199), and whether new transactions start on it
+/// (GitHub #226).
 class EditAccountSheet extends ConsumerStatefulWidget {
   const EditAccountSheet({required this.account, super.key});
 
@@ -51,7 +52,17 @@ class _EditAccountSheetState extends ConsumerState<EditAccountSheet> {
   late String _iconKey = widget.account.iconKey;
   late bool _showTransferIn = widget.account.showTransferIn;
   late bool _showTransferOut = widget.account.showTransferOut;
+  late final bool _wasDefault =
+      ref.read(defaultAccountIdProvider) == widget.account.id;
+  late bool _isDefault = _wasDefault;
   bool _submitting = false;
+
+  /// Only an account money comes in or goes out of can start a new
+  /// transaction (GitHub #226) — a goal or a loan only takes transfers.
+  bool get _canBeDefault =>
+      !widget.account.isArchived &&
+      widget.account.type != AccountType.goal &&
+      widget.account.type != AccountType.loan;
 
   /// The page only offers Transfer in / out where [hasTransferShortcuts]
   /// says so, so the switches only appear there too.
@@ -85,7 +96,8 @@ class _EditAccountSheetState extends ConsumerState<EditAccountSheet> {
     final shortcutsChanged =
         _showTransferIn != account.showTransferIn ||
         _showTransferOut != account.showTransferOut;
-    if (!detailsChanged && !shortcutsChanged) {
+    final defaultChanged = _isDefault != _wasDefault;
+    if (!detailsChanged && !shortcutsChanged && !defaultChanged) {
       navigator.pop();
       return;
     }
@@ -107,6 +119,9 @@ class _EditAccountSheetState extends ConsumerState<EditAccountSheet> {
           transferIn: _showTransferIn,
           transferOut: _showTransferOut,
         );
+      }
+      if (defaultChanged) {
+        await db.setDefaultAccount(_isDefault ? account.id : null);
       }
     } catch (_) {
       if (!mounted) return;
@@ -189,6 +204,20 @@ class _EditAccountSheetState extends ConsumerState<EditAccountSheet> {
                 subtitle: const Tr(
                   'Turn off for money that can\'t leave, like a prepaid '
                   'balance',
+                ),
+              ),
+              const SizedBox(height: 20),
+            ],
+
+            if (_canBeDefault) ...[
+              AppSwitchListTile(
+                key: const Key('default-account'),
+                contentPadding: EdgeInsets.zero,
+                value: _isDefault,
+                onChanged: (v) => setState(() => _isDefault = v),
+                title: const Tr('Use for new transactions'),
+                subtitle: const Tr(
+                  'Add starts on this account instead of the last one used',
                 ),
               ),
               const SizedBox(height: 20),

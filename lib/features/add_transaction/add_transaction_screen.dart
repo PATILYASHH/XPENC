@@ -31,6 +31,7 @@ import '../settings/currency_picker_sheet.dart';
 import '../tags/tag_picker_sheet.dart';
 import 'account_strip.dart';
 import 'date_time_combine.dart';
+import 'note_suggestions.dart';
 import 'receipt_storage.dart';
 import '../../core/widgets/nav_bar_inset.dart';
 import '../../core/l10n/l10n.dart';
@@ -80,15 +81,15 @@ class _PaymentLegEntry {
 /// transaction — same as editing — but [transactionId] stays null, so Save
 /// creates a brand-new row rather than touching the source (GitHub #92:
 /// "publish another one" of an existing transaction). The date resets to
-/// today rather than copying the source's, nudging the user to notice this
-/// is a separate entry and pick the date it actually happened on; the
-/// receipt photo is never copied, since it's evidence of the original
-/// purchase, not this new one.
+/// today rather than copying the source's — unless [duplicateKeepsDate]
+/// asks for the source's own date and time (GitHub #230: several alike
+/// entries on one past day). The receipt photo is never copied, since it's
+/// evidence of the original purchase, not this new one.
 ///
 /// With a [templateId] instead, fields are prefilled the same way from a
 /// saved [TransactionTemplateRow] (GitHub #125) rather than a live
-/// transaction — reached by picking a template from the ➕ button's choice
-/// sheet. Same as duplicating: the date is always today, and there is no
+/// transaction — reached from the templates on Type it (a double-tap on
+/// the ➕) or a PC's ➕ sheet. The date is always today, and there is no
 /// receipt to carry over.
 ///
 /// With an [editTemplateId], the same prefill edits the template itself
@@ -99,6 +100,7 @@ class AddTransactionScreen extends ConsumerStatefulWidget {
   const AddTransactionScreen({
     this.transactionId,
     this.duplicateFromId,
+    this.duplicateKeepsDate = false,
     this.templateId,
     this.editTemplateId,
     this.initialType,
@@ -119,6 +121,9 @@ class AddTransactionScreen extends ConsumerStatefulWidget {
   /// amount, category and name come filled in, and saving marks it paid.
   final int? plannedCostId;
   final int? duplicateFromId;
+
+  /// The copy keeps [duplicateFromId]'s date and time instead of today's.
+  final bool duplicateKeepsDate;
   final int? templateId;
   final int? editTemplateId;
 
@@ -423,11 +428,12 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
       _accountId = widget.initialAccountId;
       if (_type != TxType.transfer) _categoryId = widget.initialCategoryId;
       if (_type == TxType.transfer) _toAccountId = widget.initialToAccountId;
-      // Pre-select the last-used account on a brand-new transaction, once the
-      // one-shot query resolves. Still freely changeable via "Paid via", and
-      // the guard on `_accountId` below means it never overwrites a
-      // selection the user already made while this was loading.
-      _seedLastUsedAccount();
+      // Pre-select the default account (GitHub #226), else the last-used
+      // one, on a brand-new transaction once the one-shot query resolves.
+      // Still freely changeable via "Paid via", and the guard on
+      // `_accountId` below means it never overwrites a selection the user
+      // already made while this was loading.
+      _seedAccount();
       _seedStartingTags();
       // Paying a planned cost joins that cost's mode, ON or not.
       if (widget.plannedCostId != null) {
@@ -566,12 +572,17 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
     setState(() => _tagIds = {..._tagIds, ...starting});
   }
 
-  Future<void> _seedLastUsedAccount() async {
-    final txs = await ref.read(dbProvider).watchTransactions(limit: 1).first;
-    if (!mounted || _accountId != null || txs.isEmpty) return;
+  Future<void> _seedAccount() async {
+    final db = ref.read(dbProvider);
+    var id = await db.defaultEntryAccountId();
+    if (id == null) {
+      final txs = await db.watchTransactions(limit: 1).first;
+      if (txs.isNotEmpty) id = txs.first.accountId;
+    }
+    if (!mounted || _accountId != null || id == null) return;
     // A transfer can't leave from the account it's going to.
-    if (txs.first.accountId == _toAccountId) return;
-    setState(() => _accountId = txs.first.accountId);
+    if (id == _toAccountId) return;
+    setState(() => _accountId = id);
   }
 
   void _onFieldFocusChanged() => setState(() {});
@@ -670,7 +681,8 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
 
   /// Fetch the transaction being duplicated and prefill every field from it,
   /// same as [_loadForEdit] — except [_date] resets to today instead of
-  /// copying the source's, and the receipt (if any) is never carried over.
+  /// copying the source's (unless [AddTransactionScreen.duplicateKeepsDate]),
+  /// and the receipt (if any) is never carried over.
   /// [widget.transactionId] stays null throughout, so `_save` inserts a new
   /// row instead of updating the source.
   Future<void> _loadForDuplicate() async {
@@ -728,6 +740,10 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
       _foreignCurrencyCode = row.foreignCurrencyCode;
       if (row.foreignAmount != null) {
         _foreignAmountCtrl.setAmount(row.foreignAmount!);
+      }
+      if (widget.duplicateKeepsDate) {
+        _date = row.date;
+        _dateChosen = true;
       }
       _loading = false;
     });
@@ -1148,7 +1164,11 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
       context: context,
       showDragHandle: true,
       isScrollControlled: true,
-      builder: (_) => _WhenSheet(initial: _when, isNow: !_dateChosen),
+      builder: (_) => _WhenSheet(
+        initial: _when,
+        isNow: !_dateChosen,
+        lastUsed: ref.read(lastEntryDayProvider),
+      ),
     );
     if (picked == null || !mounted) return;
     setState(() {
@@ -2292,6 +2312,7 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
         );
         return;
       }
+      _rememberDay();
       navigator.pop();
       messenger.showSnackBar(const SnackBar(content: Tr('Saved')));
       return;
@@ -2353,6 +2374,7 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
         );
         return;
       }
+      _rememberDay();
       navigator.pop();
       messenger.showSnackBar(const SnackBar(content: Tr('Saved')));
       return;
@@ -2550,10 +2572,18 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
       return;
     }
 
+    _rememberDay();
     navigator.pop();
     messenger.showSnackBar(
       SnackBar(content: Text(_isEditing ? tr('Updated') : tr('Saved'))),
     );
+  }
+
+  /// A new entry's day becomes the date sheet's "last used" pill (GitHub
+  /// #231). An edit doesn't: fixing an old entry isn't adding to that day.
+  void _rememberDay() {
+    if (_isEditing || !mounted) return;
+    ref.read(lastEntryDayProvider.notifier).state = DateUtils.dateOnly(_date);
   }
 
   // ── Delete ──────────────────────────────────────────────────────────────
@@ -3181,26 +3211,38 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
     );
   }
 
+  /// The note, and under it past notes in one sideways row — this kind of
+  /// entry's, this category's first — narrowed as it's typed.
   Widget _noteCard() {
     final theme = Theme.of(context);
-    return AppCard(
-      margin: EdgeInsets.zero,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        child: TextField(
-          controller: _noteController,
-          focusNode: _noteFocus,
-          textCapitalization: TextCapitalization.sentences,
-          decoration: InputDecoration(
-            hintText: tr('Note (optional)'),
-            border: InputBorder.none,
-            icon: AppIcon(
-              Icons.notes_outlined,
-              color: theme.colorScheme.onSurfaceVariant,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        AppCard(
+          margin: EdgeInsets.zero,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: TextField(
+              controller: _noteController,
+              focusNode: _noteFocus,
+              textCapitalization: TextCapitalization.sentences,
+              decoration: InputDecoration(
+                hintText: tr('Note (optional)'),
+                border: InputBorder.none,
+                icon: AppIcon(
+                  Icons.notes_outlined,
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
             ),
           ),
         ),
-      ),
+        NoteSuggestionBar(
+          controller: _noteController,
+          type: _type,
+          categoryId: _isSplit ? null : _categoryId,
+        ),
+      ],
     );
   }
 
@@ -4002,16 +4044,25 @@ class _CategoryPickerSheetState extends ConsumerState<_CategoryPickerSheet> {
   }
 }
 
-/// The date and the time of an entry, chosen together: Today / Yesterday,
-/// a calendar, and the time beneath it. Pops `(at:, now: false)` on Done,
-/// or `(at:, now: true)` for "Now" — the entry going back to the clock.
+/// The date and the time of an entry, chosen together: Today / Yesterday /
+/// the day last used, a calendar, and the time beneath it. Pops
+/// `(at:, now: false)` on Done, or `(at:, now: true)` for "Now" — the entry
+/// going back to the clock.
 class _WhenSheet extends StatefulWidget {
-  const _WhenSheet({required this.initial, required this.isNow});
+  const _WhenSheet({
+    required this.initial,
+    required this.isNow,
+    this.lastUsed,
+  });
 
   final DateTime initial;
 
   /// Whether the entry is following the clock, nothing chosen yet.
   final bool isNow;
+
+  /// The day the last entry was saved for ([lastEntryDayProvider]) — a
+  /// third pill when it's neither today nor yesterday (GitHub #231).
+  final DateTime? lastUsed;
 
   @override
   State<_WhenSheet> createState() => _WhenSheetState();
@@ -4039,6 +4090,11 @@ class _WhenSheetState extends State<_WhenSheet> {
     final today = DateUtils.dateOnly(DateTime.now());
     final yesterday = today.subtract(const Duration(days: 1));
     final day = DateUtils.dateOnly(_at);
+    final lastUsed = widget.lastUsed == null
+        ? null
+        : DateUtils.dateOnly(widget.lastUsed!);
+    final offerLastUsed =
+        lastUsed != null && lastUsed != today && lastUsed != yesterday;
     final time = MaterialLocalizations.of(context).formatTimeOfDay(
       TimeOfDay.fromDateTime(_at),
       alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(context),
@@ -4088,6 +4144,19 @@ class _WhenSheetState extends State<_WhenSheet> {
                   selected: day == yesterday,
                   onSelected: (_) => _setDay(yesterday),
                 ),
+                if (offerLastUsed)
+                  ChoiceChip(
+                    key: const Key('whenLastUsed'),
+                    avatar: const AppIcon(Icons.history_rounded, size: 18),
+                    tooltip: tr('Last used date'),
+                    label: Text(
+                      DateFormat(
+                        lastUsed.year == today.year ? 'd MMM' : 'd MMM yyyy',
+                      ).format(lastUsed),
+                    ),
+                    selected: day == lastUsed,
+                    onSelected: (_) => _setDay(lastUsed),
+                  ),
               ],
             ),
             CalendarDatePicker(

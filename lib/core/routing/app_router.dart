@@ -679,7 +679,8 @@ final appRouter = GoRouter(
     // The ➕ button — a route pushed above the shell, not a tab.
     // With an `id` it edits that transaction instead of creating one. With a
     // `duplicate` id instead, it prefills from that transaction but still
-    // creates a new one on save — see GitHub #92. With a `template` id, it
+    // creates a new one on save — see GitHub #92 — dated today, or with
+    // `keepDate=1` on the source's own date (GitHub #230). With a `template` id, it
     // prefills the same way from a saved TransactionTemplateRow instead of a
     // live transaction — see GitHub #125. With `editTemplate`, it edits that
     // template itself — GitHub #205.
@@ -712,6 +713,7 @@ final appRouter = GoRouter(
           duplicateFromId: duplicateId == null
               ? null
               : int.tryParse(duplicateId),
+          duplicateKeepsDate: state.uri.queryParameters['keepDate'] == '1',
           templateId: templateId == null ? null : int.tryParse(templateId),
           editTemplateId: editTemplateId == null
               ? null
@@ -756,12 +758,14 @@ final appRouter = GoRouter(
       builder: (_, _) => const GlobalSearchScreen(),
     ),
 
-    // "34 supermarket" and it's saved — the ➕ sheet or a quick action
-    // (GitHub #213).
+    // "34 supermarket" and it's saved — a double-tap on the ➕, a quick
+    // action or a PC's ➕ sheet (GitHub #213). `listen=1` (the double-tap)
+    // starts the mic too, where voice add works (GitHub #219).
     GoRoute(
       path: '/type',
       parentNavigatorKey: _rootKey,
-      builder: (_, _) => const TypeItScreen(),
+      builder: (_, state) =>
+          TypeItScreen(listen: state.uri.queryParameters['listen'] == '1'),
     ),
 
     GoRoute(

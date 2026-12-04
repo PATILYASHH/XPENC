@@ -101,4 +101,66 @@ void main() {
       await unmount(tester);
     },
   );
+
+  group('default account (GitHub #226)', () {
+    Future<int> account(String name, {AccountType type = AccountType.cash}) =>
+        db.addAccount(
+          name: name,
+          type: type,
+          colorValue: 0xFF000000,
+          iconKey: 'cash',
+          openingBalance: const Money.zero(),
+        );
+
+    testWidgets('a picked default beats the last-used account', (tester) async {
+      final walletId = await account('Wallet');
+      final bankId = await account('Bank');
+      await db.addTransaction(
+        type: TxType.expense,
+        amount: const Money(700),
+        accountId: bankId,
+        date: DateTime(2026, 1, 2),
+      );
+      await db.setDefaultAccount(walletId);
+
+      await pump(tester, initialType: TxType.expense);
+
+      expect(find.byKey(ValueKey('accountPicked:$walletId')), findsOneWidget);
+      expect(find.byKey(ValueKey('accountPicked:$bankId')), findsNothing);
+
+      await unmount(tester);
+    });
+
+    testWidgets('an archived default falls back to the last-used account', (
+      tester,
+    ) async {
+      final walletId = await account('Wallet');
+      final bankId = await account('Bank');
+      await db.addTransaction(
+        type: TxType.expense,
+        amount: const Money(700),
+        accountId: bankId,
+        date: DateTime(2026, 1, 2),
+      );
+      await db.setDefaultAccount(walletId);
+      await db.archiveAccount(walletId);
+
+      await pump(tester, initialType: TxType.expense);
+
+      expect(find.byKey(ValueKey('accountPicked:$bankId')), findsOneWidget);
+
+      await unmount(tester);
+    });
+
+    test('only an account money moves in or out of counts', () async {
+      final walletId = await account('Wallet');
+      expect(await db.defaultEntryAccountId(), isNull);
+      await db.setDefaultAccount(walletId);
+      expect(await db.defaultEntryAccountId(), walletId);
+      await db.setDefaultAccount(null);
+      expect(await db.defaultEntryAccountId(), isNull);
+      await db.setDefaultAccount(9999);
+      expect(await db.defaultEntryAccountId(), isNull, reason: 'gone');
+    });
+  });
 }

@@ -25,6 +25,7 @@ class SkipNextTile extends StatelessWidget {
       rule.nextDueDate,
       dayOfMonth: rule.dayOfMonth,
       monthOfYear: rule.monthOfYear,
+      every: rule.repeatEvery,
     );
     return AppListTile(
       leading: const AppIcon(Icons.skip_next_rounded),

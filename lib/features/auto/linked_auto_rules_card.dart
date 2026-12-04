@@ -8,6 +8,7 @@ import '../../core/widgets/app_surfaces.dart';
 import '../../data/providers.dart';
 import 'recurring_rule_sheet.dart';
 import '../../core/l10n/l10n.dart';
+import 'repeat_every.dart';
 
 /// The Auto rules paying into goal/loan [accountId], shown on that goal's or
 /// loan's own screen — so a rule set up in Auto is visible where the money
@@ -106,7 +107,7 @@ class LinkedAutoRulesCard extends ConsumerWidget {
                     r.isActive
                         ? tr('{0} · from '
                               '{1} · next '
-                              '{2}', [_frequencyLabel(r.frequency.name), accountMap[r.accountId]?.name ?? '—', DateFormat('d MMM yyyy').format(r.nextDueDate)])
+                              '{2}', [repeatLabel(r.frequency, r.repeatEvery), accountMap[r.accountId]?.name ?? '—', DateFormat('d MMM yyyy').format(r.nextDueDate)])
                         : tr('Paused'),
                   ),
                   trailing: Text(
@@ -132,12 +133,4 @@ class LinkedAutoRulesCard extends ConsumerWidget {
     );
   }
 
-  static String _frequencyLabel(String name) => switch (name) {
-    'daily' => tr('Daily'),
-    'weekly' => tr('Weekly'),
-    'biweekly' => tr('Every 2 weeks'),
-    'monthly' => tr('Monthly'),
-    'yearly' => tr('Yearly'),
-    _ => name,
-  };
 }

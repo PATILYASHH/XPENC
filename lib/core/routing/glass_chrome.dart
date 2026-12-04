@@ -615,7 +615,6 @@ class _LiquidTabBar extends StatefulWidget {
     required this.onSelect,
     required this.add,
     this.onHoldEdit,
-    this.voice,
   });
 
   static const double height = kGlassBarHeight;
@@ -626,9 +625,6 @@ class _LiquidTabBar extends StatefulWidget {
   final bool showLabels;
   final ValueChanged<int> onSelect;
   final Widget add;
-
-  /// Voice add's bar ([VoiceAddBar]) in place of the tabs while it's open.
-  final Widget? voice;
 
   /// Holding the capsule opens the bar editor (see `nav_editor.dart`) with
   /// the capsule's rect and its tabs' rects. Null: no editing.
@@ -695,23 +691,16 @@ class _LiquidTabBarState extends State<_LiquidTabBar>
     );
     final accent = Theme.of(context).colorScheme.secondary;
     final tone = AppSurface.of(context).tone;
-    // A tablet's bar is a compact capsule in the bottom-right corner, where
-    // the right thumb rests — and the sheets that grow out of it stay there
-    // (see [glassTabCapsuleRect]).
-    final tablet = DesktopLayout.isTablet(context);
     return RepaintBoundary(
       child: SafeArea(
         top: false,
-        minimum: EdgeInsets.only(bottom: tablet ? kTabletBarFoot : 8),
+        minimum: const EdgeInsets.only(bottom: 8),
         // Centred at a phone-like width on a wide phone, as the sheets that
-        // grow out of it are.
+        // grow out of it are. (A tablet has the rail instead.)
         child: Align(
-          alignment: tablet ? Alignment.bottomRight : Alignment.center,
           heightFactor: 1,
           child: ConstrainedBox(
-            constraints: tablet
-                ? const BoxConstraints.tightFor(width: kTabletBarRowWidth)
-                : const BoxConstraints(maxWidth: kGlassBarMaxWidth),
+            constraints: const BoxConstraints(maxWidth: kGlassBarMaxWidth),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: kGlassBarSide),
               child: AnimatedBuilder(
@@ -771,8 +760,7 @@ class _LiquidTabBarState extends State<_LiquidTabBar>
                             opacity: 1 - tabsOut,
                             child: Transform.scale(
                               scale: 1 - 0.18 * tabsOut,
-                              child:
-                                  widget.voice ?? _tabs(context, selected),
+                              child: _tabs(context, selected),
                             ),
                           ),
                         ),
@@ -799,10 +787,7 @@ class _LiquidTabBarState extends State<_LiquidTabBar>
                       Expanded(
                         child: _NavHoldToEdit(
                           // Not while the bar is the month picker or a sheet.
-                          enabled:
-                              widget.onHoldEdit != null &&
-                              widget.voice == null &&
-                              away <= 0,
+                          enabled: widget.onHoldEdit != null && away <= 0,
                           onTriggered: (bar) {
                             final w = bar.width / widget.tabs.length;
                             widget.onHoldEdit!(bar, [

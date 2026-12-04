@@ -4679,6 +4679,18 @@ class $RecurringRulesTable extends RecurringRules
         type: DriftSqlType.int,
         requiredDuringInsert: false,
       ).withConverter<Money?>($RecurringRulesTable.$converterforeignAmountn);
+  static const VerificationMeta _repeatEveryMeta = const VerificationMeta(
+    'repeatEvery',
+  );
+  @override
+  late final GeneratedColumn<int> repeatEvery = GeneratedColumn<int>(
+    'repeat_every',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(1),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -4703,6 +4715,7 @@ class $RecurringRulesTable extends RecurringRules
     createdAt,
     foreignCurrencyCode,
     foreignAmount,
+    repeatEvery,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -4845,6 +4858,15 @@ class $RecurringRulesTable extends RecurringRules
         ),
       );
     }
+    if (data.containsKey('repeat_every')) {
+      context.handle(
+        _repeatEveryMeta,
+        repeatEvery.isAcceptableOrUnknown(
+          data['repeat_every']!,
+          _repeatEveryMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -4952,6 +4974,10 @@ class $RecurringRulesTable extends RecurringRules
           data['${effectivePrefix}foreign_amount'],
         ),
       ),
+      repeatEvery: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}repeat_every'],
+      )!,
     );
   }
 
@@ -5070,6 +5096,12 @@ class RecurringRuleRow extends DataClass
   /// Always null exactly when [foreignAmount] is null.
   final String? foreignCurrencyCode;
   final Money? foreignAmount;
+
+  /// Every how many [frequency] steps it repeats (GitHub #228): 3 with
+  /// monthly is every quarter, 28 with daily a 28-day recharge. 1 for every
+  /// rule made before. An older [RecurringFrequency.biweekly] rule's step is
+  /// two weeks, so it counts in those.
+  final int repeatEvery;
   const RecurringRuleRow({
     required this.id,
     required this.name,
@@ -5093,6 +5125,7 @@ class RecurringRuleRow extends DataClass
     required this.createdAt,
     this.foreignCurrencyCode,
     this.foreignAmount,
+    required this.repeatEvery,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -5155,6 +5188,7 @@ class RecurringRuleRow extends DataClass
         $RecurringRulesTable.$converterforeignAmountn.toSql(foreignAmount),
       );
     }
+    map['repeat_every'] = Variable<int>(repeatEvery);
     return map;
   }
 
@@ -5200,6 +5234,7 @@ class RecurringRuleRow extends DataClass
       foreignAmount: foreignAmount == null && nullToAbsent
           ? const Value.absent()
           : Value(foreignAmount),
+      repeatEvery: Value(repeatEvery),
     );
   }
 
@@ -5239,6 +5274,7 @@ class RecurringRuleRow extends DataClass
         json['foreignCurrencyCode'],
       ),
       foreignAmount: serializer.fromJson<Money?>(json['foreignAmount']),
+      repeatEvery: serializer.fromJson<int>(json['repeatEvery']),
     );
   }
   @override
@@ -5271,6 +5307,7 @@ class RecurringRuleRow extends DataClass
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'foreignCurrencyCode': serializer.toJson<String?>(foreignCurrencyCode),
       'foreignAmount': serializer.toJson<Money?>(foreignAmount),
+      'repeatEvery': serializer.toJson<int>(repeatEvery),
     };
   }
 
@@ -5297,6 +5334,7 @@ class RecurringRuleRow extends DataClass
     DateTime? createdAt,
     Value<String?> foreignCurrencyCode = const Value.absent(),
     Value<Money?> foreignAmount = const Value.absent(),
+    int? repeatEvery,
   }) => RecurringRuleRow(
     id: id ?? this.id,
     name: name ?? this.name,
@@ -5326,6 +5364,7 @@ class RecurringRuleRow extends DataClass
     foreignAmount: foreignAmount.present
         ? foreignAmount.value
         : this.foreignAmount,
+    repeatEvery: repeatEvery ?? this.repeatEvery,
   );
   RecurringRuleRow copyWithCompanion(RecurringRulesCompanion data) {
     return RecurringRuleRow(
@@ -5375,6 +5414,9 @@ class RecurringRuleRow extends DataClass
       foreignAmount: data.foreignAmount.present
           ? data.foreignAmount.value
           : this.foreignAmount,
+      repeatEvery: data.repeatEvery.present
+          ? data.repeatEvery.value
+          : this.repeatEvery,
     );
   }
 
@@ -5402,7 +5444,8 @@ class RecurringRuleRow extends DataClass
           ..write('promoOccurrencesLeft: $promoOccurrencesLeft, ')
           ..write('createdAt: $createdAt, ')
           ..write('foreignCurrencyCode: $foreignCurrencyCode, ')
-          ..write('foreignAmount: $foreignAmount')
+          ..write('foreignAmount: $foreignAmount, ')
+          ..write('repeatEvery: $repeatEvery')
           ..write(')'))
         .toString();
   }
@@ -5431,6 +5474,7 @@ class RecurringRuleRow extends DataClass
     createdAt,
     foreignCurrencyCode,
     foreignAmount,
+    repeatEvery,
   ]);
   @override
   bool operator ==(Object other) =>
@@ -5457,7 +5501,8 @@ class RecurringRuleRow extends DataClass
           other.promoOccurrencesLeft == this.promoOccurrencesLeft &&
           other.createdAt == this.createdAt &&
           other.foreignCurrencyCode == this.foreignCurrencyCode &&
-          other.foreignAmount == this.foreignAmount);
+          other.foreignAmount == this.foreignAmount &&
+          other.repeatEvery == this.repeatEvery);
 }
 
 class RecurringRulesCompanion extends UpdateCompanion<RecurringRuleRow> {
@@ -5483,6 +5528,7 @@ class RecurringRulesCompanion extends UpdateCompanion<RecurringRuleRow> {
   final Value<DateTime> createdAt;
   final Value<String?> foreignCurrencyCode;
   final Value<Money?> foreignAmount;
+  final Value<int> repeatEvery;
   const RecurringRulesCompanion({
     this.id = const Value.absent(),
     this.name = const Value.absent(),
@@ -5506,6 +5552,7 @@ class RecurringRulesCompanion extends UpdateCompanion<RecurringRuleRow> {
     this.createdAt = const Value.absent(),
     this.foreignCurrencyCode = const Value.absent(),
     this.foreignAmount = const Value.absent(),
+    this.repeatEvery = const Value.absent(),
   });
   RecurringRulesCompanion.insert({
     this.id = const Value.absent(),
@@ -5530,6 +5577,7 @@ class RecurringRulesCompanion extends UpdateCompanion<RecurringRuleRow> {
     this.createdAt = const Value.absent(),
     this.foreignCurrencyCode = const Value.absent(),
     this.foreignAmount = const Value.absent(),
+    this.repeatEvery = const Value.absent(),
   }) : name = Value(name),
        kind = Value(kind),
        amount = Value(amount),
@@ -5559,6 +5607,7 @@ class RecurringRulesCompanion extends UpdateCompanion<RecurringRuleRow> {
     Expression<DateTime>? createdAt,
     Expression<String>? foreignCurrencyCode,
     Expression<int>? foreignAmount,
+    Expression<int>? repeatEvery,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -5585,6 +5634,7 @@ class RecurringRulesCompanion extends UpdateCompanion<RecurringRuleRow> {
       if (foreignCurrencyCode != null)
         'foreign_currency_code': foreignCurrencyCode,
       if (foreignAmount != null) 'foreign_amount': foreignAmount,
+      if (repeatEvery != null) 'repeat_every': repeatEvery,
     });
   }
 
@@ -5611,6 +5661,7 @@ class RecurringRulesCompanion extends UpdateCompanion<RecurringRuleRow> {
     Value<DateTime>? createdAt,
     Value<String?>? foreignCurrencyCode,
     Value<Money?>? foreignAmount,
+    Value<int>? repeatEvery,
   }) {
     return RecurringRulesCompanion(
       id: id ?? this.id,
@@ -5635,6 +5686,7 @@ class RecurringRulesCompanion extends UpdateCompanion<RecurringRuleRow> {
       createdAt: createdAt ?? this.createdAt,
       foreignCurrencyCode: foreignCurrencyCode ?? this.foreignCurrencyCode,
       foreignAmount: foreignAmount ?? this.foreignAmount,
+      repeatEvery: repeatEvery ?? this.repeatEvery,
     );
   }
 
@@ -5721,6 +5773,9 @@ class RecurringRulesCompanion extends UpdateCompanion<RecurringRuleRow> {
         ),
       );
     }
+    if (repeatEvery.present) {
+      map['repeat_every'] = Variable<int>(repeatEvery.value);
+    }
     return map;
   }
 
@@ -5748,7 +5803,8 @@ class RecurringRulesCompanion extends UpdateCompanion<RecurringRuleRow> {
           ..write('promoOccurrencesLeft: $promoOccurrencesLeft, ')
           ..write('createdAt: $createdAt, ')
           ..write('foreignCurrencyCode: $foreignCurrencyCode, ')
-          ..write('foreignAmount: $foreignAmount')
+          ..write('foreignAmount: $foreignAmount, ')
+          ..write('repeatEvery: $repeatEvery')
           ..write(')'))
         .toString();
   }
@@ -12395,6 +12451,17 @@ class $SettingsTable extends Settings
     ),
     defaultValue: const Constant(false),
   );
+  static const VerificationMeta _defaultAccountIdMeta = const VerificationMeta(
+    'defaultAccountId',
+  );
+  @override
+  late final GeneratedColumn<int> defaultAccountId = GeneratedColumn<int>(
+    'default_account_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _activeModeIdMeta = const VerificationMeta(
     'activeModeId',
   );
@@ -12518,6 +12585,7 @@ class $SettingsTable extends Settings
     contactsPermissionAsked,
     weekStart,
     calendarShowsAmounts,
+    defaultAccountId,
     activeModeId,
     showRunningBalance,
     shareFormat,
@@ -13176,6 +13244,15 @@ class $SettingsTable extends Settings
         ),
       );
     }
+    if (data.containsKey('default_account_id')) {
+      context.handle(
+        _defaultAccountIdMeta,
+        defaultAccountId.isAcceptableOrUnknown(
+          data['default_account_id']!,
+          _defaultAccountIdMeta,
+        ),
+      );
+    }
     if (data.containsKey('active_mode_id')) {
       context.handle(
         _activeModeIdMeta,
@@ -13568,6 +13645,10 @@ class $SettingsTable extends Settings
         DriftSqlType.bool,
         data['${effectivePrefix}calendar_shows_amounts'],
       )!,
+      defaultAccountId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}default_account_id'],
+      ),
       activeModeId: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}active_mode_id'],
@@ -13977,7 +14058,8 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
 
   /// Settings → Notifications → "Send dues to PLANR": XPENC's upcoming dues
   /// handed to the Connector app, which passes them to PLANR as reminders
-  /// (`core/connector/dues/dues_feed.dart`). Off by default.
+  /// (`core/connector/dues/dues_feed.dart`). On by default: nothing leaves
+  /// the phone, and only PLANR can read them from Connector.
   final bool shareDuesWithPlanr;
 
   /// Extra logical pixels of bottom clearance added app-wide, on top of
@@ -14042,6 +14124,11 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
   /// instead of a dot per direction (GitHub #218). Off by default: dots
   /// give nothing away to someone glancing at the screen (#28).
   final bool calendarShowsAmounts;
+
+  /// The account a new transaction starts on (GitHub #226) instead of the
+  /// one the last transaction used. Null: the last used. Not a foreign key:
+  /// an account deleted, archived or not allowed here just falls back.
+  final int? defaultAccountId;
 
   /// The mode that's ON, if any — see [Modes]. At most one at a time.
   final int? activeModeId;
@@ -14140,6 +14227,7 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
     required this.contactsPermissionAsked,
     required this.weekStart,
     required this.calendarShowsAmounts,
+    this.defaultAccountId,
     this.activeModeId,
     required this.showRunningBalance,
     required this.shareFormat,
@@ -14333,6 +14421,9 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
       );
     }
     map['calendar_shows_amounts'] = Variable<bool>(calendarShowsAmounts);
+    if (!nullToAbsent || defaultAccountId != null) {
+      map['default_account_id'] = Variable<int>(defaultAccountId);
+    }
     if (!nullToAbsent || activeModeId != null) {
       map['active_mode_id'] = Variable<int>(activeModeId);
     }
@@ -14479,6 +14570,9 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
       contactsPermissionAsked: Value(contactsPermissionAsked),
       weekStart: Value(weekStart),
       calendarShowsAmounts: Value(calendarShowsAmounts),
+      defaultAccountId: defaultAccountId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(defaultAccountId),
       activeModeId: activeModeId == null && nullToAbsent
           ? const Value.absent()
           : Value(activeModeId),
@@ -14646,6 +14740,7 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
       calendarShowsAmounts: serializer.fromJson<bool>(
         json['calendarShowsAmounts'],
       ),
+      defaultAccountId: serializer.fromJson<int?>(json['defaultAccountId']),
       activeModeId: serializer.fromJson<int?>(json['activeModeId']),
       showRunningBalance: serializer.fromJson<bool>(json['showRunningBalance']),
       shareFormat: $SettingsTable.$convertershareFormat.fromJson(
@@ -14787,6 +14882,7 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
         $SettingsTable.$converterweekStart.toJson(weekStart),
       ),
       'calendarShowsAmounts': serializer.toJson<bool>(calendarShowsAmounts),
+      'defaultAccountId': serializer.toJson<int?>(defaultAccountId),
       'activeModeId': serializer.toJson<int?>(activeModeId),
       'showRunningBalance': serializer.toJson<bool>(showRunningBalance),
       'shareFormat': serializer.toJson<String>(
@@ -14882,6 +14978,7 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
     bool? contactsPermissionAsked,
     WeekStart? weekStart,
     bool? calendarShowsAmounts,
+    Value<int?> defaultAccountId = const Value.absent(),
     Value<int?> activeModeId = const Value.absent(),
     bool? showRunningBalance,
     ShareFormat? shareFormat,
@@ -14998,6 +15095,9 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
         contactsPermissionAsked ?? this.contactsPermissionAsked,
     weekStart: weekStart ?? this.weekStart,
     calendarShowsAmounts: calendarShowsAmounts ?? this.calendarShowsAmounts,
+    defaultAccountId: defaultAccountId.present
+        ? defaultAccountId.value
+        : this.defaultAccountId,
     activeModeId: activeModeId.present ? activeModeId.value : this.activeModeId,
     showRunningBalance: showRunningBalance ?? this.showRunningBalance,
     shareFormat: shareFormat ?? this.shareFormat,
@@ -15240,6 +15340,9 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
       calendarShowsAmounts: data.calendarShowsAmounts.present
           ? data.calendarShowsAmounts.value
           : this.calendarShowsAmounts,
+      defaultAccountId: data.defaultAccountId.present
+          ? data.defaultAccountId.value
+          : this.defaultAccountId,
       activeModeId: data.activeModeId.present
           ? data.activeModeId.value
           : this.activeModeId,
@@ -15345,6 +15448,7 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
           ..write('contactsPermissionAsked: $contactsPermissionAsked, ')
           ..write('weekStart: $weekStart, ')
           ..write('calendarShowsAmounts: $calendarShowsAmounts, ')
+          ..write('defaultAccountId: $defaultAccountId, ')
           ..write('activeModeId: $activeModeId, ')
           ..write('showRunningBalance: $showRunningBalance, ')
           ..write('shareFormat: $shareFormat')
@@ -15440,6 +15544,7 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
     contactsPermissionAsked,
     weekStart,
     calendarShowsAmounts,
+    defaultAccountId,
     activeModeId,
     showRunningBalance,
     shareFormat,
@@ -15537,6 +15642,7 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
           other.contactsPermissionAsked == this.contactsPermissionAsked &&
           other.weekStart == this.weekStart &&
           other.calendarShowsAmounts == this.calendarShowsAmounts &&
+          other.defaultAccountId == this.defaultAccountId &&
           other.activeModeId == this.activeModeId &&
           other.showRunningBalance == this.showRunningBalance &&
           other.shareFormat == this.shareFormat);
@@ -15629,6 +15735,7 @@ class SettingsCompanion extends UpdateCompanion<SettingRow> {
   final Value<bool> contactsPermissionAsked;
   final Value<WeekStart> weekStart;
   final Value<bool> calendarShowsAmounts;
+  final Value<int?> defaultAccountId;
   final Value<int?> activeModeId;
   final Value<bool> showRunningBalance;
   final Value<ShareFormat> shareFormat;
@@ -15719,6 +15826,7 @@ class SettingsCompanion extends UpdateCompanion<SettingRow> {
     this.contactsPermissionAsked = const Value.absent(),
     this.weekStart = const Value.absent(),
     this.calendarShowsAmounts = const Value.absent(),
+    this.defaultAccountId = const Value.absent(),
     this.activeModeId = const Value.absent(),
     this.showRunningBalance = const Value.absent(),
     this.shareFormat = const Value.absent(),
@@ -15810,6 +15918,7 @@ class SettingsCompanion extends UpdateCompanion<SettingRow> {
     this.contactsPermissionAsked = const Value.absent(),
     this.weekStart = const Value.absent(),
     this.calendarShowsAmounts = const Value.absent(),
+    this.defaultAccountId = const Value.absent(),
     this.activeModeId = const Value.absent(),
     this.showRunningBalance = const Value.absent(),
     this.shareFormat = const Value.absent(),
@@ -15901,6 +16010,7 @@ class SettingsCompanion extends UpdateCompanion<SettingRow> {
     Expression<bool>? contactsPermissionAsked,
     Expression<String>? weekStart,
     Expression<bool>? calendarShowsAmounts,
+    Expression<int>? defaultAccountId,
     Expression<int>? activeModeId,
     Expression<bool>? showRunningBalance,
     Expression<String>? shareFormat,
@@ -16020,6 +16130,7 @@ class SettingsCompanion extends UpdateCompanion<SettingRow> {
       if (weekStart != null) 'week_start': weekStart,
       if (calendarShowsAmounts != null)
         'calendar_shows_amounts': calendarShowsAmounts,
+      if (defaultAccountId != null) 'default_account_id': defaultAccountId,
       if (activeModeId != null) 'active_mode_id': activeModeId,
       if (showRunningBalance != null)
         'show_running_balance': showRunningBalance,
@@ -16114,6 +16225,7 @@ class SettingsCompanion extends UpdateCompanion<SettingRow> {
     Value<bool>? contactsPermissionAsked,
     Value<WeekStart>? weekStart,
     Value<bool>? calendarShowsAmounts,
+    Value<int?>? defaultAccountId,
     Value<int?>? activeModeId,
     Value<bool>? showRunningBalance,
     Value<ShareFormat>? shareFormat,
@@ -16221,6 +16333,7 @@ class SettingsCompanion extends UpdateCompanion<SettingRow> {
           contactsPermissionAsked ?? this.contactsPermissionAsked,
       weekStart: weekStart ?? this.weekStart,
       calendarShowsAmounts: calendarShowsAmounts ?? this.calendarShowsAmounts,
+      defaultAccountId: defaultAccountId ?? this.defaultAccountId,
       activeModeId: activeModeId ?? this.activeModeId,
       showRunningBalance: showRunningBalance ?? this.showRunningBalance,
       shareFormat: shareFormat ?? this.shareFormat,
@@ -16550,6 +16663,9 @@ class SettingsCompanion extends UpdateCompanion<SettingRow> {
         calendarShowsAmounts.value,
       );
     }
+    if (defaultAccountId.present) {
+      map['default_account_id'] = Variable<int>(defaultAccountId.value);
+    }
     if (activeModeId.present) {
       map['active_mode_id'] = Variable<int>(activeModeId.value);
     }
@@ -16657,6 +16773,7 @@ class SettingsCompanion extends UpdateCompanion<SettingRow> {
           ..write('contactsPermissionAsked: $contactsPermissionAsked, ')
           ..write('weekStart: $weekStart, ')
           ..write('calendarShowsAmounts: $calendarShowsAmounts, ')
+          ..write('defaultAccountId: $defaultAccountId, ')
           ..write('activeModeId: $activeModeId, ')
           ..write('showRunningBalance: $showRunningBalance, ')
           ..write('shareFormat: $shareFormat')
@@ -35605,6 +35722,7 @@ typedef $$RecurringRulesTableCreateCompanionBuilder =
       Value<DateTime> createdAt,
       Value<String?> foreignCurrencyCode,
       Value<Money?> foreignAmount,
+      Value<int> repeatEvery,
     });
 typedef $$RecurringRulesTableUpdateCompanionBuilder =
     RecurringRulesCompanion Function({
@@ -35630,6 +35748,7 @@ typedef $$RecurringRulesTableUpdateCompanionBuilder =
       Value<DateTime> createdAt,
       Value<String?> foreignCurrencyCode,
       Value<Money?> foreignAmount,
+      Value<int> repeatEvery,
     });
 
 final class $$RecurringRulesTableReferences
@@ -35852,6 +35971,11 @@ class $$RecurringRulesTableFilterComposer
         column: $table.foreignAmount,
         builder: (column) => ColumnWithTypeConverterFilters(column),
       );
+
+  ColumnFilters<int> get repeatEvery => $composableBuilder(
+    column: $table.repeatEvery,
+    builder: (column) => ColumnFilters(column),
+  );
 
   $$AccountsTableFilterComposer get accountId {
     final $$AccountsTableFilterComposer composer = $composerBuilder(
@@ -36077,6 +36201,11 @@ class $$RecurringRulesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<int> get repeatEvery => $composableBuilder(
+    column: $table.repeatEvery,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$AccountsTableOrderingComposer get accountId {
     final $$AccountsTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -36234,6 +36363,11 @@ class $$RecurringRulesTableAnnotationComposer
         column: $table.foreignAmount,
         builder: (column) => column,
       );
+
+  GeneratedColumn<int> get repeatEvery => $composableBuilder(
+    column: $table.repeatEvery,
+    builder: (column) => column,
+  );
 
   $$AccountsTableAnnotationComposer get accountId {
     final $$AccountsTableAnnotationComposer composer = $composerBuilder(
@@ -36414,6 +36548,7 @@ class $$RecurringRulesTableTableManager
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<String?> foreignCurrencyCode = const Value.absent(),
                 Value<Money?> foreignAmount = const Value.absent(),
+                Value<int> repeatEvery = const Value.absent(),
               }) => RecurringRulesCompanion(
                 id: id,
                 name: name,
@@ -36437,6 +36572,7 @@ class $$RecurringRulesTableTableManager
                 createdAt: createdAt,
                 foreignCurrencyCode: foreignCurrencyCode,
                 foreignAmount: foreignAmount,
+                repeatEvery: repeatEvery,
               ),
           createCompanionCallback:
               ({
@@ -36462,6 +36598,7 @@ class $$RecurringRulesTableTableManager
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<String?> foreignCurrencyCode = const Value.absent(),
                 Value<Money?> foreignAmount = const Value.absent(),
+                Value<int> repeatEvery = const Value.absent(),
               }) => RecurringRulesCompanion.insert(
                 id: id,
                 name: name,
@@ -36485,6 +36622,7 @@ class $$RecurringRulesTableTableManager
                 createdAt: createdAt,
                 foreignCurrencyCode: foreignCurrencyCode,
                 foreignAmount: foreignAmount,
+                repeatEvery: repeatEvery,
               ),
           withReferenceMapper: (p0) => p0
               .map(
@@ -43005,6 +43143,7 @@ typedef $$SettingsTableCreateCompanionBuilder =
       Value<bool> contactsPermissionAsked,
       Value<WeekStart> weekStart,
       Value<bool> calendarShowsAmounts,
+      Value<int?> defaultAccountId,
       Value<int?> activeModeId,
       Value<bool> showRunningBalance,
       Value<ShareFormat> shareFormat,
@@ -43097,6 +43236,7 @@ typedef $$SettingsTableUpdateCompanionBuilder =
       Value<bool> contactsPermissionAsked,
       Value<WeekStart> weekStart,
       Value<bool> calendarShowsAmounts,
+      Value<int?> defaultAccountId,
       Value<int?> activeModeId,
       Value<bool> showRunningBalance,
       Value<ShareFormat> shareFormat,
@@ -43582,6 +43722,11 @@ class $$SettingsTableFilterComposer
     builder: (column) => ColumnFilters(column),
   );
 
+  ColumnFilters<int> get defaultAccountId => $composableBuilder(
+    column: $table.defaultAccountId,
+    builder: (column) => ColumnFilters(column),
+  );
+
   ColumnFilters<int> get activeModeId => $composableBuilder(
     column: $table.activeModeId,
     builder: (column) => ColumnFilters(column),
@@ -44056,6 +44201,11 @@ class $$SettingsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<int> get defaultAccountId => $composableBuilder(
+    column: $table.defaultAccountId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<int> get activeModeId => $composableBuilder(
     column: $table.activeModeId,
     builder: (column) => ColumnOrderings(column),
@@ -44515,6 +44665,11 @@ class $$SettingsTableAnnotationComposer
     builder: (column) => column,
   );
 
+  GeneratedColumn<int> get defaultAccountId => $composableBuilder(
+    column: $table.defaultAccountId,
+    builder: (column) => column,
+  );
+
   GeneratedColumn<int> get activeModeId => $composableBuilder(
     column: $table.activeModeId,
     builder: (column) => column,
@@ -44673,6 +44828,7 @@ class $$SettingsTableTableManager
                 Value<bool> contactsPermissionAsked = const Value.absent(),
                 Value<WeekStart> weekStart = const Value.absent(),
                 Value<bool> calendarShowsAmounts = const Value.absent(),
+                Value<int?> defaultAccountId = const Value.absent(),
                 Value<int?> activeModeId = const Value.absent(),
                 Value<bool> showRunningBalance = const Value.absent(),
                 Value<ShareFormat> shareFormat = const Value.absent(),
@@ -44763,6 +44919,7 @@ class $$SettingsTableTableManager
                 contactsPermissionAsked: contactsPermissionAsked,
                 weekStart: weekStart,
                 calendarShowsAmounts: calendarShowsAmounts,
+                defaultAccountId: defaultAccountId,
                 activeModeId: activeModeId,
                 showRunningBalance: showRunningBalance,
                 shareFormat: shareFormat,
@@ -44859,6 +45016,7 @@ class $$SettingsTableTableManager
                 Value<bool> contactsPermissionAsked = const Value.absent(),
                 Value<WeekStart> weekStart = const Value.absent(),
                 Value<bool> calendarShowsAmounts = const Value.absent(),
+                Value<int?> defaultAccountId = const Value.absent(),
                 Value<int?> activeModeId = const Value.absent(),
                 Value<bool> showRunningBalance = const Value.absent(),
                 Value<ShareFormat> shareFormat = const Value.absent(),
@@ -44949,6 +45107,7 @@ class $$SettingsTableTableManager
                 contactsPermissionAsked: contactsPermissionAsked,
                 weekStart: weekStart,
                 calendarShowsAmounts: calendarShowsAmounts,
+                defaultAccountId: defaultAccountId,
                 activeModeId: activeModeId,
                 showRunningBalance: showRunningBalance,
                 shareFormat: shareFormat,

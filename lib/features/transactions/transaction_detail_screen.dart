@@ -21,6 +21,7 @@ import '../auto/recurring_rule_sheet.dart';
 import '../modes/mode_widgets.dart';
 import '../share/share_flows.dart';
 import '../tags/tag_picker_sheet.dart';
+import 'duplicate_transaction.dart';
 import 'transaction_link_picker_sheet.dart';
 import '../../core/l10n/l10n.dart';
 
@@ -65,7 +66,11 @@ class TransactionDetailScreen extends ConsumerWidget {
             IconButton(
               icon: const AppIcon(Icons.content_copy_outlined),
               tooltip: tr('Duplicate'),
-              onPressed: () => context.push('/add?duplicate=$transactionId'),
+              // Today's copy, or — for one from another day — a choice of
+              // today or that day (GitHub #230).
+              onPressed: () => t == null
+                  ? context.push(duplicateRoute(transactionId))
+                  : duplicateTransaction(context, t),
             ),
             IconButton(
               icon: const AppIcon(Icons.edit_outlined),

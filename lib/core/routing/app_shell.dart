@@ -30,8 +30,6 @@ import '../../data/mode_providers.dart';
 import '../../features/persons/persons_screen.dart' show showAddPersonDialog;
 import '../../features/persons/settled_prompt_listener.dart';
 import '../../features/transactions/transaction_filters.dart';
-import '../../features/voice_add/voice_add_bar.dart';
-import '../../features/voice_add/voice_add_controller.dart';
 import '../branding/app_info.dart';
 import '../branding/brand_mark.dart';
 import '../budget_cycle.dart';
@@ -256,7 +254,6 @@ class AppShell extends ConsumerWidget {
       );
     }
 
-    final voice = ref.watch(voiceAddProvider) != null;
     final add = _AddButton(
       holdEnabled: ref.watch(holdMenuEnabledProvider),
       actions: ref.watch(holdMenuActionsProvider),
@@ -273,9 +270,8 @@ class AppShell extends ConsumerWidget {
     // A tablet's list tabs read as a centred column; a pass-through elsewhere.
     final tabBody = TabletColumn(branch: index, child: navigationShell);
     // A tablet's tabs are a vertical rail in the bottom-right corner, the ➕
-    // under them (see `_TabletRail`). Voice add needs a row for its words:
-    // while it's open the horizontal corner bar stands in.
-    final rail = tablet && !voice
+    // under them (see `_TabletRail`).
+    final rail = tablet
         ? _TabletRail(
             glass: glass,
             tabs: tabs,
@@ -298,46 +294,29 @@ class AppShell extends ConsumerWidget {
       );
     }
 
-    // The classic bar's row — across the foot on a phone, in the corner
-    // pill on a tablet.
-    final classicTabs = voice
-        // Voice add: the words in place of the tabs, the ➕ — now Continue —
-        // at the end.
-        ? Row(
-            children: [
-              const Expanded(child: VoiceAddBar()),
-              add,
-              const SizedBox(width: 12),
-            ],
-          )
-        : _NavHoldToEdit(
-            enabled: editFrom != null,
-            // Five equal columns, the ➕ in the middle one.
-            onTriggered: (bar) {
-              final w = bar.width / 5;
-              editFrom!(bar, [
-                for (final i in [0, 1, 3, 4])
-                  Rect.fromLTWH(bar.left + w * i, bar.top, w, bar.height),
-              ]);
-            },
-            child: Row(
-              children: [
-                _navItem(context, ref, tabs[0]),
-                _navItem(context, ref, tabs[1]),
-                add,
-                _navItem(context, ref, tabs[2]),
-                _navItem(context, ref, tabs[3]),
-              ],
-            ),
-          );
-
-    // Back while voice add is open closes it, not the app.
-    return PopScope(
-      canPop: !voice,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) ref.read(voiceAddProvider.notifier).close();
+    // The classic bar's row across a phone's foot.
+    final classicTabs = _NavHoldToEdit(
+      enabled: editFrom != null,
+      // Five equal columns, the ➕ in the middle one.
+      onTriggered: (bar) {
+        final w = bar.width / 5;
+        editFrom!(bar, [
+          for (final i in [0, 1, 3, 4])
+            Rect.fromLTWH(bar.left + w * i, bar.top, w, bar.height),
+        ]);
       },
-      child: SettledPromptListener(
+      child: Row(
+        children: [
+          _navItem(context, ref, tabs[0]),
+          _navItem(context, ref, tabs[1]),
+          add,
+          _navItem(context, ref, tabs[2]),
+          _navItem(context, ref, tabs[3]),
+        ],
+      ),
+    );
+
+    return SettledPromptListener(
       // A sheet opened from anywhere in here grows out of the Glass tab bar —
       // not a tablet's rail, a column no sheet's row can grow out of.
       child: GlassBarScope(
@@ -389,9 +368,8 @@ class AppShell extends ConsumerWidget {
           // Glass floats the bar as a capsule and lets every tab scroll *under*
           // it, so the blur has content to frost. The Scaffold then reports the
           // bar's height as bottom padding, which every tab already honours
-          // (see `NavBarInset`). A tablet's corner bar (voice add) floats the
-          // same way.
-          extendBody: glass || tablet || floating,
+          // (see `NavBarInset`).
+          extendBody: glass || floating,
           // The page's corner holds a PC's ➕ and a tablet's whole rail.
           floatingActionButton: desktop
               ? const _DesktopAddButton()
@@ -406,10 +384,7 @@ class AppShell extends ConsumerWidget {
                   showLabels: ref.watch(showBottomNavLabelsProvider),
                   onSelect: (branch) => _goBranch(ref, branch),
                   add: add,
-                  voice: voice ? const VoiceAddBar() : null,
                 )
-              : tablet
-              ? _TabletBar(child: classicTabs)
               : floating
               ? _FloatingBar(child: classicTabs)
               : DecoratedBox(
@@ -422,7 +397,6 @@ class AppShell extends ConsumerWidget {
                   ),
                 ),
         ),
-      ),
       ),
     );
   }
@@ -472,64 +446,6 @@ class AppShell extends ConsumerWidget {
   }
 }
 
-/// The classic bar on a tablet while voice add is open (the tabs are a
-/// vertical rail otherwise — see `_TabletRail` — but the words need a row):
-/// a floating pill in the bottom-right corner, the ➕ — now Continue — at
-/// its end. Glass's capsule does the same (see `_LiquidTabBar`). The tabs
-/// scroll under it ([Scaffold.extendBody]), and taps beside it reach the
-/// page.
-class _TabletBar extends StatelessWidget {
-  const _TabletBar({required this.child});
-
-  /// The bar's row: the five slots, or voice add's words.
-  final Widget child;
-
-  static const double width = kTabletTabExtent * 5;
-  static const _radius = BorderRadius.all(Radius.circular(kGlassBarHeight / 2));
-
-  @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    final media = MediaQuery.of(context);
-    return Padding(
-      padding: EdgeInsets.only(
-        right: kGlassBarSide + media.padding.right,
-        bottom: glassBarBottom(media, tablet: true),
-      ),
-      child: Align(
-        alignment: Alignment.bottomRight,
-        heightFactor: 1,
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: cs.surface,
-            borderRadius: _radius,
-            border: Border.all(color: cs.outline),
-            // Lifted off the page it floats over.
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.12),
-                blurRadius: 28,
-                offset: const Offset(0, 10),
-              ),
-            ],
-          ),
-          child: ClipRRect(
-            borderRadius: _radius,
-            child: Material(
-              type: MaterialType.transparency,
-              child: SizedBox(
-                width: width,
-                height: kGlassBarHeight,
-                child: child,
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 /// Noir's bar on a phone ([ThemeShape.floatingBar]): the classic row in a
 /// card of its own, lifted a little off the foot of the screen and in from
 /// its sides, its corners a touch rounded and ringed in the theme's ink. The
@@ -537,7 +453,7 @@ class _TabletBar extends StatelessWidget {
 class _FloatingBar extends StatelessWidget {
   const _FloatingBar({required this.child});
 
-  /// The bar's row: the five slots, or voice add's words.
+  /// The bar's row: the five slots.
   final Widget child;
 
   static const height = 62.0;
@@ -588,8 +504,10 @@ class _FloatingBar extends StatelessWidget {
 }
 
 /// The ➕ on a PC: the page's floating button, in its bottom-right corner.
-/// Opens what the bar's ➕ does on a tap; the hold menu is a touch gesture
-/// and has no place under a mouse.
+/// A mouse has no double-tap, so it opens the choice sheet — Type it, a
+/// blank one, the templates — where the bar's ➕ splits them between a tap
+/// and a double-tap. The hold menu is a touch gesture and has no place
+/// under a mouse.
 class _DesktopAddButton extends StatelessWidget {
   const _DesktopAddButton();
 
@@ -690,32 +608,23 @@ class _AddButton extends ConsumerStatefulWidget {
 }
 
 class _AddButtonState extends ConsumerState<_AddButton> {
-  /// How long a first tap waits for a second before it opens Add — only
-  /// where voice add is on (double-tap starts it), so everyone else's ➕
-  /// opens at once.
+  /// How long a first tap waits for a second before it opens Add.
   static const _doubleTapWindow = Duration(milliseconds: 260);
   Timer? _tapTimer;
 
-  /// A tap: Continue while voice add is open; otherwise open Add, or —
-  /// on a second tap within [_doubleTapWindow] — start voice add.
+  /// A tap opens Add, blank (GitHub #219). A second tap within
+  /// [_doubleTapWindow] opens Type it instead, with the keyboard up and —
+  /// where voice add works — the mic listening: type it or say it, and the
+  /// saved templates under it.
   void _onTap() {
-    if (ref.read(voiceAddProvider) != null) {
-      HapticFeedback.lightImpact();
-      continueVoiceAdd(context, ref);
-      return;
-    }
-    if (!ref.read(voiceAddAvailableProvider)) {
-      _open();
-      return;
-    }
     if (_tapTimer?.isActive ?? false) {
       _tapTimer!.cancel();
       HapticFeedback.mediumImpact();
-      ref.read(voiceAddProvider.notifier).open();
+      _open('/type?listen=1');
       return;
     }
     _tapTimer = Timer(_doubleTapWindow, () {
-      if (mounted) _open();
+      if (mounted) _open('/add');
     });
   }
   /// How far the finger has to move from where it went down before a
@@ -902,22 +811,19 @@ class _AddButtonState extends ConsumerState<_AddButton> {
     return box.localToGlobal(box.size.center(Offset.zero));
   }
 
-  /// The choice sheet (Type it, from scratch, templates) — always, so Type
-  /// it is there with no templates saved (GitHub #216). The page picked
-  /// swells out of the ➕ on a soft spring, and folds back into it on Back.
-  void _open() {
+  /// Opens [route], swelling out of the ➕ on a soft spring; it folds back
+  /// into it on Back.
+  void _open(String route) {
     final centre = _centre();
-    openAddTransactionChoiceSheet(
-      context,
-      revealFrom: centre == null
-          ? null
-          : GlassRevealSpec(
-              centre,
-              radius: widget.glass ? _LiquidTabBar.height / 2 : 26.0,
-              color: Theme.of(context).colorScheme.secondary,
-              icon: Icons.add_rounded,
-            ),
-    );
+    if (centre != null) {
+      GlassReveal.from(
+        centre,
+        radius: widget.glass ? _LiquidTabBar.height / 2 : 26.0,
+        color: Theme.of(context).colorScheme.secondary,
+        icon: Icons.add_rounded,
+      );
+    }
+    context.push(route);
   }
 
   /// With no radial menu, the button takes the long press itself (see
@@ -932,53 +838,8 @@ class _AddButtonState extends ConsumerState<_AddButton> {
           child: button,
         );
 
-  /// Voice add's send button: the ➕'s place, Continue's job.
-  Widget _send(BuildContext context) {
-    final color = Theme.of(context).colorScheme.secondary;
-    if (widget.glass) {
-      return GlassButton(
-        size: _LiquidTabBar.height,
-        backdrop: false,
-        tint: color,
-        tooltip: tr('Continue'),
-        semanticLabel: tr('Continue'),
-        onPressed: _onTap,
-        child: const AppIcon(Icons.send_rounded, color: Colors.white, size: 24),
-      );
-    }
-    return SpringBounce(
-      pressedScale: 0.92,
-      child: Material(
-        color: color,
-        shape: const StadiumBorder(),
-        child: InkWell(
-          customBorder: const StadiumBorder(),
-          onTap: _onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  tr('Continue'),
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(width: 8),
-                const AppIcon(Icons.send_rounded, color: Colors.white, size: 20),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
-    if (ref.watch(voiceAddProvider) != null) return _send(context);
     if (widget.glass) {
       return _withHold(
         GlassButton(

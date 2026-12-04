@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import '../../core/app_icons.dart';
 import '../../core/budget_cycle.dart';
 import '../../core/money.dart';
+import '../../core/platform/platform_features.dart';
 import '../../core/security/nct.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/bar_page_transition.dart';
@@ -122,8 +123,17 @@ class _CategoryDetailScreenState extends ConsumerState<CategoryDetailScreen>
               PopupMenuButton<String>(
                 tooltip: tr('More'),
                 icon: const AppIcon(Icons.more_vert_rounded),
-                onSelected: (_) => _delete(category),
+                onSelected: (action) => action == 'merge'
+                    ? _merge(category, hasChildren: children.isNotEmpty)
+                    : _delete(category),
                 itemBuilder: (_) => [
+                  // Two alike (Paycheck and Salary, say) become one (GitHub
+                  // #227). A mode's own categories stay as they are.
+                  if (category.modeId == null)
+                    PopupMenuItem(
+                      value: 'merge',
+                      child: Tr('Merge into…'),
+                    ),
                   PopupMenuItem(
                     value: 'delete',
                     child: Text(
@@ -283,6 +293,95 @@ class _CategoryDetailScreenState extends ConsumerState<CategoryDetailScreen>
     messenger
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  /// Merges [category] into another of its kind (GitHub #227): everything
+  /// in it moves there and it's deleted ([AppDatabase.mergeCategory]). One
+  /// with subcategories merges only into a main category, which takes them
+  /// in. A safety backup is saved first, as before clearing all data.
+  Future<void> _merge(CategoryRow category, {required bool hasChildren}) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final router = GoRouter.of(context);
+    final db = ref.read(dbProvider);
+    final byId = ref.read(categoryMapProvider);
+    final intoId = await pickMoveCategory(
+      context,
+      ref,
+      kind: category.kind,
+      count: 0,
+      title: tr('Merge "{0}" into…', [category.name]),
+      parentsOnly: hasChildren,
+      exclude: {
+        category.id,
+        for (final c in byId.values)
+          if (c.parentId == category.id) c.id,
+      },
+    );
+    final into = byId[intoId];
+    if (into == null || !mounted) return;
+    final count = await db.countTransactionsForCategory(category.id);
+    if (!mounted) return;
+    final confirmed = await showAppDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(tr('Merge "{0}" into "{1}"?', [category.name, into.name])),
+        content: Text(
+          [
+            tr(
+              '{0}, its budget, rules and keywords move to "{1}"{2}, and '
+              '"{3}" is deleted. Where "{1}" has its own budget, that one '
+              'stays.',
+              [
+                plural(count, '1 transaction', '{0} transactions'),
+                into.name,
+                hasChildren ? tr(', its subcategories go under it') : '',
+                category.name,
+              ],
+            ),
+            if (!PlatformFeatures.isWeb) tr('A safety backup is saved first.'),
+            tr("This can't be undone."),
+          ].join(' '),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Tr('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Tr('Merge'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    try {
+      if (!PlatformFeatures.isWeb) {
+        await ref.read(backupServiceProvider).createBackup();
+      }
+      await db.mergeCategory(fromId: category.id, intoId: into.id);
+    } on ArgumentError catch (e) {
+      messenger.showSnackBar(
+        SnackBar(content: Text(e.message?.toString() ?? '')),
+      );
+      return;
+    } catch (e) {
+      messenger.showSnackBar(
+        SnackBar(content: Text(tr("Couldn't merge: {0}", ['$e']))),
+      );
+      return;
+    }
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            tr('"{0}" merged into "{1}"', [category.name, into.name]),
+          ),
+        ),
+      );
+    // This page's category is gone: show the one it became.
+    router.pushReplacement('/more/categories/${into.id}');
   }
 
   /// Permanently deletes the category — only when it's empty: no

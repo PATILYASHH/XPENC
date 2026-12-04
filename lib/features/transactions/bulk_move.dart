@@ -70,14 +70,17 @@ Widget selectedTxAvatar(BuildContext context) {
 }
 
 /// Where to move [count] transactions: a live category of [kind], parents
-/// with their subcategories under them. [exclude] is left out. Null when
-/// dismissed.
+/// with their subcategories under them. [exclude] is left out, and with
+/// [parentsOnly] every subcategory too. [title] stands in for "Move N
+/// transactions to…". Null when dismissed.
 Future<int?> pickMoveCategory(
   BuildContext context,
   WidgetRef ref, {
   required CategoryKind kind,
   required int count,
   Set<int> exclude = const {},
+  bool parentsOnly = false,
+  String? title,
 }) {
   final all = ref.read(categoriesProvider(kind)).valueOrNull ?? const [];
   final parents = [
@@ -91,15 +94,18 @@ Future<int?> pickMoveCategory(
   final rows = <(CategoryRow, bool)>[
     for (final p in parents) ...[
       if (!exclude.contains(p.id)) (p, false),
-      for (final c in childrenOf[p.id] ?? const <CategoryRow>[])
-        if (!exclude.contains(c.id)) (c, true),
+      if (!parentsOnly)
+        for (final c in childrenOf[p.id] ?? const <CategoryRow>[])
+          if (!exclude.contains(c.id)) (c, true),
     ],
   ];
   return _pickSheet<int>(
     context,
-    title: tr('Move {0} to…', [
-      plural(count, '1 transaction', '{0} transactions'),
-    ]),
+    title:
+        title ??
+        tr('Move {0} to…', [
+          plural(count, '1 transaction', '{0} transactions'),
+        ]),
     empty: tr('No other category to move to.'),
     children: [
       for (final (c, isChild) in rows)

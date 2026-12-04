@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
@@ -11,6 +12,7 @@ import '../../data/providers.dart';
 import '../../data/tables.dart';
 import '../settings/currency_picker_sheet.dart';
 import '../tags/tag_picker_sheet.dart';
+import 'repeat_every.dart';
 import '../../core/l10n/l10n.dart';
 
 /// Opens the add/edit sheet. Pass [existing] to edit that rule instead of
@@ -90,6 +92,11 @@ class _RecurringRuleSheetState extends ConsumerState<RecurringRuleSheet> {
   final _noteController = TextEditingController();
   final _promoAmountController = AmountKeypadController();
   final _promoOccurrencesController = TextEditingController();
+
+  /// Every how many [_frequency] steps (GitHub #228): 3 monthly is
+  /// quarterly, 28 daily a 28-day recharge. Hidden for "2 weeks", which is
+  /// its own step.
+  final _everyController = TextEditingController(text: '1');
   final _foreignAmountController = AmountKeypadController();
 
   /// Coordinates the three money fields above so only one keypad is open at
@@ -101,6 +108,10 @@ class _RecurringRuleSheetState extends ConsumerState<RecurringRuleSheet> {
   int? _categoryId;
   int? _toAccountId;
   RecurringFrequency _frequency = RecurringFrequency.monthly;
+
+  int get _every => _frequency == RecurringFrequency.biweekly
+      ? 1
+      : (int.tryParse(_everyController.text) ?? 1).clamp(1, kMaxRepeatEvery);
   late DateTime _dueDate;
   double _notifyDays = 3;
   bool _isEstimate = false;
@@ -158,6 +169,7 @@ class _RecurringRuleSheetState extends ConsumerState<RecurringRuleSheet> {
     _categoryId = e.categoryId;
     _toAccountId = e.toAccountId;
     _frequency = e.frequency;
+    _everyController.text = '${e.repeatEvery}';
     _dueDate = e.nextDueDate;
     _notifyDays = e.notifyDaysBefore.toDouble();
     _isEstimate = e.isEstimate;
@@ -226,6 +238,7 @@ class _RecurringRuleSheetState extends ConsumerState<RecurringRuleSheet> {
     _noteController.dispose();
     _promoAmountController.dispose();
     _promoOccurrencesController.dispose();
+    _everyController.dispose();
     _foreignAmountController.dispose();
     _amountGroup.dispose();
     super.dispose();
@@ -327,6 +340,7 @@ class _RecurringRuleSheetState extends ConsumerState<RecurringRuleSheet> {
               payee: payee,
               note: note,
               frequency: _frequency,
+              repeatEvery: _every,
               nextDueDate: _dueDate,
               notifyDaysBefore: _notifyDays.round(),
               isEstimate: _isEstimate,
@@ -349,6 +363,7 @@ class _RecurringRuleSheetState extends ConsumerState<RecurringRuleSheet> {
               payee: payee,
               note: note,
               frequency: _frequency,
+              repeatEvery: _every,
               startsOn: _dueDate,
               notifyDaysBefore: _notifyDays.round(),
               isEstimate: _isEstimate,
@@ -747,6 +762,10 @@ class _RecurringRuleSheetState extends ConsumerState<RecurringRuleSheet> {
                 onSelectionChanged: (s) => setState(() => _frequency = s.first),
               ),
             ),
+            if (_frequency != RecurringFrequency.biweekly) ...[
+              const SizedBox(height: 12),
+              _repeatEveryField(theme),
+            ],
             const SizedBox(height: 16),
             InkWell(
               onTap: _pickDate,
@@ -797,7 +816,7 @@ class _RecurringRuleSheetState extends ConsumerState<RecurringRuleSheet> {
                   color: cs.onSurfaceVariant,
                 ),
               ),
-            if (_frequency == RecurringFrequency.yearly)
+            if (_frequency == RecurringFrequency.yearly && _every == 1)
               Text(
                 tr(
                   'Repeats every {0}.'
@@ -1025,6 +1044,71 @@ class _RecurringRuleSheetState extends ConsumerState<RecurringRuleSheet> {
     if (c.parentId == null) return c.name;
     final parent = byId[c.parentId];
     return parent == null ? c.name : '${parent.name} › ${c.name}';
+  }
+
+  /// "Every [3] months" and, past one step, when the one after the first
+  /// lands, so a 28-day recharge or a month-end quarterly is plain to see.
+  Widget _repeatEveryField(ThemeData theme) {
+    final cs = theme.colorScheme;
+    final every = _every;
+    final after = AppDatabase.nextOccurrence(
+      _frequency,
+      _dueDate,
+      dayOfMonth: _dueDate.day,
+      monthOfYear: _dueDate.month,
+      every: every,
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                tr('Repeat every'),
+                style: theme.textTheme.bodyLarge,
+              ),
+            ),
+            const SizedBox(width: 12),
+            SizedBox(
+              width: 56,
+              child: TextField(
+                key: const Key('repeat-every'),
+                controller: _everyController,
+                keyboardType: TextInputType.number,
+                textAlign: TextAlign.center,
+                inputFormatters: [
+                  FilteringTextInputFormatter.digitsOnly,
+                  LengthLimitingTextInputFormatter(2),
+                ],
+                decoration: const InputDecoration(
+                  isDense: true,
+                  counterText: '',
+                ),
+                onChanged: (_) => setState(() {}),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Text(
+              repeatUnit(_frequency, every),
+              style: theme.textTheme.bodyLarge,
+            ),
+          ],
+        ),
+        if (every > 1)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Text(
+              tr('Then {0}, and so on.', [
+                DateFormat('d MMM yyyy').format(after),
+              ]),
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: cs.onSurfaceVariant,
+              ),
+            ),
+          ),
+      ],
+    );
   }
 
   static String _ordinalSuffix(int day) {

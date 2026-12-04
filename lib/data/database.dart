@@ -286,7 +286,7 @@ class AppDatabase extends _$AppDatabase {
       );
 
   @override
-  int get schemaVersion => 105;
+  int get schemaVersion => 106;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -983,6 +983,12 @@ class AppDatabase extends _$AppDatabase {
       if (from < 105) {
         // Dues reach PLANR by default — the switch was off for a day of beta.
         await customStatement('UPDATE settings SET share_dues_with_planr = 1');
+      }
+      if (from < 106) {
+        // A default account for new transactions (#226); Auto rules every
+        // N days, weeks, months or years (#228).
+        await _addColumnIfMissing(m, settings, settings.defaultAccountId);
+        await _addColumnIfMissing(m, recurringRules, recurringRules.repeatEvery);
       }
     },
     beforeOpen: (details) async {
@@ -2702,7 +2708,7 @@ class AppDatabase extends _$AppDatabase {
   //
   // A saved prefill for the ➕ flow (GitHub #125), always created from an
   // existing transaction — there is no separate "build one from scratch"
-  // form. Picking one from the ➕ button's choice sheet just prefills
+  // form. Picking one (on Type it, or a PC's ➕ sheet) just prefills
   // AddTransactionScreen the same way duplicating a transaction does.
 
   /// Everyday templates — a mode's own (see [TransactionTemplates.modeId])
@@ -5905,6 +5911,7 @@ class AppDatabase extends _$AppDatabase {
     required CategoryKind kind,
     required CategoryRow? category,
     required RecurringFrequency frequency,
+    int repeatEvery = 1,
     int? dayOfMonth,
     int? monthOfYear,
     Money? promoAmount,
@@ -5914,6 +5921,10 @@ class AppDatabase extends _$AppDatabase {
   }) {
     if (!amount.isPositive) {
       throw ArgumentError(tr('Amount must be positive.'));
+    }
+    // 99 is the sheet's stepper limit too (kMaxRepeatEvery).
+    if (repeatEvery < 1 || repeatEvery > 99) {
+      throw ArgumentError(tr('Repeat every 1 to 99 steps.'));
     }
     _validateForeignCurrency(foreignCurrencyCode, foreignAmount);
     if (category != null && category.kind != kind) {
@@ -6014,6 +6025,7 @@ class AppDatabase extends _$AppDatabase {
     String? note,
     required RecurringFrequency frequency,
     required DateTime startsOn,
+    int repeatEvery = 1,
     int notifyDaysBefore = 3,
     bool isEstimate = false,
     Money? promoAmount,
@@ -6051,6 +6063,7 @@ class AppDatabase extends _$AppDatabase {
       kind: kind,
       category: category,
       frequency: frequency,
+      repeatEvery: repeatEvery,
       dayOfMonth: dayOfMonth,
       monthOfYear: monthOfYear,
       promoAmount: promoAmount,
@@ -6073,6 +6086,7 @@ class AppDatabase extends _$AppDatabase {
           frequency: frequency,
           dayOfMonth: Value(dayOfMonth),
           monthOfYear: Value(monthOfYear),
+          repeatEvery: Value(repeatEvery),
           nextDueDate: DateTime(startsOn.year, startsOn.month, startsOn.day),
           notifyDaysBefore: Value(notifyDaysBefore),
           isEstimate: Value(isEstimate),
@@ -6099,6 +6113,7 @@ class AppDatabase extends _$AppDatabase {
     String? note,
     required RecurringFrequency frequency,
     required DateTime nextDueDate,
+    int repeatEvery = 1,
     int notifyDaysBefore = 3,
     bool isEstimate = false,
     Money? promoAmount,
@@ -6136,6 +6151,7 @@ class AppDatabase extends _$AppDatabase {
       kind: kind,
       category: category,
       frequency: frequency,
+      repeatEvery: repeatEvery,
       dayOfMonth: dayOfMonth,
       monthOfYear: monthOfYear,
       promoAmount: promoAmount,
@@ -6158,6 +6174,7 @@ class AppDatabase extends _$AppDatabase {
         frequency: Value(frequency),
         dayOfMonth: Value(dayOfMonth),
         monthOfYear: Value(monthOfYear),
+        repeatEvery: Value(repeatEvery),
         nextDueDate: Value(
           DateTime(nextDueDate.year, nextDueDate.month, nextDueDate.day),
         ),
@@ -6228,6 +6245,9 @@ class AppDatabase extends _$AppDatabase {
   /// rule posts on Feb 28 in a non-leap year and still on Feb 29 the next
   /// leap year, never drifting to the 28th forever.
   ///
+  /// [every] is [RecurringRules.repeatEvery]: that many steps at once —
+  /// every 3 months, every 28 days (GitHub #228).
+  ///
   /// Public so the cash-flow projection (#177) steps a rule forward exactly
   /// as it will really post.
   static DateTime nextOccurrence(
@@ -6235,26 +6255,26 @@ class AppDatabase extends _$AppDatabase {
     DateTime from, {
     int? dayOfMonth,
     int? monthOfYear,
+    int every = 1,
   }) {
+    final n = every < 1 ? 1 : every;
     switch (frequency) {
       case RecurringFrequency.daily:
-        return DateTime(from.year, from.month, from.day + 1);
+        return DateTime(from.year, from.month, from.day + n);
       case RecurringFrequency.weekly:
-        return DateTime(from.year, from.month, from.day + 7);
+        return DateTime(from.year, from.month, from.day + 7 * n);
       case RecurringFrequency.biweekly:
-        return DateTime(from.year, from.month, from.day + 14);
+        return DateTime(from.year, from.month, from.day + 14 * n);
       case RecurringFrequency.monthly:
-        var year = from.year;
-        var month = from.month + 1;
-        if (month > 12) {
-          month = 1;
-          year++;
-        }
+        // Months counted from 0, so 12 rolls into the next year.
+        final months = from.year * 12 + (from.month - 1) + n;
+        final year = months ~/ 12;
+        final month = months % 12 + 1;
         final lastDayOfMonth = DateTime(year, month + 1, 0).day;
         final day = dayOfMonth! > lastDayOfMonth ? lastDayOfMonth : dayOfMonth;
         return DateTime(year, month, day);
       case RecurringFrequency.yearly:
-        final year = from.year + 1;
+        final year = from.year + n;
         final month = monthOfYear!;
         final lastDayOfMonth = DateTime(year, month + 1, 0).day;
         final day = dayOfMonth! > lastDayOfMonth ? lastDayOfMonth : dayOfMonth;
@@ -6473,6 +6493,7 @@ class AppDatabase extends _$AppDatabase {
         rule.nextDueDate,
         dayOfMonth: rule.dayOfMonth,
         monthOfYear: rule.monthOfYear,
+        every: rule.repeatEvery,
       );
       await (update(recurringRules)..where((r) => r.id.equals(ruleId))).write(
         RecurringRulesCompanion(
@@ -6513,6 +6534,7 @@ class AppDatabase extends _$AppDatabase {
       rule.nextDueDate,
       dayOfMonth: rule.dayOfMonth,
       monthOfYear: rule.monthOfYear,
+      every: rule.repeatEvery,
     );
     await (update(recurringRules)..where((r) => r.id.equals(ruleId))).write(
       RecurringRulesCompanion(nextDueDate: Value(next)),
@@ -6621,6 +6643,7 @@ class AppDatabase extends _$AppDatabase {
               next,
               dayOfMonth: rule.dayOfMonth,
               monthOfYear: rule.monthOfYear,
+              every: rule.repeatEvery,
             );
           }
           await (update(
@@ -7726,6 +7749,29 @@ class AppDatabase extends _$AppDatabase {
     settings,
   ).write(SettingsCompanion(calendarShowsAmounts: Value(value)));
 
+  /// The account a new transaction starts on (GitHub #226), or null for
+  /// the one the newest transaction used.
+  Future<void> setDefaultAccount(int? accountId) => update(
+    settings,
+  ).write(SettingsCompanion(defaultAccountId: Value(accountId)));
+
+  /// [SettingRow.defaultAccountId] while it can still take money in or
+  /// out: not archived, deleted, a goal or a loan. Null otherwise.
+  Future<int?> defaultEntryAccountId() async {
+    final id = (await getSettings()).defaultAccountId;
+    if (id == null) return null;
+    final a = await (select(
+      accounts,
+    )..where((a) => a.id.equals(id))).getSingleOrNull();
+    if (a == null ||
+        a.isArchived ||
+        a.type == AccountType.goal ||
+        a.type == AccountType.loan) {
+      return null;
+    }
+    return id;
+  }
+
   // ── Font ──────────────────────────────────────────────────────────────────
 
   /// [percent] is clamped to the range the picker offers (80–150) so a bad
@@ -8479,6 +8525,160 @@ class AppDatabase extends _$AppDatabase {
         .write(PersonEntriesCompanion(categoryId: Value(toCategoryId)));
     return moved.length;
   });
+
+  /// Why [mergeCategory] can't merge [fromId] into [intoId], or null when it
+  /// can — so the picker only offers real choices.
+  String? categoryMergeBlocker(
+    CategoryRow from,
+    CategoryRow into, {
+    required bool fromHasChildren,
+  }) {
+    if (from.id == into.id) return tr("A category can't merge into itself.");
+    if (from.kind != into.kind) {
+      return tr('Merge money-out into money-out, and money-in into money-in.');
+    }
+    if (from.modeId != into.modeId) {
+      return tr("A mode's own categories merge only with each other.");
+    }
+    if (into.parentId == from.id) {
+      return tr("A category can't merge into one of its own subcategories.");
+    }
+    if (fromHasChildren && into.parentId != null) {
+      return tr('A category with subcategories merges only into a main '
+          'category.');
+    }
+    return null;
+  }
+
+  /// Merges category [fromId] into [intoId] (GitHub #227): everything that
+  /// used [fromId] — transactions and their split lines, people and group
+  /// entries, budgets, envelopes, reminders, Auto rules, templates,
+  /// keywords, goals, loans and modes — uses [intoId] instead, [fromId]'s
+  /// subcategories move under [intoId], and [fromId] is deleted. Where
+  /// only one of a thing may exist per category — a budget, a mode's limit
+  /// — [intoId]'s own stays and [fromId]'s goes. A budget that overflowed
+  /// into [fromId] stops overflowing (pointing it at [intoId] could break
+  /// the rules [setBudgetOverflowTarget] keeps). Covers every table with a
+  /// `references(Categories, #id)` column, like [_categoryInUseReason].
+  /// Returns how many transactions moved.
+  Future<int> mergeCategory({required int fromId, required int intoId}) =>
+      transaction(() async {
+        final from = await categoryById(fromId);
+        final into = await categoryById(intoId);
+        if (from == null || into == null) {
+          throw ArgumentError(tr('That category no longer exists.'));
+        }
+        final children = await (select(
+          categories,
+        )..where((c) => c.parentId.equals(fromId))).get();
+        final blocker = categoryMergeBlocker(
+          from,
+          into,
+          fromHasChildren: children.isNotEmpty,
+        );
+        if (blocker != null) throw ArgumentError(blocker);
+        final now = DateTime.now();
+
+        // Transactions, and those whose split lines used it.
+        final moved = <int>{
+          for (final t in await (select(
+            transactions,
+          )..where((t) => t.categoryId.equals(fromId))).get())
+            t.id,
+        };
+        await (update(transactions)
+              ..where((t) => t.categoryId.equals(fromId)))
+            .write(
+              TransactionsCompanion(
+                categoryId: Value(intoId),
+                updatedAt: Value(now),
+              ),
+            );
+        final legs = await (select(
+          transactionSplits,
+        )..where((s) => s.categoryId.equals(fromId))).get();
+        if (legs.isNotEmpty) {
+          await (update(transactionSplits)
+                ..where((s) => s.categoryId.equals(fromId)))
+              .write(TransactionSplitsCompanion(categoryId: Value(intoId)));
+          final split = {for (final s in legs) s.transactionId};
+          await (update(transactions)..where((t) => t.id.isIn(split))).write(
+            TransactionsCompanion(updatedAt: Value(now)),
+          );
+          moved.addAll(split);
+        }
+
+        // One budget per category: [intoId]'s wins.
+        final intoBudget = await (select(
+          budgets,
+        )..where((b) => b.categoryId.equals(intoId))).getSingleOrNull();
+        if (intoBudget != null) {
+          await (delete(
+            budgets,
+          )..where((b) => b.categoryId.equals(fromId))).go();
+        } else {
+          await (update(budgets)..where((b) => b.categoryId.equals(fromId)))
+              .write(BudgetsCompanion(categoryId: Value(intoId)));
+        }
+        await (update(budgets)
+              ..where((b) => b.overflowTargetCategoryId.equals(fromId)))
+            .write(const BudgetsCompanion(overflowTargetCategoryId: Value(null)));
+
+        // Unique per category (and period, or mode): move what doesn't
+        // collide with [intoId]'s own, drop what does.
+        for (final table in ['budget_alerts', 'mode_category_limits']) {
+          await customUpdate(
+            'UPDATE OR IGNORE $table SET category_id = ? WHERE category_id = ?',
+            variables: [Variable.withInt(intoId), Variable.withInt(fromId)],
+            updates: {budgetAlerts, modeCategoryLimits},
+          );
+        }
+        await (delete(
+          budgetAlerts,
+        )..where((a) => a.categoryId.equals(fromId))).go();
+        await (delete(
+          modeCategoryLimits,
+        )..where((l) => l.categoryId.equals(fromId))).go();
+        await customUpdate(
+          'UPDATE OR IGNORE mode_categories SET category_id = ? '
+          'WHERE category_id = ?',
+          variables: [Variable.withInt(intoId), Variable.withInt(fromId)],
+          updates: {modeCategories},
+        );
+        await (delete(
+          modeCategories,
+        )..where((l) => l.categoryId.equals(fromId))).go();
+
+        // Everything else just follows.
+        await (update(personEntries)..where((e) => e.categoryId.equals(fromId)))
+            .write(PersonEntriesCompanion(categoryId: Value(intoId)));
+        await (update(groupExpenses)..where((e) => e.categoryId.equals(fromId)))
+            .write(GroupExpensesCompanion(categoryId: Value(intoId)));
+        await (update(allocations)..where((a) => a.categoryId.equals(fromId)))
+            .write(AllocationsCompanion(categoryId: Value(intoId)));
+        await (update(modePlannedCosts)
+              ..where((c) => c.categoryId.equals(fromId)))
+            .write(ModePlannedCostsCompanion(categoryId: Value(intoId)));
+        await (update(reminders)..where((r) => r.categoryId.equals(fromId)))
+            .write(RemindersCompanion(categoryId: Value(intoId)));
+        await (update(recurringRules)
+              ..where((r) => r.categoryId.equals(fromId)))
+            .write(RecurringRulesCompanion(categoryId: Value(intoId)));
+        await (update(merchantRules)..where((r) => r.categoryId.equals(fromId)))
+            .write(MerchantRulesCompanion(categoryId: Value(intoId)));
+        await (update(transactionTemplates)
+              ..where((t) => t.categoryId.equals(fromId)))
+            .write(TransactionTemplatesCompanion(categoryId: Value(intoId)));
+        await (update(goalDetails)..where((g) => g.categoryId.equals(fromId)))
+            .write(GoalDetailsCompanion(categoryId: Value(intoId)));
+        await (update(loanDetails)..where((l) => l.categoryId.equals(fromId)))
+            .write(LoanDetailsCompanion(categoryId: Value(intoId)));
+        await (update(categories)..where((c) => c.parentId.equals(fromId)))
+            .write(CategoriesCompanion(parentId: Value(intoId)));
+
+        await (delete(categories)..where((c) => c.id.equals(fromId))).go();
+        return moved.length;
+      });
 
   Future<int> countTransactionsForCategory(int categoryId) async {
     final rows = await (select(

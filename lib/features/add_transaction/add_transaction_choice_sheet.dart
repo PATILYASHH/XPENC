@@ -12,10 +12,10 @@ import '../../data/providers.dart';
 import '../../core/widgets/nav_bar_inset.dart';
 import '../../core/l10n/l10n.dart';
 
-/// The ➕ button's entry point (GitHub #125): type it in a few words (GitHub
-/// #213), "start from scratch" or pick a saved template to prefill from.
-/// Opened on every tap, templates or not: gating it on templates hid Type
-/// it from anyone who had none (GitHub #216).
+/// A PC's ➕ (GitHub #125): type it in a few words (GitHub #213), "start
+/// from scratch" or pick a saved template to prefill from — the sheet, since
+/// a mouse has no double-tap. On a phone or tablet a tap on the ➕ opens Add
+/// and a double-tap opens Type it, templates included (GitHub #219).
 ///
 /// [revealFrom] is the ➕ the sheet was opened from: the page picked grows
 /// out of it, as a plain tap's does.
@@ -157,7 +157,7 @@ class _AddChoiceSheet extends ConsumerWidget {
                     color: colorForTxType(t.type),
                   ),
                   title: Text(t.name),
-                  subtitle: Text(_subtitle(t, categoryMap)),
+                  subtitle: Text(templateSubtitle(t, categoryMap)),
                   trailing: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
@@ -171,7 +171,7 @@ class _AddChoiceSheet extends ConsumerWidget {
                       IconButton(
                         icon: const AppIcon(Icons.delete_outline_rounded),
                         tooltip: tr('Delete template'),
-                        onPressed: () => _confirmDelete(context, ref, t),
+                        onPressed: () => confirmDeleteTemplate(context, ref, t),
                       ),
                     ],
                   ),
@@ -186,44 +186,49 @@ class _AddChoiceSheet extends ConsumerWidget {
     );
   }
 
-  String _subtitle(
-    TransactionTemplateRow t,
-    Map<int, CategoryRow> categoryMap,
-  ) {
-    final amount = MoneyFormat.symbol(t.amount);
-    final category = t.categoryId == null
-        ? null
-        : categoryMap[t.categoryId]?.name;
-    final label = category ?? labelForTxType(t.type);
-    return '$amount · $label';
-  }
+}
 
-  Future<void> _confirmDelete(
-    BuildContext context,
-    WidgetRef ref,
-    TransactionTemplateRow t,
-  ) async {
-    final confirmed = await showAppDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(tr('Delete "{0}"?', [t.name])),
-        content: const Tr(
-          "This only removes the template — transactions already made from "
-          "it are untouched.",
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Tr('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Tr('Delete'),
-          ),
-        ],
+/// `₹99 · Food`: a template's amount and where it goes.
+String templateSubtitle(
+  TransactionTemplateRow t,
+  Map<int, CategoryRow> categoryMap,
+) {
+  final amount = MoneyFormat.symbol(t.amount);
+  final category = t.categoryId == null
+      ? null
+      : categoryMap[t.categoryId]?.name;
+  final label = category ?? labelForTxType(t.type);
+  return '$amount · $label';
+}
+
+/// Asks, then deletes template [t]. True once it's gone.
+Future<bool> confirmDeleteTemplate(
+  BuildContext context,
+  WidgetRef ref,
+  TransactionTemplateRow t,
+) async {
+  final db = ref.read(dbProvider);
+  final confirmed = await showAppDialog<bool>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      title: Text(tr('Delete "{0}"?', [t.name])),
+      content: const Tr(
+        "This only removes the template — transactions already made from "
+        "it are untouched.",
       ),
-    );
-    if (confirmed != true) return;
-    await ref.read(dbProvider).deleteTransactionTemplate(t.id);
-  }
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(dialogContext).pop(false),
+          child: const Tr('Cancel'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.of(dialogContext).pop(true),
+          child: const Tr('Delete'),
+        ),
+      ],
+    ),
+  );
+  if (confirmed != true) return false;
+  await db.deleteTransactionTemplate(t.id);
+  return true;
 }

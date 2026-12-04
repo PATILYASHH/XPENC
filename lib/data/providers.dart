@@ -172,6 +172,12 @@ final selectedMonthProvider = StateProvider<DateTime>(
       budgetPeriodAnchorFor(DateTime.now(), ref.watch(budgetStartDayProvider)),
 );
 
+/// The day the last entry was saved for, from Add or Type it — this session
+/// only. The date sheet offers it beside Today and Yesterday, so a batch of
+/// entries for one past day is a tap each instead of a calendar hunt each
+/// (GitHub #231).
+final lastEntryDayProvider = StateProvider<DateTime?>((ref) => null);
+
 final monthTotalsProvider = StreamProvider<({Money income, Money expense})>((
   ref,
 ) {
@@ -1152,6 +1158,13 @@ final ruleTransactionsProvider =
 
 final settingsProvider = StreamProvider<SettingRow>(
   (ref) => ref.watch(dbProvider).watchSettings(),
+);
+
+/// The account picked to start every new transaction (GitHub #226), as
+/// stored: it may since have been archived or deleted, so a caller only
+/// uses it when it's still among the accounts it offers.
+final defaultAccountIdProvider = Provider<int?>(
+  (ref) => ref.watch(settingsProvider).valueOrNull?.defaultAccountId,
 );
 
 /// The theme the user picked. Falls back to [ThemeChoice.fallback] while the

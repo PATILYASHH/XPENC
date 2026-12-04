@@ -31,6 +31,7 @@ import '../../data/tables.dart';
 import '../modes/mode_detail_screen.dart' show modeSpentLabel;
 import '../modes/mode_widgets.dart';
 import '../dashboard/month_picker_sheet.dart';
+import 'duplicate_transaction.dart';
 import 'transaction_filters.dart';
 import '../../core/widgets/nav_bar_inset.dart';
 import '../persons/person_avatar.dart';
@@ -1475,7 +1476,8 @@ class _ClusterHeader extends StatelessWidget {
 // ── One transaction, one card ────────────────────────────────────────────────
 
 /// Long-press quick actions: Duplicate ("publish another one" of this
-/// transaction with today's date, GitHub #92), Save as template (GitHub
+/// transaction with today's date, GitHub #92, or on its own date, GitHub
+/// #230), Save as template (GitHub
 /// #125), Edit, Delete — the same destinations already reachable one at a
 /// time from the detail screen, just surfaced without leaving the list.
 Future<void> _openQuickActions(
@@ -1489,17 +1491,21 @@ Future<void> _openQuickActions(
   await showActionSheet<void>(
     context: context,
     title: title,
-    optionCount: tx.type.isCorrection ? 2 : 5,
+    optionCount: tx.type.isCorrection
+        ? 2
+        : offersKeepDate(tx)
+        ? 6
+        : 5,
     options: (sheetContext) => [
       // A correction is only ever deleted — see the detail screen.
       if (!tx.type.isCorrection) ...[
-        AppListTile(
-          leading: const AppIcon(Icons.content_copy_outlined),
-          title: const Tr('Duplicate'),
-          subtitle: const Tr('Add a new transaction with these details'),
-          onTap: () {
+        // Today's copy, and one on its own date when that's another day
+        // (GitHub #230).
+        ...duplicateTiles(
+          tx,
+          onPick: (keepDate) {
             Navigator.of(sheetContext).pop();
-            context.push('/add?duplicate=${tx.id}');
+            context.push(duplicateRoute(tx.id, keepDate: keepDate));
           },
         ),
         AppListTile(

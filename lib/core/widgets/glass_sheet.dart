@@ -26,23 +26,17 @@ const double kGlassSheetSide = 8;
 /// screen whose sheets would have to jump in from a narrower one.
 const double kGlassBarMaxWidth = 640;
 
-/// One tab's width in a tablet's horizontal corner bar — the bar voice add
-/// opens in (the tabs themselves are a vertical rail there; see
-/// `app_shell.dart`'s `_TabletRail`).
+/// One slot of a tablet's rail — a tab, or the ➕ (see `app_shell.dart`'s
+/// `_TabletRail`).
 const double kTabletTabExtent = 80;
 
-/// That corner bar's row — four tabs' capsule, the gap, the ➕, and the
-/// bar's inset each side.
-const double kTabletBarRowWidth =
-    kGlassBarSide * 2 + kTabletTabExtent * 4 + kGlassAddGap + kGlassBarHeight;
-
-/// The space a tablet's bar keeps from the window's foot when there's no
+/// The space a tablet's rail keeps from the window's foot when there's no
 /// home indicator: it floats, so it stands clear of the edge.
 const double kTabletBarFoot = 16;
 
 /// The space under the bar (and under a sheet): the home indicator's, or 8 —
 /// what the bar's own `SafeArea(minimum: 8)` leaves, so the two line up. A
-/// [tablet]'s corner bar ([DesktopLayout.isTablet]) floats higher
+/// [tablet]'s rail ([DesktopLayout.isTablet]) floats higher
 /// ([kTabletBarFoot]).
 double glassBarBottom(MediaQueryData media, {bool tablet = false}) =>
     math.max(tablet ? kTabletBarFoot : 8.0, media.padding.bottom);

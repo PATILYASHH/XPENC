@@ -22,7 +22,11 @@ void main() {
   setUp(() => db = AppDatabase(NativeDatabase.memory()));
   tearDown(() => db.close());
 
-  Future<void> pump(WidgetTester tester, Widget screen) async {
+  Future<void> pump(
+    WidgetTester tester,
+    Widget screen, {
+    DateTime? lastEntryDay,
+  }) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 3.0;
     addTearDown(tester.view.resetPhysicalSize);
@@ -30,7 +34,11 @@ void main() {
 
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [dbProvider.overrideWithValue(db)],
+        overrides: [
+          dbProvider.overrideWithValue(db),
+          if (lastEntryDay != null)
+            lastEntryDayProvider.overrideWith((ref) => lastEntryDay),
+        ],
         child: MaterialApp(theme: AppTheme.light, home: screen),
       ),
     );
@@ -154,6 +162,117 @@ void main() {
       labelText(tester),
       startsWith(DateFormat('d MMM ').format(DateTime.now()).toUpperCase()),
     );
+    await unmount(tester);
+  });
+  // GitHub #231: entering a batch for one past day shouldn't mean finding
+  // that day on the calendar every time.
+  testWidgets('the day last used is a pill beside Today and Yesterday', (
+    tester,
+  ) async {
+    await pump(
+      tester,
+      const AddTransactionScreen(),
+      lastEntryDay: DateTime(2020, 7, 8),
+    );
+    await tester.tap(label);
+    await tester.pumpAndSettle();
+    final pill = find.byKey(const Key('whenLastUsed'));
+    expect(pill, findsOneWidget);
+    expect(
+      find.descendant(of: pill, matching: find.text('8 Jul 2020')),
+      findsOneWidget,
+    );
+    await tester.tap(pill);
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('whenDone')));
+    await tester.pumpAndSettle();
+    expect(labelText(tester), startsWith('8 JUL 2020 '));
+    await unmount(tester);
+  });
+
+  testWidgets('no last-used pill when that day is today or yesterday', (
+    tester,
+  ) async {
+    await pump(
+      tester,
+      const AddTransactionScreen(),
+      lastEntryDay: DateTime.now().subtract(const Duration(days: 1)),
+    );
+    await tester.tap(label);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('whenLastUsed')), findsNothing);
+    await unmount(tester);
+  });
+
+  testWidgets("saving a new entry makes its day the last used; an edit "
+      "doesn't", (tester) async {
+    final cash = (await tester.runAsync(cashId))!;
+    await pump(
+      tester,
+      AddTransactionScreen(
+        initialAmount: Money.fromRupees(50),
+        initialAccountId: cash,
+        initialDate: DateTime(2020, 7, 8),
+      ),
+    );
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(AddTransactionScreen)),
+    );
+    expect(container.read(lastEntryDayProvider), isNull);
+    await tester.tap(find.widgetWithText(TextButton, 'Save'));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 150)),
+    );
+    await tester.pump();
+    expect(container.read(lastEntryDayProvider), DateTime(2020, 7, 8));
+    await unmount(tester);
+
+    final id = await tester.runAsync(() async {
+      return db.addTransaction(
+        type: TxType.expense,
+        amount: Money.fromRupees(200),
+        accountId: cash,
+        date: DateTime(2019, 1, 2, 10, 0),
+      );
+    });
+    await pump(tester, AddTransactionScreen(transactionId: id));
+    final again = ProviderScope.containerOf(
+      tester.element(find.byType(AddTransactionScreen)),
+    );
+    await tester.tap(find.widgetWithText(TextButton, 'Save'));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 150)),
+    );
+    await tester.pump();
+    expect(again.read(lastEntryDayProvider), isNull);
+    await unmount(tester);
+  });
+
+  // GitHub #230: a copy dated today, or on the source's own day.
+  testWidgets("a duplicate is dated today unless it keeps its source's date", (
+    tester,
+  ) async {
+    final id = await tester.runAsync(() async {
+      return db.addTransaction(
+        type: TxType.expense,
+        amount: Money.fromRupees(200),
+        accountId: await cashId(),
+        date: DateTime(2020, 7, 8, 15, 44),
+      );
+    });
+
+    await pump(tester, AddTransactionScreen(duplicateFromId: id));
+    expect(
+      labelText(tester),
+      startsWith(DateFormat('d MMM ').format(DateTime.now()).toUpperCase()),
+    );
+    await unmount(tester);
+
+    await pump(
+      tester,
+      AddTransactionScreen(duplicateFromId: id, duplicateKeepsDate: true),
+    );
+    expect(labelText(tester), '8 JUL 2020 3:44 PM');
     await unmount(tester);
   });
 }

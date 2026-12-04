@@ -40,6 +40,7 @@ void main() {
     amount: const Money(64900),
     accountId: 1,
     frequency: RecurringFrequency.monthly,
+    repeatEvery: 1,
     nextDueDate: DateTime(2026, 12, 5),
     notifyDaysBefore: 3,
     isActive: active,

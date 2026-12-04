@@ -1,21 +1,18 @@
 import 'dart:async';
 
-import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../core/country_features.dart';
 import '../../core/voice/speech_input.dart';
 import '../../core/voice/voice_parser.dart';
 import '../../data/providers.dart';
 import '../../data/tables.dart';
-import '../quick_entry/entry_sources.dart';
 
 /// Where voice add is: hearing, done hearing (text ready to continue
 /// with), or stopped by a problem ([VoiceAddState.error]).
 enum VoicePhase { listening, heard, error }
 
-/// Voice add while it's open — the bottom bar shows this instead of tabs.
+/// The mic on Type it while it's in use (GitHub #219).
 class VoiceAddState {
   const VoiceAddState({
     required this.phase,
@@ -50,27 +47,37 @@ class VoiceAddState {
   );
 }
 
-/// Voice add (double-tap ➕): null while closed.
-final voiceAddProvider = NotifierProvider<VoiceAddController, VoiceAddState?>(
-  VoiceAddController.new,
-);
+/// Voice add — the mic on Type it, which a double-tap on the ➕ opens
+/// listening (GitHub #219). Null while the mic is unused. It lives as long
+/// as the page does: leaving it stops the mic.
+final voiceAddProvider =
+    NotifierProvider.autoDispose<VoiceAddController, VoiceAddState?>(
+      VoiceAddController.new,
+    );
 
-class VoiceAddController extends Notifier<VoiceAddState?> {
+class VoiceAddController extends AutoDisposeNotifier<VoiceAddState?> {
+  late SpeechEngine _engine;
   StreamSubscription<SpeechEvent>? _events;
   Completer<void>? _finished;
+  var _disposed = false;
 
   @override
   VoiceAddState? build() {
-    ref.onDispose(() => _events?.cancel());
+    final engine = _engine = ref.watch(speechEngineProvider);
+    ref.onDispose(() {
+      _disposed = true;
+      // Only a mic that was ever started has anything to stop.
+      if (_events == null) return;
+      _events!.cancel();
+      unawaited(engine.cancel());
+    });
     return null;
   }
-
-  SpeechEngine get _engine => ref.read(speechEngineProvider);
 
   String get _locale =>
       voiceLocaleFor(ref.read(homeCountryProvider)) ?? 'en-IN';
 
-  /// Opens voice add and starts listening.
+  /// Starts listening afresh.
   Future<void> open() => listen(fresh: true);
 
   /// Listens (again) — after a pause, a miss or a fixed problem. [fresh]
@@ -82,6 +89,7 @@ class VoiceAddController extends Notifier<VoiceAddState?> {
       text: fresh ? '' : (state?.text ?? ''),
     );
     final result = await _engine.start(_locale);
+    if (_disposed) return;
     if (state == null) {
       // Closed while the mic was starting.
       await _engine.cancel();
@@ -100,7 +108,7 @@ class VoiceAddController extends Notifier<VoiceAddState?> {
 
   void _onEvent(SpeechEvent e) {
     final s = state;
-    if (s == null) return;
+    if (_disposed || s == null) return;
     switch (e) {
       case SpeechPartial(:final text):
         state = s.copyWith(text: text);
@@ -112,19 +120,26 @@ class VoiceAddController extends Notifier<VoiceAddState?> {
           text: text.trim().isEmpty ? s.text : text,
           level: 0,
         );
-        _finished?.complete();
+        _settled();
       case SpeechError(:final code):
         // A pause after something was heard isn't a problem — it's done.
         state = code == 'no-match' && s.text.trim().isNotEmpty
             ? s.copyWith(phase: VoicePhase.heard, level: 0)
             : s.copyWith(phase: VoicePhase.error, level: 0, error: () => code);
-        _finished?.complete();
+        _settled();
     }
   }
 
-  /// Stops listening (waiting a moment for the last words to settle),
-  /// closes voice add and hands back everything heard.
-  Future<String> finish() async {
+  /// The recognizer can end with a final result *and* an error: only the
+  /// first may complete [_finished].
+  void _settled() {
+    final done = _finished;
+    if (done != null && !done.isCompleted) done.complete();
+  }
+
+  /// Stops listening, waiting a moment for the last words to settle, and
+  /// hands back everything heard. The words stay; the mic is off.
+  Future<String> stop() async {
     if (state?.phase == VoicePhase.listening) {
       final done = _finished = Completer<void>();
       await _engine.stop();
@@ -132,13 +147,16 @@ class VoiceAddController extends Notifier<VoiceAddState?> {
         const Duration(milliseconds: 1500),
         onTimeout: () {},
       );
+      if (_disposed) return '';
+      final s = state;
+      if (s != null && s.phase == VoicePhase.listening) {
+        state = s.copyWith(phase: VoicePhase.heard, level: 0);
+      }
     }
-    final text = state?.text ?? '';
-    await close();
-    return text;
+    return state?.text ?? '';
   }
 
-  /// Closes voice add, dropping what was heard.
+  /// Puts the mic away, dropping what was heard.
   Future<void> close() async {
     _finished = null;
     state = null;
@@ -150,14 +168,7 @@ class VoiceAddController extends Notifier<VoiceAddState?> {
   Future<bool> downloadLanguage() => _engine.downloadLanguage(_locale);
 }
 
-/// The categories voice add files under — live, everyday ones.
-List<VoiceCategory> voiceCategories(WidgetRef ref) => [
-  for (final c in ref.read(categoryMapProvider).values)
-    if (!c.isArchived && c.modeId == null)
-      (id: c.id, name: c.name, income: c.kind == CategoryKind.income),
-];
-
-/// Add Transaction, filled in from [draft].
+/// Add Transaction, filled in from [draft] — typed or spoken.
 String voiceAddRoute(VoiceDraft draft) {
   String two(int n) => n.toString().padLeft(2, '0');
   final amount = draft.amount;
@@ -175,25 +186,4 @@ String voiceAddRoute(VoiceDraft draft) {
         'date': '${date.year}-${two(date.month)}-${two(date.day)}',
     },
   ).toString();
-}
-
-/// Continue: stop listening, read what was said, open Add Transaction with
-/// it filled in. Nothing heard opens a blank one.
-Future<void> continueVoiceAdd(BuildContext context, WidgetRef ref) async {
-  final router = GoRouter.of(context);
-  final text = await ref.read(voiceAddProvider.notifier).finish();
-  if (text.trim().isEmpty) {
-    router.push('/add');
-    return;
-  }
-  // The person's own category keywords and account names count when spoken
-  // too (GitHub #213).
-  final draft = parseVoiceEntry(
-    text,
-    categories: voiceCategories(ref),
-    keywords: ref.read(entryKeywordsProvider),
-    accounts: ref.read(entryAccountsProvider),
-    now: DateTime.now(),
-  );
-  router.push(voiceAddRoute(draft));
 }

@@ -8,6 +8,39 @@ Release process: see [docs/RELEASING.md](docs/RELEASING.md).
 
 ## [Unreleased]
 
+### Added
+- **A "last used" date pill** (#231). The date sheet on Add shows the day
+  your last new entry was saved for, beside Today and Yesterday, so a batch
+  of entries for one past day is one tap each. It lasts until the app
+  closes.
+- **Duplicate on the same date** (#230). A transaction from another day can
+  be duplicated onto that day as well as onto today: hold it in the list, or
+  tap Duplicate on its page, and pick.
+- **Note suggestions.** Notes you've written before sit in one row under
+  the Note field on Add, scrolled sideways: ones used in the chosen category
+  first, then your most used. Typing narrows them; a tap fills the note.
+  Notes on hidden-from-screenshots entries are never offered.
+- **A default account** (#226). Edit account → **Use for new transactions**
+  makes Add and Type it start on that account instead of the last one used.
+  If it's archived or deleted, they go back to the last used.
+- **Merge categories** (#227). A category's ⋮ menu → **Merge into…** moves
+  everything filed under it (transactions, split lines, Auto rules,
+  keywords, templates, reminders, subcategories) into another category of
+  the same kind, then removes it. Its budget moves across unless the other
+  already has one. A backup is taken first.
+- **Repeat every N** (#228). An Auto rule can repeat every 3 months, every
+  28 days, every 2 years and so on: Repeat every [N] under the frequency.
+  The sheet shows the date after the first, Stats counts it per month, and
+  a month-end day still snaps to shorter months.
+
+### Changed
+- **The ➕ opens Add with one tap** (#219). No choice sheet first. A
+  double-tap opens Type it with the keyboard up and, where voice add works,
+  the mic listening: type and the mic stops, or speak and the words fill the
+  field; Save files it either way. Your templates are on that page too (hold
+  one to edit or delete it). On a PC the ➕ still opens the sheet. Voice add
+  no longer takes over the tab bar.
+
 ### Fixed
 - **Google Play no longer hides XPENC from devices without a microphone.** Voice add's microphone permission made Play treat a microphone as required, which dropped 19 devices (some tablets and TVs) on the first 1.6.7 upload. The microphone is now marked optional, as the camera already was. The Play build of 1.6.7 is versionCode 37 for this.
 

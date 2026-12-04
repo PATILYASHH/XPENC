@@ -1116,6 +1116,12 @@ class RecurringRules extends Table {
   TextColumn get foreignCurrencyCode => text().nullable()();
   IntColumn get foreignAmount =>
       integer().nullable().map(const MoneyConverter())();
+
+  /// Every how many [frequency] steps it repeats (GitHub #228): 3 with
+  /// monthly is every quarter, 28 with daily a 28-day recharge. 1 for every
+  /// rule made before. An older [RecurringFrequency.biweekly] rule's step is
+  /// two weeks, so it counts in those.
+  IntColumn get repeatEvery => integer().withDefault(const Constant(1))();
 }
 
 /// Single-row app settings.
@@ -1586,6 +1592,11 @@ class Settings extends Table {
   BoolColumn get calendarShowsAmounts =>
       boolean().withDefault(const Constant(false))();
 
+  /// The account a new transaction starts on (GitHub #226) instead of the
+  /// one the last transaction used. Null: the last used. Not a foreign key:
+  /// an account deleted, archived or not allowed here just falls back.
+  IntColumn get defaultAccountId => integer().nullable()();
+
   /// The mode that's ON, if any — see [Modes]. At most one at a time.
   IntColumn get activeModeId => integer().nullable()();
 
@@ -1816,7 +1827,7 @@ class TagGroupTags extends Table {
 /// transaction" snapshots one existing [Transactions] row's shape (minus its
 /// date and receipt, same two fields a duplicate never carries over either —
 /// see [AddTransactionScreen]'s doc comment) so it can be picked again later
-/// from the ➕ button's choice sheet instead of retyping the same rent/
+/// from Type it (a double-tap on the ➕) instead of retyping the same rent/
 /// subscription/etc. every time.
 ///
 /// [accountId]/[toAccountId] reference live [Accounts] rows rather than

@@ -144,6 +144,7 @@ CashFlowProjection projectCashFlow({
         due,
         dayOfMonth: r.dayOfMonth ?? due.day,
         monthOfYear: r.monthOfYear ?? due.month,
+        every: r.repeatEvery,
       )
     ) {
       final onPromo = promoAmount != null && (promoLeft ?? 0) > 0;

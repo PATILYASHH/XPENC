@@ -13,6 +13,7 @@ import '../../data/currency_conversion.dart';
 import '../../data/database.dart';
 import '../../data/providers.dart';
 import '../../data/tables.dart';
+import '../auto/repeat_every.dart';
 import 'cash_flow_projection.dart';
 import 'chart_widgets.dart';
 import 'stats_sections.dart';
@@ -1302,14 +1303,22 @@ class _BudgetsBody extends ConsumerWidget {
 // ── Recurring ──────────────────────────────────────────────────────────────
 
 /// A rule's amount expressed per month, so daily coffee and a yearly
-/// insurance premium can be ranked side by side.
-Money monthlyEquivalent(Money amount, RecurringFrequency f) => switch (f) {
-  RecurringFrequency.daily => Money(amount.paise * 365 ~/ 12),
-  RecurringFrequency.weekly => Money(amount.paise * 52 ~/ 12),
-  RecurringFrequency.biweekly => Money(amount.paise * 26 ~/ 12),
-  RecurringFrequency.monthly => amount,
-  RecurringFrequency.yearly => Money(amount.paise ~/ 12),
-};
+/// insurance premium can be ranked side by side. [every] spreads a rule
+/// that skips steps (every 3 months) over the months between.
+Money monthlyEquivalent(
+  Money amount,
+  RecurringFrequency f, [
+  int every = 1,
+]) {
+  final n = every < 1 ? 1 : every;
+  return switch (f) {
+    RecurringFrequency.daily => Money(amount.paise * 365 ~/ (12 * n)),
+    RecurringFrequency.weekly => Money(amount.paise * 52 ~/ (12 * n)),
+    RecurringFrequency.biweekly => Money(amount.paise * 26 ~/ (12 * n)),
+    RecurringFrequency.monthly => Money(amount.paise ~/ n),
+    RecurringFrequency.yearly => Money(amount.paise ~/ (12 * n)),
+  };
+}
 
 typedef RecurringSummary = ({
   Money monthlyOut,
@@ -1324,7 +1333,7 @@ final recurringSummaryProvider = Provider<RecurringSummary>((ref) {
   final rows = <({RecurringRuleRow rule, Money monthly})>[];
   for (final r in rules) {
     if (!r.isActive) continue;
-    final monthly = monthlyEquivalent(r.amount, r.frequency);
+    final monthly = monthlyEquivalent(r.amount, r.frequency, r.repeatEvery);
     rows.add((rule: r, monthly: monthly));
     // A transfer rule (SIP into a goal, EMI into a loan) still leaves the
     // spending accounts every month, so it counts as committed outflow.
@@ -1353,14 +1362,6 @@ class _RecurringBody extends ConsumerWidget {
     final committed = avgIncome > 0
         ? summary.monthlyOut.paise / avgIncome
         : null;
-
-    String freq(RecurringFrequency f) => switch (f) {
-      RecurringFrequency.daily => tr('Daily'),
-      RecurringFrequency.weekly => tr('Weekly'),
-      RecurringFrequency.biweekly => tr('Every 2 weeks'),
-      RecurringFrequency.monthly => tr('Monthly'),
-      RecurringFrequency.yearly => tr('Yearly'),
-    };
 
     return _ModuleList(
       children: [
@@ -1396,7 +1397,7 @@ class _RecurringBody extends ConsumerWidget {
                 title: r.rule.name,
                 subtitle:
                     tr('{0} · next '
-                    '{1}', [freq(r.rule.frequency), DateFormat('d MMM').format(r.rule.nextDueDate)]),
+                    '{1}', [repeatLabel(r.rule.frequency, r.rule.repeatEvery), DateFormat('d MMM').format(r.rule.nextDueDate)]),
                 value: '${MoneyFormat.compact(r.monthly)}/mo',
                 valueColor:
                     r.rule.kind == CategoryKind.income &&

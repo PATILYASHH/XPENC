@@ -16,6 +16,7 @@ import 'recurring_rule_sheet.dart';
 import 'skip_occurrence.dart';
 import '../../core/widgets/nav_bar_inset.dart';
 import '../../core/l10n/l10n.dart';
+import 'repeat_every.dart';
 
 /// One Auto rule: its schedule and posting details, plus the full history of
 /// every transaction it has actually posted (matched via
@@ -265,6 +266,8 @@ class AutoRuleDetailScreen extends ConsumerWidget {
       Divider(height: 1);
 
   static String _frequencyLabel(RecurringRuleRow r) {
+    final everyN = everyNLabel(r.frequency, r.repeatEvery);
+    if (everyN != null) return everyN;
     switch (r.frequency) {
       case RecurringFrequency.daily:
         return tr('Daily');
