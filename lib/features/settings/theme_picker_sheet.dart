@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/app_colors.dart';
@@ -87,45 +88,65 @@ class ThemePickerSheet extends ConsumerWidget {
               ),
             ),
             const SizedBox(height: 10),
-            AnimatedSwitcher(
-              duration: const Duration(milliseconds: 180),
-              child: current.style.supportsModes
-                  ? SizedBox(
-                      key: const ValueKey('modes'),
-                      width: double.infinity,
-                      child: SegmentedButton<ThemeMode>(
-                        showSelectedIcon: false,
-                        segments: const [
-                          ButtonSegment(
-                            value: ThemeMode.system,
-                            icon: AppIcon(Icons.brightness_auto_rounded),
-                            label: Tr('System'),
+            AnimatedSize(
+              duration: const Duration(milliseconds: 320),
+              curve: Curves.easeOutCubic,
+              alignment: Alignment.topCenter,
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 220),
+                switchInCurve: Curves.easeOutCubic,
+                switchOutCurve: Curves.easeInCubic,
+                layoutBuilder: (current, previous) => Stack(
+                  alignment: Alignment.topCenter,
+                  children: [...previous, ?current],
+                ),
+                child: current.style.supportsModes
+                    ? SizedBox(
+                        key: const ValueKey('modes'),
+                        width: double.infinity,
+                        child: SegmentedButton<ThemeMode>(
+                          showSelectedIcon: false,
+                          segments: const [
+                            ButtonSegment(
+                              value: ThemeMode.system,
+                              icon: AppIcon(Icons.brightness_auto_rounded),
+                              label: Tr('System'),
+                            ),
+                            ButtonSegment(
+                              value: ThemeMode.light,
+                              icon: AppIcon(Icons.light_mode_rounded),
+                              label: Tr('Light'),
+                            ),
+                            ButtonSegment(
+                              value: ThemeMode.dark,
+                              icon: AppIcon(Icons.dark_mode_rounded),
+                              label: Tr('Dark'),
+                            ),
+                          ],
+                          selected: {current.mode},
+                          onSelectionChanged: (s) =>
+                              save(current.withMode(s.first)),
+                        ),
+                      )
+                    : Column(
+                        key: const ValueKey('glass-note'),
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            tr(
+                              'Glass sits on black, with the tab bar showing '
+                              'icons only. Your light/dark choice is kept for the '
+                              'other themes.',
+                            ),
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
                           ),
-                          ButtonSegment(
-                            value: ThemeMode.light,
-                            icon: AppIcon(Icons.light_mode_rounded),
-                            label: Tr('Light'),
-                          ),
-                          ButtonSegment(
-                            value: ThemeMode.dark,
-                            icon: AppIcon(Icons.dark_mode_rounded),
-                            label: Tr('Dark'),
-                          ),
+                          const SizedBox(height: 18),
+                          const _GlassSection(),
                         ],
-                        selected: {current.mode},
-                        onSelectionChanged: (s) =>
-                            save(current.withMode(s.first)),
                       ),
-                    )
-                  : Text(
-                      key: const ValueKey('glass-note'),
-                      tr('Glass sits on black, with the tab bar showing icons '
-                      'only. Your light/dark choice is kept for the other '
-                      'themes.'),
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                    ),
+              ),
             ),
           ],
         ),
@@ -315,4 +336,329 @@ class _BackdropPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_BackdropPainter old) => old.backdrop != backdrop;
+}
+
+/// Glass's own settings: what the glass is made of, and how glassy it is —
+/// from Clear to Frosted, the way iOS lets you choose. The app behind the
+/// sheet follows the slider live.
+class _GlassSection extends ConsumerWidget {
+  const _GlassSection();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final feel = ref.watch(glassFeelProvider);
+
+    void save(GlassFeel f) {
+      ref.read(dbProvider).setGlassStyle(f.storageName);
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Tr(
+          'Glass type',
+          style: theme.textTheme.titleSmall?.copyWith(
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            for (final m in GlassMaterial.values) ...[
+              if (m.index > 0) const SizedBox(width: 10),
+              Expanded(
+                child: _MaterialTile(
+                  material: m,
+                  selected: feel.material == m,
+                  onTap: () {
+                    HapticFeedback.selectionClick();
+                    save(feel.withMaterial(m));
+                  },
+                ),
+              ),
+            ],
+          ],
+        ),
+        const SizedBox(height: 20),
+        Row(
+          children: [
+            Expanded(
+              child: Tr(
+                'Glassiness',
+                style: theme.textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+            AnimatedSwitcher(
+              duration: const Duration(milliseconds: 120),
+              child: Text(
+                '${(feel.intensity * 100).round()}%',
+                key: ValueKey((feel.intensity * 100).round()),
+                style: theme.textTheme.labelLarge?.copyWith(
+                  color: cs.onSurfaceVariant,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        const _GlassPreview(),
+        const SizedBox(height: 6),
+        _GlassinessSlider(feel: feel, onSave: save),
+        const SizedBox(height: 2),
+        Tr(
+          'Clearer glass shows more of what\'s beneath it; more frosted '
+          'glass is calmer and easier to read over busy lists.',
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: cs.onSurfaceVariant,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _GlassinessSlider extends ConsumerStatefulWidget {
+  const _GlassinessSlider({required this.feel, required this.onSave});
+
+  final GlassFeel feel;
+  final ValueChanged<GlassFeel> onSave;
+
+  @override
+  ConsumerState<_GlassinessSlider> createState() => _GlassinessSliderState();
+}
+
+class _GlassinessSliderState extends ConsumerState<_GlassinessSlider> {
+  /// The last quarter-mark passed, for a tick under the finger at each.
+  int _notch = -1;
+
+  void _changed(double v) {
+    final notch = (v * 4).round();
+    if ((v * 4 - notch).abs() < 0.04 && notch != _notch) {
+      _notch = notch;
+      HapticFeedback.selectionClick();
+    }
+    ref.read(glassFeelPreviewProvider.notifier).state = widget.feel
+        .withIntensity(v);
+  }
+
+  void _ended(double v) {
+    final f = widget.feel.withIntensity(v);
+    widget.onSave(f);
+    // The live value is held until the saved one comes back round (see
+    // build), so the glass doesn't flick to the old value for a frame — and
+    // let go of regardless after a moment, should the write never land.
+    final preview = ref.read(glassFeelPreviewProvider.notifier);
+    Future<void>.delayed(const Duration(seconds: 1), () {
+      if (preview.state == f) preview.state = null;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    ref.listen(savedGlassFeelProvider, (_, saved) {
+      final preview = ref.read(glassFeelPreviewProvider.notifier);
+      if (preview.state == saved) preview.state = null;
+    });
+    final cs = Theme.of(context).colorScheme;
+    return Row(
+      children: [
+        Tooltip(
+          message: tr('Clear'),
+          child: AppIcon(
+            Icons.lens_outlined,
+            size: 18,
+            color: cs.onSurfaceVariant,
+          ),
+        ),
+        Expanded(
+          child: Slider(
+            value: widget.feel.intensity,
+            onChanged: _changed,
+            onChangeEnd: _ended,
+            semanticFormatterCallback: (v) =>
+                '${tr('Glassiness')} ${(v * 100).round()}%',
+          ),
+        ),
+        Tooltip(
+          message: tr('Frosted'),
+          child: AppIcon(
+            Icons.blur_on_rounded,
+            size: 20,
+            color: cs.onSurfaceVariant,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _MaterialTile extends StatelessWidget {
+  const _MaterialTile({
+    required this.material,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final GlassMaterial material;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final radius = BorderRadius.circular(18);
+    return PressScale(
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 260),
+        curve: Curves.easeOutCubic,
+        decoration: BoxDecoration(
+          borderRadius: radius,
+          color: selected
+              ? cs.secondary.withValues(alpha: 0.12)
+              : theme.cardTheme.color ?? cs.surface,
+          border: Border.all(
+            color: selected ? cs.secondary : cs.outline,
+            width: selected ? 1.6 : 1,
+          ),
+        ),
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            borderRadius: radius,
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      AppIcon(material.icon, size: 18, color: cs.secondary),
+                      const Spacer(),
+                      AnimatedScale(
+                        scale: selected ? 1 : 0,
+                        duration: const Duration(milliseconds: 260),
+                        curve: Curves.easeOutBack,
+                        child: AppIcon(
+                          Icons.check_circle_rounded,
+                          size: 18,
+                          color: cs.secondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    material.label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    material.description,
+                    maxLines: 3,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: cs.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A strip of colour with glass floating over it — a capsule control and a
+/// pane — so the slider's effect shows right where it's being moved.
+class _GlassPreview extends StatelessWidget {
+  const _GlassPreview();
+
+  @override
+  Widget build(BuildContext context) {
+    final radius = BorderRadius.circular(20);
+    return ClipRRect(
+      borderRadius: radius,
+      child: SizedBox(
+        height: 92,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            const CustomPaint(painter: _PreviewBackdrop()),
+            Center(
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  SizedBox(
+                    width: 120,
+                    height: 52,
+                    child: GlassPane(
+                      borderRadius: BorderRadius.circular(16),
+                      shadow: false,
+                      child: const Center(child: Text('₹ 1,240')),
+                    ),
+                  ),
+                  const SizedBox(width: 14),
+                  GlassButton(
+                    size: 52,
+                    onPressed: () {},
+                    child: const AppIcon(Icons.add_rounded, size: 26),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Bold stripes and dots behind the preview: detail for the lens to bend
+/// and the frost to soften.
+class _PreviewBackdrop extends CustomPainter {
+  const _PreviewBackdrop();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Offset.zero & size;
+    canvas.drawRect(
+      rect,
+      Paint()
+        ..shader = const LinearGradient(
+          colors: [Color(0xFF3A1C71), Color(0xFFD76D77), Color(0xFFFFAF7B)],
+        ).createShader(rect),
+    );
+    final stripe = Paint()..color = Colors.white.withValues(alpha: 0.35);
+    for (var x = -size.height; x < size.width; x += 18) {
+      canvas.drawLine(
+        Offset(x, size.height),
+        Offset(x + size.height, 0),
+        stripe..strokeWidth = 4,
+      );
+    }
+    final dots = [
+      (const Color(0xFF34C759), Offset(size.width * 0.22, size.height * 0.3)),
+      (const Color(0xFF0A84FF), Offset(size.width * 0.5, size.height * 0.75)),
+      (const Color(0xFFFFD60A), Offset(size.width * 0.78, size.height * 0.35)),
+    ];
+    for (final (c, o) in dots) {
+      canvas.drawCircle(o, 16, Paint()..color = c);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_PreviewBackdrop old) => false;
 }

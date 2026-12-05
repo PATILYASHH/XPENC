@@ -880,32 +880,79 @@ class _LiquidTabBarState extends State<_LiquidTabBar>
     );
   }
 
+  /// Where a finger dragging along the tabs holds the droplet, in tabs
+  /// (0 = the first tab's centre). Null when nobody is dragging.
+  double? _scrub;
+
+  /// The tab under a [_scrub], whose glyph lights up as the droplet passes.
+  int? get _scrubTab => _scrub?.round().clamp(0, widget.tabs.length - 1);
+
+  double _tabAt(double dx, double itemWidth, bool rtl) {
+    final n = widget.tabs.length;
+    var t = dx / itemWidth - 0.5;
+    if (rtl) t = n - 1 - t;
+    // A little give past either end, like a rubber band.
+    if (t < 0) t = -math.sqrt(-t) * 0.25;
+    if (t > n - 1) t = n - 1 + math.sqrt(t - n + 1) * 0.25;
+    return t;
+  }
+
+  void _scrubTo(double t) {
+    final before = _scrubTab;
+    setState(() => _scrub = t);
+    if (_scrubTab != before) HapticFeedback.selectionClick();
+  }
+
+  void _endScrub() {
+    final tab = _scrubTab;
+    if (tab == null) return;
+    setState(() => _scrub = null);
+    widget.onSelect(widget.tabs[tab].branch);
+  }
+
   Widget _tabs(BuildContext context, int selected) {
     return LayoutBuilder(
       builder: (context, box) {
         final itemWidth = box.maxWidth / widget.tabs.length;
-        return Stack(
-          children: [
-            if (selected >= 0)
-              _LiquidDroplet(
-                index: selected,
-                itemWidth: itemWidth,
-                color: AppSurface.of(context).tone.selected,
-              ),
-            Row(
-              children: [
-                for (var i = 0; i < widget.tabs.length; i++)
-                  Expanded(
-                    child: _LiquidTab(
-                      tab: widget.tabs[i],
-                      selected: i == selected,
-                      showLabel: widget.showLabels,
-                      onTap: () => widget.onSelect(widget.tabs[i].branch),
+        final rtl = Directionality.of(context) == ui.TextDirection.rtl;
+        final shown = _scrubTab ?? selected;
+        return GestureDetector(
+          // Drag along the bar to scrub between tabs: the droplet lifts
+          // under the finger and drops into the tab it's let go over. A
+          // hold without moving still opens the bar editor.
+          onHorizontalDragStart: (d) {
+            HapticFeedback.lightImpact();
+            _scrubTo(_tabAt(d.localPosition.dx, itemWidth, rtl));
+          },
+          onHorizontalDragUpdate: (d) =>
+              _scrubTo(_tabAt(d.localPosition.dx, itemWidth, rtl)),
+          onHorizontalDragEnd: (_) => _endScrub(),
+          onHorizontalDragCancel: _endScrub,
+          child: Stack(
+            children: [
+              if (selected >= 0 || _scrub != null)
+                _LiquidDroplet(
+                  index: selected < 0 ? 0 : selected,
+                  itemWidth: itemWidth,
+                  color: AppSurface.of(context).tone.selected,
+                  drag: _scrub,
+                  count: widget.tabs.length,
+                ),
+              Row(
+                children: [
+                  for (var i = 0; i < widget.tabs.length; i++)
+                    Expanded(
+                      child: _LiquidTab(
+                        tab: widget.tabs[i],
+                        selected: i == shown,
+                        showLabel: widget.showLabels,
+                        onTap: () => widget.onSelect(widget.tabs[i].branch),
+                      ),
                     ),
-                  ),
-              ],
-            ),
-          ],
+                ],
+              ),
+            ],
+          ),
         );
       },
     );

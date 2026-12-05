@@ -12,7 +12,8 @@ import 'glass.dart';
 import 'theme_shape.dart';
 
 export 'app_motion.dart' show AppMotion, MotionStyle;
-export 'glass.dart' show AppSurface, GlassBackdrop, GlassTone;
+export 'glass.dart'
+    show AppSurface, GlassBackdrop, GlassFeel, GlassMaterial, GlassTone;
 export 'theme_shape.dart' show SurfaceStyle;
 
 /// One UI–inspired: large rounded cards, generous spacing, big titles.
@@ -31,6 +32,7 @@ class AppTheme {
     AppFontFamily fontFamily = AppFontFamily.system,
     int fontWeightDelta = 0,
     GlassBackdrop? backdrop,
+    GlassFeel feel = GlassFeel.standard,
   }) {
     final isDark = p.brightness == Brightness.dark;
     final radius = shape.controlRadius;
@@ -38,7 +40,7 @@ class AppTheme {
     final glass = shape.isGlass;
     // Glass's background and the tone it tints every surface with.
     final wallpaper = glass ? (backdrop ?? GlassBackdrop.fallback) : null;
-    final tone = (wallpaper ?? GlassBackdrop.fallback).tone;
+    final tone = (wallpaper ?? GlassBackdrop.fallback).tone.tuned(feel);
     final weightDelta = shape.baseWeightDelta + fontWeightDelta;
     final borderSide = BorderSide(color: p.border, width: shape.borderWidth);
     // Glass sheets and dialogs open over a blurred page (see
@@ -108,7 +110,11 @@ class AppTheme {
 
     final theme = base.copyWith(
       extensions: [
-        AppSurface(style: shape.surfaceStyle, backdrop: wallpaper),
+        AppSurface(
+          style: shape.surfaceStyle,
+          backdrop: wallpaper,
+          feel: glass ? feel : GlassFeel.standard,
+        ),
         ThemeShapeScope(shape),
       ],
       // Each platform keeps the SDK's own default transition — Glass only

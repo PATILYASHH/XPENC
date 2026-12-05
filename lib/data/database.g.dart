@@ -12477,6 +12477,17 @@ class $SettingsTable extends Settings
     ),
     defaultValue: const Constant(false),
   );
+  static const VerificationMeta _glassStyleMeta = const VerificationMeta(
+    'glassStyle',
+  );
+  @override
+  late final GeneratedColumn<String> glassStyle = GeneratedColumn<String>(
+    'glass_style',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _activeModeIdMeta = const VerificationMeta(
     'activeModeId',
   );
@@ -12602,6 +12613,7 @@ class $SettingsTable extends Settings
     calendarShowsAmounts,
     defaultAccountId,
     addShowsAllFields,
+    glassStyle,
     activeModeId,
     showRunningBalance,
     shareFormat,
@@ -13278,6 +13290,12 @@ class $SettingsTable extends Settings
         ),
       );
     }
+    if (data.containsKey('glass_style')) {
+      context.handle(
+        _glassStyleMeta,
+        glassStyle.isAcceptableOrUnknown(data['glass_style']!, _glassStyleMeta),
+      );
+    }
     if (data.containsKey('active_mode_id')) {
       context.handle(
         _activeModeIdMeta,
@@ -13678,6 +13696,10 @@ class $SettingsTable extends Settings
         DriftSqlType.bool,
         data['${effectivePrefix}add_shows_all_fields'],
       )!,
+      glassStyle: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}glass_style'],
+      ),
       activeModeId: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}active_mode_id'],
@@ -14165,6 +14187,11 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
   /// that section. Off by default: the short form is quicker to fill.
   final bool addShowsAllFields;
 
+  /// The Glass theme's material and glassiness — a `GlassFeel.storageName`
+  /// (`liquid:50`, `glassmorphism:70`). Null: Liquid Glass at 50%. Unknown
+  /// values degrade to that on read, same convention as [themeName].
+  final String? glassStyle;
+
   /// The mode that's ON, if any — see [Modes]. At most one at a time.
   final int? activeModeId;
 
@@ -14264,6 +14291,7 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
     required this.calendarShowsAmounts,
     this.defaultAccountId,
     required this.addShowsAllFields,
+    this.glassStyle,
     this.activeModeId,
     required this.showRunningBalance,
     required this.shareFormat,
@@ -14461,6 +14489,9 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
       map['default_account_id'] = Variable<int>(defaultAccountId);
     }
     map['add_shows_all_fields'] = Variable<bool>(addShowsAllFields);
+    if (!nullToAbsent || glassStyle != null) {
+      map['glass_style'] = Variable<String>(glassStyle);
+    }
     if (!nullToAbsent || activeModeId != null) {
       map['active_mode_id'] = Variable<int>(activeModeId);
     }
@@ -14611,6 +14642,9 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
           ? const Value.absent()
           : Value(defaultAccountId),
       addShowsAllFields: Value(addShowsAllFields),
+      glassStyle: glassStyle == null && nullToAbsent
+          ? const Value.absent()
+          : Value(glassStyle),
       activeModeId: activeModeId == null && nullToAbsent
           ? const Value.absent()
           : Value(activeModeId),
@@ -14780,6 +14814,7 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
       ),
       defaultAccountId: serializer.fromJson<int?>(json['defaultAccountId']),
       addShowsAllFields: serializer.fromJson<bool>(json['addShowsAllFields']),
+      glassStyle: serializer.fromJson<String?>(json['glassStyle']),
       activeModeId: serializer.fromJson<int?>(json['activeModeId']),
       showRunningBalance: serializer.fromJson<bool>(json['showRunningBalance']),
       shareFormat: $SettingsTable.$convertershareFormat.fromJson(
@@ -14923,6 +14958,7 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
       'calendarShowsAmounts': serializer.toJson<bool>(calendarShowsAmounts),
       'defaultAccountId': serializer.toJson<int?>(defaultAccountId),
       'addShowsAllFields': serializer.toJson<bool>(addShowsAllFields),
+      'glassStyle': serializer.toJson<String?>(glassStyle),
       'activeModeId': serializer.toJson<int?>(activeModeId),
       'showRunningBalance': serializer.toJson<bool>(showRunningBalance),
       'shareFormat': serializer.toJson<String>(
@@ -15020,6 +15056,7 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
     bool? calendarShowsAmounts,
     Value<int?> defaultAccountId = const Value.absent(),
     bool? addShowsAllFields,
+    Value<String?> glassStyle = const Value.absent(),
     Value<int?> activeModeId = const Value.absent(),
     bool? showRunningBalance,
     ShareFormat? shareFormat,
@@ -15140,6 +15177,7 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
         ? defaultAccountId.value
         : this.defaultAccountId,
     addShowsAllFields: addShowsAllFields ?? this.addShowsAllFields,
+    glassStyle: glassStyle.present ? glassStyle.value : this.glassStyle,
     activeModeId: activeModeId.present ? activeModeId.value : this.activeModeId,
     showRunningBalance: showRunningBalance ?? this.showRunningBalance,
     shareFormat: shareFormat ?? this.shareFormat,
@@ -15388,6 +15426,9 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
       addShowsAllFields: data.addShowsAllFields.present
           ? data.addShowsAllFields.value
           : this.addShowsAllFields,
+      glassStyle: data.glassStyle.present
+          ? data.glassStyle.value
+          : this.glassStyle,
       activeModeId: data.activeModeId.present
           ? data.activeModeId.value
           : this.activeModeId,
@@ -15495,6 +15536,7 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
           ..write('calendarShowsAmounts: $calendarShowsAmounts, ')
           ..write('defaultAccountId: $defaultAccountId, ')
           ..write('addShowsAllFields: $addShowsAllFields, ')
+          ..write('glassStyle: $glassStyle, ')
           ..write('activeModeId: $activeModeId, ')
           ..write('showRunningBalance: $showRunningBalance, ')
           ..write('shareFormat: $shareFormat')
@@ -15592,6 +15634,7 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
     calendarShowsAmounts,
     defaultAccountId,
     addShowsAllFields,
+    glassStyle,
     activeModeId,
     showRunningBalance,
     shareFormat,
@@ -15691,6 +15734,7 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
           other.calendarShowsAmounts == this.calendarShowsAmounts &&
           other.defaultAccountId == this.defaultAccountId &&
           other.addShowsAllFields == this.addShowsAllFields &&
+          other.glassStyle == this.glassStyle &&
           other.activeModeId == this.activeModeId &&
           other.showRunningBalance == this.showRunningBalance &&
           other.shareFormat == this.shareFormat);
@@ -15785,6 +15829,7 @@ class SettingsCompanion extends UpdateCompanion<SettingRow> {
   final Value<bool> calendarShowsAmounts;
   final Value<int?> defaultAccountId;
   final Value<bool> addShowsAllFields;
+  final Value<String?> glassStyle;
   final Value<int?> activeModeId;
   final Value<bool> showRunningBalance;
   final Value<ShareFormat> shareFormat;
@@ -15877,6 +15922,7 @@ class SettingsCompanion extends UpdateCompanion<SettingRow> {
     this.calendarShowsAmounts = const Value.absent(),
     this.defaultAccountId = const Value.absent(),
     this.addShowsAllFields = const Value.absent(),
+    this.glassStyle = const Value.absent(),
     this.activeModeId = const Value.absent(),
     this.showRunningBalance = const Value.absent(),
     this.shareFormat = const Value.absent(),
@@ -15970,6 +16016,7 @@ class SettingsCompanion extends UpdateCompanion<SettingRow> {
     this.calendarShowsAmounts = const Value.absent(),
     this.defaultAccountId = const Value.absent(),
     this.addShowsAllFields = const Value.absent(),
+    this.glassStyle = const Value.absent(),
     this.activeModeId = const Value.absent(),
     this.showRunningBalance = const Value.absent(),
     this.shareFormat = const Value.absent(),
@@ -16063,6 +16110,7 @@ class SettingsCompanion extends UpdateCompanion<SettingRow> {
     Expression<bool>? calendarShowsAmounts,
     Expression<int>? defaultAccountId,
     Expression<bool>? addShowsAllFields,
+    Expression<String>? glassStyle,
     Expression<int>? activeModeId,
     Expression<bool>? showRunningBalance,
     Expression<String>? shareFormat,
@@ -16184,6 +16232,7 @@ class SettingsCompanion extends UpdateCompanion<SettingRow> {
         'calendar_shows_amounts': calendarShowsAmounts,
       if (defaultAccountId != null) 'default_account_id': defaultAccountId,
       if (addShowsAllFields != null) 'add_shows_all_fields': addShowsAllFields,
+      if (glassStyle != null) 'glass_style': glassStyle,
       if (activeModeId != null) 'active_mode_id': activeModeId,
       if (showRunningBalance != null)
         'show_running_balance': showRunningBalance,
@@ -16280,6 +16329,7 @@ class SettingsCompanion extends UpdateCompanion<SettingRow> {
     Value<bool>? calendarShowsAmounts,
     Value<int?>? defaultAccountId,
     Value<bool>? addShowsAllFields,
+    Value<String?>? glassStyle,
     Value<int?>? activeModeId,
     Value<bool>? showRunningBalance,
     Value<ShareFormat>? shareFormat,
@@ -16389,6 +16439,7 @@ class SettingsCompanion extends UpdateCompanion<SettingRow> {
       calendarShowsAmounts: calendarShowsAmounts ?? this.calendarShowsAmounts,
       defaultAccountId: defaultAccountId ?? this.defaultAccountId,
       addShowsAllFields: addShowsAllFields ?? this.addShowsAllFields,
+      glassStyle: glassStyle ?? this.glassStyle,
       activeModeId: activeModeId ?? this.activeModeId,
       showRunningBalance: showRunningBalance ?? this.showRunningBalance,
       shareFormat: shareFormat ?? this.shareFormat,
@@ -16724,6 +16775,9 @@ class SettingsCompanion extends UpdateCompanion<SettingRow> {
     if (addShowsAllFields.present) {
       map['add_shows_all_fields'] = Variable<bool>(addShowsAllFields.value);
     }
+    if (glassStyle.present) {
+      map['glass_style'] = Variable<String>(glassStyle.value);
+    }
     if (activeModeId.present) {
       map['active_mode_id'] = Variable<int>(activeModeId.value);
     }
@@ -16833,6 +16887,7 @@ class SettingsCompanion extends UpdateCompanion<SettingRow> {
           ..write('calendarShowsAmounts: $calendarShowsAmounts, ')
           ..write('defaultAccountId: $defaultAccountId, ')
           ..write('addShowsAllFields: $addShowsAllFields, ')
+          ..write('glassStyle: $glassStyle, ')
           ..write('activeModeId: $activeModeId, ')
           ..write('showRunningBalance: $showRunningBalance, ')
           ..write('shareFormat: $shareFormat')
@@ -45010,6 +45065,7 @@ typedef $$SettingsTableCreateCompanionBuilder =
       Value<bool> calendarShowsAmounts,
       Value<int?> defaultAccountId,
       Value<bool> addShowsAllFields,
+      Value<String?> glassStyle,
       Value<int?> activeModeId,
       Value<bool> showRunningBalance,
       Value<ShareFormat> shareFormat,
@@ -45104,6 +45160,7 @@ typedef $$SettingsTableUpdateCompanionBuilder =
       Value<bool> calendarShowsAmounts,
       Value<int?> defaultAccountId,
       Value<bool> addShowsAllFields,
+      Value<String?> glassStyle,
       Value<int?> activeModeId,
       Value<bool> showRunningBalance,
       Value<ShareFormat> shareFormat,
@@ -45599,6 +45656,11 @@ class $$SettingsTableFilterComposer
     builder: (column) => ColumnFilters(column),
   );
 
+  ColumnFilters<String> get glassStyle => $composableBuilder(
+    column: $table.glassStyle,
+    builder: (column) => ColumnFilters(column),
+  );
+
   ColumnFilters<int> get activeModeId => $composableBuilder(
     column: $table.activeModeId,
     builder: (column) => ColumnFilters(column),
@@ -46083,6 +46145,11 @@ class $$SettingsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get glassStyle => $composableBuilder(
+    column: $table.glassStyle,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<int> get activeModeId => $composableBuilder(
     column: $table.activeModeId,
     builder: (column) => ColumnOrderings(column),
@@ -46552,6 +46619,11 @@ class $$SettingsTableAnnotationComposer
     builder: (column) => column,
   );
 
+  GeneratedColumn<String> get glassStyle => $composableBuilder(
+    column: $table.glassStyle,
+    builder: (column) => column,
+  );
+
   GeneratedColumn<int> get activeModeId => $composableBuilder(
     column: $table.activeModeId,
     builder: (column) => column,
@@ -46712,6 +46784,7 @@ class $$SettingsTableTableManager
                 Value<bool> calendarShowsAmounts = const Value.absent(),
                 Value<int?> defaultAccountId = const Value.absent(),
                 Value<bool> addShowsAllFields = const Value.absent(),
+                Value<String?> glassStyle = const Value.absent(),
                 Value<int?> activeModeId = const Value.absent(),
                 Value<bool> showRunningBalance = const Value.absent(),
                 Value<ShareFormat> shareFormat = const Value.absent(),
@@ -46804,6 +46877,7 @@ class $$SettingsTableTableManager
                 calendarShowsAmounts: calendarShowsAmounts,
                 defaultAccountId: defaultAccountId,
                 addShowsAllFields: addShowsAllFields,
+                glassStyle: glassStyle,
                 activeModeId: activeModeId,
                 showRunningBalance: showRunningBalance,
                 shareFormat: shareFormat,
@@ -46902,6 +46976,7 @@ class $$SettingsTableTableManager
                 Value<bool> calendarShowsAmounts = const Value.absent(),
                 Value<int?> defaultAccountId = const Value.absent(),
                 Value<bool> addShowsAllFields = const Value.absent(),
+                Value<String?> glassStyle = const Value.absent(),
                 Value<int?> activeModeId = const Value.absent(),
                 Value<bool> showRunningBalance = const Value.absent(),
                 Value<ShareFormat> shareFormat = const Value.absent(),
@@ -46994,6 +47069,7 @@ class $$SettingsTableTableManager
                 calendarShowsAmounts: calendarShowsAmounts,
                 defaultAccountId: defaultAccountId,
                 addShowsAllFields: addShowsAllFields,
+                glassStyle: glassStyle,
                 activeModeId: activeModeId,
                 showRunningBalance: showRunningBalance,
                 shareFormat: shareFormat,

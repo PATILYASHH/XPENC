@@ -289,7 +289,7 @@ class AppDatabase extends _$AppDatabase {
       );
 
   @override
-  int get schemaVersion => 109;
+  int get schemaVersion => 110;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -1010,6 +1010,10 @@ class AppDatabase extends _$AppDatabase {
         await m.createTable(investmentGroups);
         await m.createTable(holdings);
         await m.createTable(holdingEvents);
+      }
+      if (from < 110) {
+        // Glass: Liquid Glass or Glassmorphism, and how glassy.
+        await _addColumnIfMissing(m, settings, settings.glassStyle);
       }
     },
     beforeOpen: (details) async {
@@ -7907,6 +7911,11 @@ class AppDatabase extends _$AppDatabase {
     settings,
   ).write(SettingsCompanion(addShowsAllFields: Value(value)));
 
+  /// [name] must be a `GlassFeel.storageName`. Unknown values are tolerated
+  /// on read — same convention as [setThemeName].
+  Future<void> setGlassStyle(String name) =>
+      update(settings).write(SettingsCompanion(glassStyle: Value(name)));
+
   /// [SettingRow.defaultAccountId] while it can still take money in or
   /// out: not archived, deleted, a goal or a loan. Null otherwise.
   Future<int?> defaultEntryAccountId() async {
@@ -9659,6 +9668,7 @@ class AppDatabase extends _$AppDatabase {
     // importing a null hash over it.
     final localSettings = await select(settings).getSingleOrNull();
     final localTheme = localSettings?.themeName;
+    final localGlassStyle = localSettings?.glassStyle;
     final localPasscodeHash = localSettings?.passcodeHash;
     final localPasscodeSalt = localSettings?.passcodeSalt;
     // The lock screen takes exactly this many digits, so another phone's
@@ -9824,6 +9834,7 @@ class AppDatabase extends _$AppDatabase {
         await update(settings).write(
           SettingsCompanion(
             themeName: Value(localTheme),
+            glassStyle: Value(localGlassStyle),
             passcodeHash: Value(localPasscodeHash),
             passcodeSalt: Value(localPasscodeSalt),
             passcodeLength: Value(localPasscodeLength),

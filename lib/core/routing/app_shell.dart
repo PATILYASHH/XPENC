@@ -1460,16 +1460,26 @@ const _glassIcons = <int, (IconData, IconData)>{
   8: (CupertinoIcons.bag, CupertinoIcons.bag_fill),
 };
 
-/// The selected-tab droplet. It glides to the new tab on a spring that runs
-/// a hair past it and settles back — a little bounce, like the icons' — and
-/// stretches in flight, the way a drop of liquid elongates as it moves, then
-/// settles round.
+/// The selected-tab droplet — a lens of glass that *is* the selection.
+///
+/// It moves on real spring physics, not a fixed-length tween: a second tap
+/// mid-flight retargets it with the speed it already has, so it never
+/// stops dead to start over. Its stretch comes from that speed — a drop of
+/// liquid elongating as it moves and thinning to keep its volume — so a
+/// long jump stretches more than a short one and it lands round.
+///
+/// [drag] is where a finger dragging along the bar holds it (in tabs): the
+/// droplet follows on a tight spring, lifted — it swells into a clear,
+/// lensed bubble under the finger, the way iOS's tab bar lets you scrub
+/// between tabs — and drops back into the bar on release.
 class _LiquidDroplet extends StatefulWidget {
   const _LiquidDroplet({
     required this.index,
     required this.itemWidth,
     required this.color,
     this.vertical = false,
+    this.drag,
+    this.count,
   });
 
   final int index;
@@ -1481,98 +1491,137 @@ class _LiquidDroplet extends StatefulWidget {
   /// Gliding up and down a tablet's rail rather than along a bar.
   final bool vertical;
 
+  /// Fractional tab position under a dragging finger; null when no drag.
+  final double? drag;
+
+  /// How many tabs: lets a right-to-left bar mirror the droplet onto the
+  /// tab its Row actually lays out there.
+  final int? count;
+
   @override
   State<_LiquidDroplet> createState() => _LiquidDropletState();
 }
 
 class _LiquidDropletState extends State<_LiquidDroplet>
-    with SingleTickerProviderStateMixin {
-  late final _controller = AnimationController(
+    with TickerProviderStateMixin {
+  /// Glide between tabs: about 5% past the new tab, at rest by ~0.45 s.
+  static const _glide = AppSpring(0.36, 0.68);
+
+  late final _pos = AnimationController.unbounded(
     vsync: this,
-    duration: const Duration(milliseconds: 420),
-    value: 1,
+    value: widget.index.toDouble(),
   );
-  late double _from = widget.index.toDouble();
-  late double _to = widget.index.toDouble();
+
+  /// 0 resting in the bar, 1 lifted under a finger.
+  late final _lift = AnimationController.unbounded(vsync: this, value: 0);
+
+  void _goTo(double target, AppSpring spring) {
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _pos.value = target;
+      return;
+    }
+    _pos.animateWith(spring.simulation(_pos.value, target, _pos.velocity));
+  }
+
+  void _setLift(bool up) {
+    final target = up ? 1.0 : 0.0;
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _lift.value = target;
+      return;
+    }
+    _lift.animateWith(
+      (up ? AppSpring.snappy : AppSpring.bouncy).simulation(
+        _lift.value,
+        target,
+        _lift.velocity,
+      ),
+    );
+  }
 
   @override
   void didUpdateWidget(_LiquidDroplet old) {
     super.didUpdateWidget(old);
-    if (old.index != widget.index) {
-      // Start from wherever the droplet is now, even mid-flight.
-      _from = _position;
-      _to = widget.index.toDouble();
-      _controller.forward(from: 0);
+    final drag = widget.drag;
+    if (drag != null) {
+      _goTo(drag, AppSpring.interactive);
+    } else if (old.index != widget.index || old.drag != null) {
+      // From wherever it is now, with the speed it has — even mid-flight.
+      _goTo(widget.index.toDouble(), _glide);
     }
+    if ((drag != null) != (old.drag != null)) _setLift(drag != null);
   }
-
-  double get _t => const _DropletSpring().transform(_controller.value);
-  double get _position => _from + (_to - _from) * _t;
 
   @override
   void dispose() {
-    _controller.dispose();
+    _pos.dispose();
+    _lift.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
+    final rtl =
+        !widget.vertical &&
+        widget.count != null &&
+        Directionality.of(context) == ui.TextDirection.rtl;
     return AnimatedBuilder(
-      animation: _controller,
+      animation: Listenable.merge([_pos, _lift]),
       builder: (context, child) {
         final w = widget.itemWidth;
-        // Stretch peaks mid-flight and scales with how far it travels.
-        final distance = (_to - _from).abs().clamp(0.0, 1.5);
-        final stretch =
-            1 + 0.22 * distance * math.sin(math.pi * _controller.value);
-        final width = (w - 8) * stretch;
-        final centre = _position * w + w / 2;
+        final lift = _lift.value;
+        // Stretch from speed (tabs per second): a quick hop pulls it long,
+        // and it thins as it stretches, as a drop of liquid keeps its volume.
+        final speed = _pos.isAnimating ? _pos.velocity.abs() : 0.0;
+        final stretch = 1 + (speed * 0.05).clamp(0.0, 0.32);
+        final thin = 1 / math.sqrt(stretch);
+        final swell = 1 + 0.12 * lift;
+        final length = (w - 8) * stretch * swell;
+        final position = rtl ? widget.count! - 1 - _pos.value : _pos.value;
+        final centre = position * w + w / 2;
+        // Inset across the bar: 4 at rest, thinner in flight, out to the
+        // bar's edge when lifted.
+        final inset = (4 + 6 * (1 - thin)) * (1 - lift) + 1 * lift;
+        final pane = child!;
         if (widget.vertical) {
           return Positioned(
-            top: centre - width / 2,
-            left: 4,
-            right: 4,
-            height: width,
-            child: child!,
+            top: centre - length / 2,
+            left: inset,
+            right: inset,
+            height: length,
+            child: pane,
           );
         }
         return Positioned(
-          left: centre - width / 2,
-          top: 4,
-          bottom: 4,
-          width: width,
-          child: child!,
+          left: centre - length / 2,
+          top: inset,
+          bottom: inset,
+          width: length,
+          child: pane,
         );
       },
-      child: LiquidGlass(
-        frost: widget.color,
-        backdrop: false,
-        shadow: false,
-        child: const SizedBox.expand(),
+      child: AnimatedBuilder(
+        animation: _lift,
+        builder: (context, _) {
+          final lifted = _lift.value.clamp(0.0, 1.0) > 0.05;
+          // Lifted, it turns into a clear lens that bends the tabs beneath
+          // it; resting, a quiet frosted droplet with no backdrop pass.
+          return LiquidGlass(
+            frost: Color.lerp(
+              widget.color,
+              widget.color.withValues(alpha: widget.color.a * 0.4),
+              _lift.value.clamp(0.0, 1.0),
+            ),
+            backdrop: lifted,
+            blur: 0,
+            refraction: 14,
+            shadow: lifted,
+            pressed: lifted,
+            child: const SizedBox.expand(),
+          );
+        },
       ),
     );
   }
-}
-
-/// The droplet's glide: about 5% past the new tab, at rest by 0.42 s.
-class _DropletSpring extends Curve {
-  const _DropletSpring();
-
-  static final _spring = SpringSimulation(
-    SpringDescription.withDampingRatio(mass: 1, stiffness: 300, ratio: 0.68),
-    0,
-    1,
-    0,
-  );
-
-  static const double seconds = 0.42;
-
-  @override
-  double transformInternal(double t) => _spring.x(t * seconds);
-
-  // Lands exactly on the tab at the end, whatever the spring's tail.
-  @override
-  double transform(double t) => t >= 1 ? 1 : transformInternal(t);
 }
 
 class _LiquidTab extends StatefulWidget {

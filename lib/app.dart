@@ -521,6 +521,7 @@ class _XpencAppState extends ConsumerState<XpencApp>
     final glassBackdrop = choice.style.shape.isGlass
         ? ThemeChoice.glassBackdrop
         : null;
+    final glassFeel = ref.watch(glassFeelProvider);
     final fontFamily = ref.watch(fontFamilyProvider);
     final fontWeightDelta = ref.watch(fontWeightDeltaProvider);
     final fontScalePercent = ref.watch(fontScalePercentProvider);
@@ -599,6 +600,7 @@ class _XpencAppState extends ConsumerState<XpencApp>
         fontFamily: fontFamily,
         fontWeightDelta: fontWeightDelta,
         backdrop: glassBackdrop,
+        feel: glassFeel,
       ),
       darkTheme: AppTheme.of(
         glassBackdrop?.palette ?? choice.style.darkPalette,
@@ -606,6 +608,7 @@ class _XpencAppState extends ConsumerState<XpencApp>
         fontFamily: fontFamily,
         fontWeightDelta: fontWeightDelta,
         backdrop: glassBackdrop,
+        feel: glassFeel,
       ),
       themeMode: choice.effectiveMode,
       // Glass scrolls like iOS: rubber-band bounce, no Android stretch glow.

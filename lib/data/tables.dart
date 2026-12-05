@@ -1609,6 +1609,11 @@ class Settings extends Table {
   BoolColumn get addShowsAllFields =>
       boolean().withDefault(const Constant(false))();
 
+  /// The Glass theme's material and glassiness — a `GlassFeel.storageName`
+  /// (`liquid:50`, `glassmorphism:70`). Null: Liquid Glass at 50%. Unknown
+  /// values degrade to that on read, same convention as [themeName].
+  TextColumn get glassStyle => text().nullable()();
+
   /// The mode that's ON, if any — see [Modes]. At most one at a time.
   IntColumn get activeModeId => integer().nullable()();
 

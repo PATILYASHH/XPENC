@@ -44,6 +44,7 @@ void main() {
     String location, {
     Size size = const Size(360, 780),
     bool frame = false,
+    GlassFeel feel = GlassFeel.standard,
   }) async {
     tester.view.physicalSize = size * 3;
     tester.view.devicePixelRatio = 3.0;
@@ -57,6 +58,7 @@ void main() {
             GlassBackdrop.black.palette,
             ThemeStyle.glass.shape,
             backdrop: GlassBackdrop.black,
+            feel: feel,
           ),
           routerConfig: appRouter,
           // As the app mounts it: the frame decides the layout.
@@ -103,11 +105,14 @@ void main() {
     (w) => w is LiquidGlass && w.shadow && w.child is SizedBox,
   );
 
+  /// A glass button's scale as drawn — it rides a spring, so this reads
+  /// the transition's current value rather than a target.
   double scaleOf(WidgetTester tester, Finder of) => tester
-      .widget<AnimatedScale>(
-        find.ancestor(of: of, matching: find.byType(AnimatedScale)).first,
+      .widget<ScaleTransition>(
+        find.ancestor(of: of, matching: find.byType(ScaleTransition)).first,
       )
-      .scale;
+      .scale
+      .value;
 
   /// A tab icon's scale as drawn — it rides a spring ([SpringBounce]), not
   /// an implicit animation with a target to read.
@@ -147,28 +152,77 @@ void main() {
     await unmount(tester);
   });
 
-  testWidgets('the ➕ dips the moment a finger lands on it', (tester) async {
+  Finder plusGlass() => find.descendant(
+    of: find
+        .byWidgetPredicate((w) => w is GlassButton && w.semanticLabel == 'Add')
+        .first,
+    matching: find.byType(LiquidGlass),
+  );
+
+  testWidgets('Liquid Glass: the ➕ swells the moment a finger lands on it', (
+    tester,
+  ) async {
     await pumpShell(tester, '/transactions');
-    // The ➕ itself — its long press (the quick-actions ring) wraps it.
-    final add = find.byWidgetPredicate(
-      (w) => w is GlassButton && w.semanticLabel == 'Add',
-    );
-    final plus = find.descendant(
-      of: add.first,
-      matching: find.byType(LiquidGlass),
-    );
+    final plus = plusGlass();
     expect(scaleOf(tester, plus), 1);
 
-    // One frame after touch-down — no press timeout to wait out.
+    // A frame after touch-down — no press timeout to wait out.
     final gesture = await tester.startGesture(tester.getCenter(plus));
     await tester.pump();
-    expect(scaleOf(tester, plus), lessThan(1));
+    await tester.pump(const Duration(milliseconds: 32));
+    expect(scaleOf(tester, plus), greaterThan(1));
 
-    // Sliding off cancels the tap; the button comes back up.
+    // Sliding off cancels the tap; the button springs back to rest.
     await gesture.moveBy(const Offset(0, -300));
     await gesture.cancel();
-    await tester.pump();
+    await settle(tester);
+    expect(scaleOf(tester, plus), closeTo(1, 0.002));
+    await unmount(tester);
+  });
+
+  testWidgets('Glassmorphism: the ➕ dips the moment a finger lands on it', (
+    tester,
+  ) async {
+    await pumpShell(
+      tester,
+      '/transactions',
+      feel: const GlassFeel(GlassMaterial.glassmorphism, 0.5),
+    );
+    final plus = plusGlass();
     expect(scaleOf(tester, plus), 1);
+
+    final gesture = await tester.startGesture(tester.getCenter(plus));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 32));
+    expect(scaleOf(tester, plus), lessThan(1));
+
+    await gesture.moveBy(const Offset(0, -300));
+    await gesture.cancel();
+    await settle(tester);
+    expect(scaleOf(tester, plus), closeTo(1, 0.002));
+    await unmount(tester);
+  });
+
+  testWidgets('dragging along the tab bar scrubs the droplet to a tab', (
+    tester,
+  ) async {
+    await pumpShell(tester, '/transactions');
+    // The 24-pt glyphs are the tab bar's; the page has smaller ones.
+    Finder tabIcon(IconData icon) => find.byWidgetPredicate(
+      (w) => w is Icon && w.icon == icon && w.size == 24,
+    );
+    final from = tester.getCenter(tabIcon(CupertinoIcons.doc_text_fill));
+    final to = tester.getCenter(tabIcon(CupertinoIcons.person_2));
+    final gesture = await tester.startGesture(from);
+    await tester.pump();
+    for (var i = 1; i <= 8; i++) {
+      await gesture.moveTo(Offset.lerp(from, to, i / 8)!);
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    await gesture.up();
+    await settle(tester);
+    // Let go over People: it's the selected tab now.
+    expect(tabIcon(CupertinoIcons.person_2_fill), findsOneWidget);
     await unmount(tester);
   });
 

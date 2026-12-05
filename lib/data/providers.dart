@@ -11,6 +11,7 @@ import '../core/platform/platform_features.dart';
 import '../core/routing/quick_actions.dart';
 import '../core/security/unlock_method.dart';
 import '../core/theme/font_options.dart';
+import '../core/theme/glass.dart' show GlassFeel;
 import '../core/theme/theme_preset.dart';
 import '../core/country_features.dart';
 import '../features/calculators/calculator_kind.dart' show indiaToolsFor;
@@ -1179,6 +1180,22 @@ final addShowsAllFieldsProvider = Provider<bool?>(
 final themeChoiceProvider = Provider<ThemeChoice>((ref) {
   final name = ref.watch(settingsProvider).valueOrNull?.themeName;
   return ThemeChoice.parse(name);
+});
+
+/// The Glass theme's material and glassiness, as saved.
+final savedGlassFeelProvider = Provider<GlassFeel>((ref) {
+  return GlassFeel.parse(ref.watch(settingsProvider).valueOrNull?.glassStyle);
+});
+
+/// While the glassiness slider is being dragged: the value under the
+/// finger, so the whole app behind the sheet follows it live without a
+/// database write per frame. Null once it's let go and saved.
+final glassFeelPreviewProvider = StateProvider<GlassFeel?>((ref) => null);
+
+/// The glass actually shown — the slider's live value, else the saved one.
+final glassFeelProvider = Provider<GlassFeel>((ref) {
+  return ref.watch(glassFeelPreviewProvider) ??
+      ref.watch(savedGlassFeelProvider);
 });
 
 /// Text-size multiplier, as a percentage — 100 is normal. See

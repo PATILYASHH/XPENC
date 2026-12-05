@@ -30,15 +30,52 @@ class Reveal extends StatelessWidget {
   static const _briskDuration = Duration(milliseconds: 160);
   static const _briskRise = 6.0;
 
+  /// A fluid theme's entrance: rows float up on a soft spring that lands
+  /// with the faintest settle, growing from just under full size, while
+  /// the fade runs ahead so nothing is ever half-seen for long.
+  static const _fluidDuration = Duration(milliseconds: 520);
+  static final _fluidSpring = const AppSpring(0.46, 0.78).curve;
+
   @override
   Widget build(BuildContext context) {
     if (MediaQuery.disableAnimationsOf(context)) return child;
 
-    final brisk = AppMotion.isBrisk(context);
+    final style = AppMotion.of(context);
+    final brisk = style == MotionStyle.brisk;
+    final fluid = style == MotionStyle.fluid;
     final delay = brisk ? Duration.zero : _stagger * index;
-    final total = (brisk ? _briskDuration : _duration) + delay;
+    final run = brisk
+        ? _briskDuration
+        : fluid
+        ? _fluidDuration
+        : _duration;
+    final total = run + delay;
     final start = delay.inMicroseconds / total.inMicroseconds;
     final rise = brisk ? _briskRise : _rise;
+
+    if (fluid) {
+      return TweenAnimationBuilder<double>(
+        tween: Tween(begin: 0, end: 1),
+        duration: total,
+        child: child,
+        builder: (context, raw, child) {
+          final t = ((raw - start) / (1 - start)).clamp(0.0, 1.0);
+          if (t >= 1) return child!;
+          final m = _fluidSpring.transform(t);
+          return Opacity(
+            opacity: Curves.easeOut.transform((t * 1.8).clamp(0.0, 1.0)),
+            child: Transform.translate(
+              offset: Offset(0, (1 - m) * rise),
+              child: Transform.scale(
+                scale: 0.97 + 0.03 * m,
+                alignment: Alignment.topCenter,
+                child: child,
+              ),
+            ),
+          );
+        },
+      );
+    }
 
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0, end: 1),
@@ -72,15 +109,40 @@ class PressScale extends StatefulWidget {
   State<PressScale> createState() => _PressScaleState();
 }
 
-class _PressScaleState extends State<PressScale> {
+class _PressScaleState extends State<PressScale>
+    with SingleTickerProviderStateMixin {
   bool _down = false;
   Offset _origin = Offset.zero;
+
+  /// On a spring, not a fixed tween: a quick tap that lifts before the dip
+  /// finishes turns round with the speed it has, and a fluid theme lets go
+  /// with a soft settle a hair past rest.
+  late final _scale = AnimationController.unbounded(vsync: this, value: 1);
 
   void _set(bool down) {
     // The press can end after the card is gone — holding one can swap the
     // whole page out (the Dashboard's editor) before the finger lifts.
     if (!mounted) return;
-    if (_down != down) setState(() => _down = down);
+    if (_down == down) return;
+    _down = down;
+    if (MediaQuery.disableAnimationsOf(context)) return;
+    final style = AppMotion.of(context);
+    if (style == MotionStyle.brisk) {
+      _scale.animateTo(
+        down ? widget.scale : 1,
+        duration: Duration(milliseconds: down ? 90 : 140),
+        curve: Curves.easeOut,
+      );
+      return;
+    }
+    final spring = down
+        ? AppSpring.press
+        : style == MotionStyle.fluid
+        ? AppSpring.snappy
+        : AppSpring.smooth;
+    _scale.animateWith(
+      spring.simulation(_scale.value, down ? widget.scale : 1, _scale.velocity),
+    );
   }
 
   /// A scroll is not a press. Once the finger travels past the touch slop the
@@ -88,6 +150,12 @@ class _PressScaleState extends State<PressScale> {
   /// of the card ourselves rather than holding it shrunk for the whole drag.
   void _onMove(PointerMoveEvent event) {
     if (_down && (event.position - _origin).distance > kTouchSlop) _set(false);
+  }
+
+  @override
+  void dispose() {
+    _scale.dispose();
+    super.dispose();
   }
 
   @override
@@ -100,12 +168,7 @@ class _PressScaleState extends State<PressScale> {
       onPointerMove: _onMove,
       onPointerUp: (_) => _set(false),
       onPointerCancel: (_) => _set(false),
-      child: AnimatedScale(
-        scale: _down ? widget.scale : 1,
-        duration: const Duration(milliseconds: 130),
-        curve: Curves.easeOut,
-        child: widget.child,
-      ),
+      child: ScaleTransition(scale: _scale, child: widget.child),
     );
   }
 }

@@ -1,12 +1,14 @@
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 
 import 'app_colors.dart';
+import 'app_motion.dart';
 import 'theme_shape.dart';
 import '../../core/l10n/l10n.dart';
 
@@ -232,6 +234,205 @@ class GlassTone {
   );
 }
 
+/// The kind of glass the Glass theme is made of — Settings → Theme → Glass.
+///
+/// The name is what gets stored, so **never rename a value**. Add new ones
+/// (Deep Glass is planned) at the end.
+enum GlassMaterial {
+  /// iOS's Liquid Glass: near-clear, lensed at the rim, lit by what's
+  /// beneath it. Presses make it swell and glow under the finger.
+  liquid(
+    label: 'Liquid Glass',
+    description: 'Clear glass that bends and catches the light beneath it',
+    icon: Icons.water_drop_rounded,
+  ),
+
+  /// Classic glassmorphism: soft, evenly frosted panes behind a crisp
+  /// light edge, no lens. Presses dip and settle.
+  glassmorphism(
+    label: 'Glassmorphism',
+    description: 'Soft frosted panes with a crisp, even edge',
+    icon: Icons.blur_on_rounded,
+  );
+
+  const GlassMaterial({
+    required String label,
+    required String description,
+    required this.icon,
+  }) : _label = label,
+       _description = description;
+
+  final String _label;
+  final String _description;
+  String get label => tr(_label);
+  String get description => tr(_description);
+  final IconData icon;
+
+  static GlassMaterial? byName(String name) {
+    for (final m in values) {
+      if (m.name == name) return m;
+    }
+    return null;
+  }
+}
+
+/// How the Glass theme's glass feels: its [material] and its [intensity] —
+/// the "glassiness" slider, from Clear (0) to Frosted (1). At 0.5 Liquid
+/// Glass looks exactly as it always has.
+///
+/// Stored in `Settings.glassStyle` as `material:percent` (`liquid:50`). An
+/// unknown value parses to [standard] rather than failing.
+@immutable
+class GlassFeel {
+  const GlassFeel(this.material, this.intensity);
+
+  static const standard = GlassFeel(GlassMaterial.liquid, 0.5);
+
+  final GlassMaterial material;
+
+  /// 0 = clearest, 1 = most frosted.
+  final double intensity;
+
+  bool get isLiquid => material == GlassMaterial.liquid;
+
+  double get _t => intensity.clamp(0.0, 1.0);
+
+  /// Multiplier on every glass surface's backdrop blur. Clear Liquid Glass
+  /// keeps what's beneath sharp; glassmorphism is built on a heavy frost.
+  double get blurScale => isLiquid ? 0.45 + 1.1 * _t : 1.7 + 1.5 * _t;
+
+  /// Multiplier on the lens: clearer glass bends what's beneath it more
+  /// visibly, frosted glass hides it. Glassmorphism has no lens.
+  double get refractionScale => isLiquid ? 1.35 - 0.7 * _t : 0;
+
+  /// Multiplier on the shader's caught light (rim glow, sheen).
+  double get lightScale => isLiquid ? 1.15 - 0.3 * _t : 0;
+
+  GlassFeel withMaterial(GlassMaterial m) => GlassFeel(m, intensity);
+  GlassFeel withIntensity(double v) => GlassFeel(material, v.clamp(0.0, 1.0));
+
+  String get storageName => '${material.name}:${(_t * 100).round()}';
+
+  static GlassFeel parse(String? raw) {
+    if (raw == null || raw.isEmpty) return standard;
+    final parts = raw.split(':');
+    final material = GlassMaterial.byName(parts.first);
+    if (material == null) return standard;
+    final pct = parts.length > 1 ? int.tryParse(parts[1]) : null;
+    return GlassFeel(material, ((pct ?? 50).clamp(0, 100)) / 100);
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is GlassFeel &&
+      other.material == material &&
+      (other.intensity - intensity).abs() < 0.001;
+
+  @override
+  int get hashCode => Object.hash(material, (intensity * 1000).round());
+
+  @override
+  String toString() => 'GlassFeel($storageName)';
+}
+
+extension GlassToneTuning on GlassTone {
+  static GlassTone? _memoBase;
+  static GlassFeel? _memoFeel;
+  static GlassTone? _memo;
+
+  /// This tone, made of [feel]'s glass. [GlassFeel.standard] is the tone
+  /// itself. Memoised: every glass widget asks on every build.
+  GlassTone tuned(GlassFeel feel) {
+    if (feel == GlassFeel.standard) return this;
+    if (identical(_memoBase, this) && _memoFeel == feel) return _memo!;
+    final t = feel._t;
+    final result = feel.isLiquid ? _liquid(t) : _morphism(t);
+    _memoBase = this;
+    _memoFeel = feel;
+    return _memo = result;
+  }
+
+  /// Below 0.5 an alpha thins toward [floor]× itself; above, it thickens
+  /// toward [ceiling].
+  static Color _alpha(
+    Color c,
+    double t, {
+    double floor = 0.3,
+    double? ceiling,
+  }) {
+    final a = c.a;
+    final top = math.max(a, ceiling ?? math.min(1, a * 2.2));
+    final next = t <= 0.5
+        ? a * (floor + (1 - floor) * (t / 0.5))
+        : a + (top - a) * ((t - 0.5) / 0.5);
+    return c.withValues(alpha: next.clamp(0.0, 1.0));
+  }
+
+  GlassTone _liquid(double t) => GlassTone(
+    brightness: brightness,
+    frostHigh: _alpha(frostHigh, t, floor: 0.35),
+    frostLow: _alpha(frostLow, t, floor: 0.35),
+    controlFrost: _alpha(controlFrost, t, floor: 0.25, ceiling: 0.55),
+    selected: _alpha(selected, t, floor: 0.6, ceiling: 0.5),
+    // Sheets and the bar hold text: they never go fully clear.
+    sheetFrost: _alpha(sheetFrost, t, floor: 0.8, ceiling: 0.97),
+    floating: floating,
+    solidFrost: solidFrost,
+    fill: _alpha(fill, t, floor: 0.6, ceiling: 0.4),
+    separator: separator,
+    rimStrength: rimStrength * (1.25 - 0.4 * t),
+    shadowOpacity: shadowOpacity,
+    barrier: barrier,
+    quiet: quiet,
+    grabber: grabber,
+    switchOff: switchOff,
+    track: track,
+    thumb: thumb,
+    edge: edge,
+    ambient: ambient,
+    ambientBlur: ambientBlur,
+    barFrost: _alpha(barFrost, t, floor: 0.6, ceiling: 0.92),
+  );
+
+  GlassTone _morphism(double t) {
+    double lerp(double a, double b) => a + (b - a) * t;
+    // Glassmorphism is a white veil, whatever is behind it — thicker on a
+    // light page, where a thin one wouldn't show.
+    const white = Colors.white;
+    Color veil(double lo, double hi) => white.withValues(
+      alpha: isDark ? lerp(lo, hi) : lerp(lo * 3, hi * 3).clamp(0.0, 0.9),
+    );
+    return GlassTone(
+      brightness: brightness,
+      frostHigh: veil(0.1, 0.22),
+      frostLow: veil(0.05, 0.14),
+      controlFrost: veil(0.09, 0.2),
+      selected: veil(0.14, 0.26),
+      sheetFrost: _alpha(sheetFrost, t, floor: 0.8, ceiling: 0.95),
+      floating: floating,
+      solidFrost: solidFrost,
+      fill: veil(0.1, 0.2),
+      separator: separator,
+      rimStrength: rimStrength,
+      shadowOpacity: math.min(0.7, shadowOpacity * 1.4),
+      barrier: barrier,
+      quiet: quiet,
+      grabber: grabber,
+      switchOff: switchOff,
+      track: track,
+      thumb: thumb,
+      edge: white.withValues(alpha: lerp(0.22, 0.34)),
+      ambient: ambient,
+      ambientBlur: ambientBlur,
+      // The bar keeps a smoke under its veil: lists slide beneath it.
+      barFrost: Color.alphaBlend(
+        veil(0.08, 0.14),
+        barFrost.withValues(alpha: barFrost.a * lerp(0.55, 0.85)),
+      ),
+    );
+  }
+}
+
 // The five places light pools on a wallpaper, as (centre, radius as a
 // fraction of the screen's longer side).
 const _poolSpots = <(Alignment, double)>[
@@ -408,7 +609,11 @@ enum GlassBackdrop {
 /// glass, what the page behind them is, and which [GlassTone] to tint with.
 @immutable
 class AppSurface extends ThemeExtension<AppSurface> {
-  const AppSurface({required this.style, this.backdrop});
+  const AppSurface({
+    required this.style,
+    this.backdrop,
+    this.feel = GlassFeel.standard,
+  });
 
   static const solid = AppSurface(style: SurfaceStyle.solid);
 
@@ -418,23 +623,48 @@ class AppSurface extends ThemeExtension<AppSurface> {
   /// where the page is the plain `scaffoldBackgroundColor`.
   final GlassBackdrop? backdrop;
 
+  /// The glass's material and glassiness (Settings → Theme → Glass).
+  final GlassFeel feel;
+
   bool get isGlass => style == SurfaceStyle.glass;
 
-  GlassTone get tone => (backdrop ?? GlassBackdrop.fallback).tone;
+  /// Glassmorphism rather than Liquid Glass: no lens, an even edge.
+  bool get isMorphism => feel.material == GlassMaterial.glassmorphism;
+
+  GlassTone get tone => (backdrop ?? GlassBackdrop.fallback).tone.tuned(feel);
 
   static AppSurface of(BuildContext context) =>
       Theme.of(context).extension<AppSurface>() ?? solid;
 
   @override
-  AppSurface copyWith({SurfaceStyle? style, GlassBackdrop? backdrop}) =>
-      AppSurface(
-        style: style ?? this.style,
-        backdrop: backdrop ?? this.backdrop,
-      );
+  AppSurface copyWith({
+    SurfaceStyle? style,
+    GlassBackdrop? backdrop,
+    GlassFeel? feel,
+  }) => AppSurface(
+    style: style ?? this.style,
+    backdrop: backdrop ?? this.backdrop,
+    feel: feel ?? this.feel,
+  );
 
+  /// Glassiness glides between two values of the same material (the theme
+  /// animates as the slider moves); anything else switches halfway.
   @override
-  AppSurface lerp(AppSurface? other, double t) =>
-      t < 0.5 ? this : (other ?? this);
+  AppSurface lerp(AppSurface? other, double t) {
+    if (other == null) return this;
+    if (other.style == style &&
+        other.backdrop == backdrop &&
+        other.feel.material == feel.material &&
+        other.feel != feel) {
+      return copyWith(
+        feel: GlassFeel(
+          feel.material,
+          ui.lerpDouble(feel.intensity, other.feel.intensity, t)!,
+        ),
+      );
+    }
+    return t < 0.5 ? this : other;
+  }
 }
 
 /// Loads and holds the lens shader. [program] stays `null` where the
@@ -623,7 +853,8 @@ class GlassPane extends StatelessWidget {
         borderRadius,
         strength: 0.85 * tone.rimStrength,
         continuous: true,
-        topLit: true,
+        topLit: !surface.isMorphism,
+        uniform: surface.isMorphism,
       ),
       child: pane,
     );
@@ -866,28 +1097,43 @@ class LiquidGlass extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tone = AppSurface.of(context).tone;
+    final surface = AppSurface.of(context);
+    final tone = surface.tone;
+    final feel = surface.feel;
+    final morphism = surface.isMorphism;
     final base = frost ?? tone.controlFrost;
     final fill = tint == null
         ? base
         : Color.alphaBlend(tint!.withValues(alpha: 0.82), base);
     Widget body = AnimatedContainer(
-      duration: const Duration(milliseconds: 180),
+      duration: const Duration(milliseconds: 220),
+      curve: Curves.easeOutCubic,
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          // Thickness: light pools at the top of the slab, a shade at its
-          // foot. Brighter while pressed — the glass "lights up" under touch.
-          colors: [
-            Colors.white.withValues(
-              alpha: (pressed ? 0.42 : 0.2) * tone.rimStrength,
-            ),
-            Colors.white.withValues(alpha: 0),
-            Colors.black.withValues(alpha: tint == null ? 0.03 : 0.07),
-          ],
-          stops: const [0, 0.45, 1],
-        ),
+        gradient: morphism
+            // Glassmorphism: one soft diagonal sheen across the frost.
+            ? LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  Colors.white.withValues(alpha: pressed ? 0.26 : 0.14),
+                  Colors.white.withValues(alpha: 0.02),
+                ],
+              )
+            : LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                // Thickness: light pools at the top of the slab, a shade at
+                // its foot. Brighter while pressed — the glass "lights up"
+                // under touch.
+                colors: [
+                  Colors.white.withValues(
+                    alpha: (pressed ? 0.42 : 0.2) * tone.rimStrength,
+                  ),
+                  Colors.white.withValues(alpha: 0),
+                  Colors.black.withValues(alpha: tint == null ? 0.03 : 0.07),
+                ],
+                stops: const [0, 0.45, 1],
+              ),
       ),
       child: child,
     );
@@ -901,9 +1147,13 @@ class LiquidGlass extends StatelessWidget {
         borderRadius,
         strength: (tint == null ? 1 : 0.7) * tone.rimStrength,
         continuous: continuous,
+        uniform: morphism,
       ),
       child: body,
     );
+    final blur = this.blur * feel.blurScale;
+    final refraction = this.refraction * feel.refractionScale;
+    final light = this.light * feel.lightScale;
     final lens = !backdrop || (blur <= 0 && refraction <= 0 && light <= 0)
         ? glass
         : _LensFilter(
@@ -1154,34 +1404,88 @@ class GlassButton extends StatefulWidget {
   State<GlassButton> createState() => _GlassButtonState();
 }
 
-class _GlassButtonState extends State<GlassButton> {
+class _GlassButtonState extends State<GlassButton>
+    with TickerProviderStateMixin {
   bool _down = false;
 
-  void _setDown(bool v) {
-    if (_down != v) setState(() => _down = v);
+  /// Scale, on a spring: unbounded, since a release runs a little past rest.
+  late final _scale = AnimationController.unbounded(vsync: this, value: 1);
+
+  /// How lit the glass is under the finger (Liquid Glass only).
+  late final _glow = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 140),
+    reverseDuration: const Duration(milliseconds: 420),
+  );
+
+  /// Where the finger is, in the button's own coordinates.
+  final _touch = ValueNotifier<Offset?>(null);
+
+  bool get _liquid => !AppSurface.of(context).isMorphism;
+
+  void _springTo(double target, AppSpring spring) {
+    if (!mounted) return;
+    _scale.animateWith(
+      spring.simulation(_scale.value, target, _scale.velocity),
+    );
+  }
+
+  void _setDown(bool v, [Offset? local]) {
+    if (local != null) _touch.value = local;
+    if (_down == v) return;
+    setState(() => _down = v);
+    if (MediaQuery.disableAnimationsOf(context)) return;
+    if (v) {
+      // Liquid Glass swells under the finger, as if the touch pushed light
+      // into it; glassmorphism dips like a pane pressed into the page.
+      _springTo(_liquid ? 1.07 : 0.95, AppSpring.press);
+      _glow.forward();
+    } else {
+      _springTo(1, _liquid ? AppSpring.bouncy : AppSpring.snappy);
+      _glow.reverse();
+    }
+  }
+
+  @override
+  void dispose() {
+    _scale.dispose();
+    _glow.dispose();
+    _touch.dispose();
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
+    final liquid = _liquid;
+    Widget content = widget.size == null
+        ? widget.child
+        : SizedBox.square(
+            dimension: widget.size,
+            child: Center(child: widget.child),
+          );
+    if (liquid) {
+      content = Stack(
+        alignment: Alignment.center,
+        children: [
+          content,
+          Positioned.fill(
+            child: IgnorePointer(
+              child: RepaintBoundary(
+                child: CustomPaint(painter: _TouchLightPainter(_glow, _touch)),
+              ),
+            ),
+          ),
+        ],
+      );
+    }
     Widget glass = LiquidGlass(
       tint: widget.tint,
       borderRadius: widget.borderRadius,
       pressed: _down,
       backdrop: widget.backdrop,
-      child: widget.size == null
-          ? widget.child
-          : SizedBox.square(
-              dimension: widget.size,
-              child: Center(child: widget.child),
-            ),
+      child: content,
     );
-    // A gentle dip and one soft settle — no rubbery wobble to track.
-    glass = AnimatedScale(
-      scale: _down ? 0.95 : 1,
-      duration: Duration(milliseconds: _down ? 110 : 320),
-      curve: _down ? Curves.easeOutCubic : const Cubic(0.2, 1.25, 0.4, 1),
-      child: glass,
-    );
+    glass = ScaleTransition(scale: _scale, child: glass);
     final enabled = widget.onPressed != null || widget.onLongPress != null;
     // The glass answers the finger the instant it lands, not once the tap
     // has won its gesture arena (a press timeout later). Inside a scrolling
@@ -1194,7 +1498,9 @@ class _GlassButtonState extends State<GlassButton> {
       label: widget.semanticLabel ?? widget.tooltip,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTapDown: enabled && !instant ? (_) => _setDown(true) : null,
+        onTapDown: enabled && !instant
+            ? (d) => _setDown(true, d.localPosition)
+            : null,
         onTapUp: enabled ? (_) => _setDown(false) : null,
         onTapCancel: () => _setDown(false),
         onTap: widget.onPressed,
@@ -1204,7 +1510,11 @@ class _GlassButtonState extends State<GlassButton> {
     );
     if (instant) {
       result = Listener(
-        onPointerDown: (_) => _setDown(true),
+        onPointerDown: (e) => _setDown(true, e.localPosition),
+        // The light follows the finger across the glass.
+        onPointerMove: (e) {
+          if (_down) _touch.value = e.localPosition;
+        },
         onPointerUp: (_) => _setDown(false),
         onPointerCancel: (_) => _setDown(false),
         child: result,
@@ -1215,6 +1525,43 @@ class _GlassButtonState extends State<GlassButton> {
     }
     return result;
   }
+}
+
+/// The light a finger leaves in Liquid Glass: a soft white bloom centred on
+/// the touch, fading in fast and out slowly after the finger lifts.
+class _TouchLightPainter extends CustomPainter {
+  _TouchLightPainter(this.glow, this.touch)
+    : super(repaint: Listenable.merge([glow, touch]));
+
+  final Animation<double> glow;
+  final ValueListenable<Offset?> touch;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final g = Curves.easeOut.transform(glow.value);
+    if (g <= 0.001 || size.isEmpty) return;
+    final rect = Offset.zero & size;
+    final centre = touch.value ?? rect.center;
+    final radius = size.longestSide * 0.9;
+    canvas.drawRect(
+      rect,
+      Paint()
+        ..shader = ui.Gradient.radial(
+          centre,
+          radius,
+          [
+            Colors.white.withValues(alpha: 0.32 * g),
+            Colors.white.withValues(alpha: 0.08 * g),
+            Colors.white.withValues(alpha: 0),
+          ],
+          const [0, 0.45, 1],
+        ),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_TouchLightPainter old) =>
+      old.glow != glow || old.touch != touch;
 }
 
 /// The glyph inside a Glass back/close button: a small glass disc. Used by
@@ -1256,6 +1603,7 @@ class GlassRimPainter extends CustomPainter {
     this.strength = 1,
     this.continuous = false,
     this.topLit = false,
+    this.uniform = false,
   });
 
   /// `null` = a capsule.
@@ -1266,12 +1614,27 @@ class GlassRimPainter extends CustomPainter {
   final bool continuous;
   final bool topLit;
 
+  /// Glassmorphism's edge: a crisp line all the way round, a little
+  /// brighter top-left — rather than light caught on two corners.
+  final bool uniform;
+
   @override
   void paint(Canvas canvas, Size size) {
     final rect = Offset.zero & size;
     final inner = rect.deflate(0.5);
     final Shader shader;
-    if (topLit) {
+    if (uniform) {
+      shader = ui.Gradient.linear(
+        rect.topLeft,
+        rect.bottomRight,
+        [
+          Colors.white.withValues(alpha: 0.55 * strength),
+          Colors.white.withValues(alpha: 0.16 * strength),
+          Colors.white.withValues(alpha: 0.3 * strength),
+        ],
+        const [0, 0.55, 1],
+      );
+    } else if (topLit) {
       // The light band is a fixed depth, not a fraction of the pane, so a
       // tall card and a short row catch the same sliver of light.
       final lit = (28 / math.max(size.height, 1)).clamp(0.0, 0.5);
@@ -1327,7 +1690,8 @@ class GlassRimPainter extends CustomPainter {
       old.radius != radius ||
       old.strength != strength ||
       old.continuous != continuous ||
-      old.topLit != topLit;
+      old.topLit != topLit ||
+      old.uniform != uniform;
 }
 
 /// A soft drop shadow drawn only *outside* the pane — under translucent
