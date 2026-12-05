@@ -37,6 +37,17 @@ Release process: see [docs/RELEASING.md](docs/RELEASING.md).
   the expense; theirs goes to lending under their name, paid from the same
   account. ₹2,000 paid with ₹800 theirs is a ₹1,200 expense, and they owe
   you ₹800.
+- **Investments** (More → Plan & Automate). Track shares, crypto, mutual
+  funds, gold or anything else in groups you name yourself. Add what you
+  hold, what you paid and today's price; update the price whenever you
+  like. The page shows current value, invested, floating profit or loss
+  (amount and %), profit booked by selling, a chart of worth against
+  invested (or profit/loss over time, 1M to All), where the money sits by
+  group, and each group's holdings, sortable by value, profit/loss or name.
+  Each holding has its own page with a price chart against your average
+  price, Buy more (averages the price), Sell (books the profit or loss) and
+  its full history. Fractions like 0.0025 BTC work. Investments are kept out
+  of accounts, net worth and income, and are in backups.
 - **Goals with interest and a lock-in.** For a fixed deposit, recurring
   deposit or savings scheme, a goal can have an interest rate, how often it
   compounds, a "locked until" date and an early withdrawal penalty. Its page

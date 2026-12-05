@@ -29029,6 +29029,1568 @@ class TransactionTemplateTagsCompanion
   }
 }
 
+class $InvestmentGroupsTable extends InvestmentGroups
+    with TableInfo<$InvestmentGroupsTable, InvestmentGroupRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $InvestmentGroupsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    false,
+    additionalChecks: GeneratedColumn.checkTextLength(
+      minTextLength: 1,
+      maxTextLength: 40,
+    ),
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _iconKeyMeta = const VerificationMeta(
+    'iconKey',
+  );
+  @override
+  late final GeneratedColumn<String> iconKey = GeneratedColumn<String>(
+    'icon_key',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('stocks'),
+  );
+  static const VerificationMeta _colorValueMeta = const VerificationMeta(
+    'colorValue',
+  );
+  @override
+  late final GeneratedColumn<int> colorValue = GeneratedColumn<int>(
+    'color_value',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _sortOrderMeta = const VerificationMeta(
+    'sortOrder',
+  );
+  @override
+  late final GeneratedColumn<int> sortOrder = GeneratedColumn<int>(
+    'sort_order',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+    defaultValue: currentDateAndTime,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    name,
+    iconKey,
+    colorValue,
+    sortOrder,
+    createdAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'investment_groups';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<InvestmentGroupRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('icon_key')) {
+      context.handle(
+        _iconKeyMeta,
+        iconKey.isAcceptableOrUnknown(data['icon_key']!, _iconKeyMeta),
+      );
+    }
+    if (data.containsKey('color_value')) {
+      context.handle(
+        _colorValueMeta,
+        colorValue.isAcceptableOrUnknown(data['color_value']!, _colorValueMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_colorValueMeta);
+    }
+    if (data.containsKey('sort_order')) {
+      context.handle(
+        _sortOrderMeta,
+        sortOrder.isAcceptableOrUnknown(data['sort_order']!, _sortOrderMeta),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  InvestmentGroupRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return InvestmentGroupRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      )!,
+      iconKey: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}icon_key'],
+      )!,
+      colorValue: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}color_value'],
+      )!,
+      sortOrder: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}sort_order'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+    );
+  }
+
+  @override
+  $InvestmentGroupsTable createAlias(String alias) {
+    return $InvestmentGroupsTable(attachedDatabase, alias);
+  }
+}
+
+class InvestmentGroupRow extends DataClass
+    implements Insertable<InvestmentGroupRow> {
+  final int id;
+  final String name;
+  final String iconKey;
+  final int colorValue;
+  final int sortOrder;
+  final DateTime createdAt;
+  const InvestmentGroupRow({
+    required this.id,
+    required this.name,
+    required this.iconKey,
+    required this.colorValue,
+    required this.sortOrder,
+    required this.createdAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['name'] = Variable<String>(name);
+    map['icon_key'] = Variable<String>(iconKey);
+    map['color_value'] = Variable<int>(colorValue);
+    map['sort_order'] = Variable<int>(sortOrder);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    return map;
+  }
+
+  InvestmentGroupsCompanion toCompanion(bool nullToAbsent) {
+    return InvestmentGroupsCompanion(
+      id: Value(id),
+      name: Value(name),
+      iconKey: Value(iconKey),
+      colorValue: Value(colorValue),
+      sortOrder: Value(sortOrder),
+      createdAt: Value(createdAt),
+    );
+  }
+
+  factory InvestmentGroupRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return InvestmentGroupRow(
+      id: serializer.fromJson<int>(json['id']),
+      name: serializer.fromJson<String>(json['name']),
+      iconKey: serializer.fromJson<String>(json['iconKey']),
+      colorValue: serializer.fromJson<int>(json['colorValue']),
+      sortOrder: serializer.fromJson<int>(json['sortOrder']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'name': serializer.toJson<String>(name),
+      'iconKey': serializer.toJson<String>(iconKey),
+      'colorValue': serializer.toJson<int>(colorValue),
+      'sortOrder': serializer.toJson<int>(sortOrder),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+    };
+  }
+
+  InvestmentGroupRow copyWith({
+    int? id,
+    String? name,
+    String? iconKey,
+    int? colorValue,
+    int? sortOrder,
+    DateTime? createdAt,
+  }) => InvestmentGroupRow(
+    id: id ?? this.id,
+    name: name ?? this.name,
+    iconKey: iconKey ?? this.iconKey,
+    colorValue: colorValue ?? this.colorValue,
+    sortOrder: sortOrder ?? this.sortOrder,
+    createdAt: createdAt ?? this.createdAt,
+  );
+  InvestmentGroupRow copyWithCompanion(InvestmentGroupsCompanion data) {
+    return InvestmentGroupRow(
+      id: data.id.present ? data.id.value : this.id,
+      name: data.name.present ? data.name.value : this.name,
+      iconKey: data.iconKey.present ? data.iconKey.value : this.iconKey,
+      colorValue: data.colorValue.present
+          ? data.colorValue.value
+          : this.colorValue,
+      sortOrder: data.sortOrder.present ? data.sortOrder.value : this.sortOrder,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('InvestmentGroupRow(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('iconKey: $iconKey, ')
+          ..write('colorValue: $colorValue, ')
+          ..write('sortOrder: $sortOrder, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(id, name, iconKey, colorValue, sortOrder, createdAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is InvestmentGroupRow &&
+          other.id == this.id &&
+          other.name == this.name &&
+          other.iconKey == this.iconKey &&
+          other.colorValue == this.colorValue &&
+          other.sortOrder == this.sortOrder &&
+          other.createdAt == this.createdAt);
+}
+
+class InvestmentGroupsCompanion extends UpdateCompanion<InvestmentGroupRow> {
+  final Value<int> id;
+  final Value<String> name;
+  final Value<String> iconKey;
+  final Value<int> colorValue;
+  final Value<int> sortOrder;
+  final Value<DateTime> createdAt;
+  const InvestmentGroupsCompanion({
+    this.id = const Value.absent(),
+    this.name = const Value.absent(),
+    this.iconKey = const Value.absent(),
+    this.colorValue = const Value.absent(),
+    this.sortOrder = const Value.absent(),
+    this.createdAt = const Value.absent(),
+  });
+  InvestmentGroupsCompanion.insert({
+    this.id = const Value.absent(),
+    required String name,
+    this.iconKey = const Value.absent(),
+    required int colorValue,
+    this.sortOrder = const Value.absent(),
+    this.createdAt = const Value.absent(),
+  }) : name = Value(name),
+       colorValue = Value(colorValue);
+  static Insertable<InvestmentGroupRow> custom({
+    Expression<int>? id,
+    Expression<String>? name,
+    Expression<String>? iconKey,
+    Expression<int>? colorValue,
+    Expression<int>? sortOrder,
+    Expression<DateTime>? createdAt,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (name != null) 'name': name,
+      if (iconKey != null) 'icon_key': iconKey,
+      if (colorValue != null) 'color_value': colorValue,
+      if (sortOrder != null) 'sort_order': sortOrder,
+      if (createdAt != null) 'created_at': createdAt,
+    });
+  }
+
+  InvestmentGroupsCompanion copyWith({
+    Value<int>? id,
+    Value<String>? name,
+    Value<String>? iconKey,
+    Value<int>? colorValue,
+    Value<int>? sortOrder,
+    Value<DateTime>? createdAt,
+  }) {
+    return InvestmentGroupsCompanion(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      iconKey: iconKey ?? this.iconKey,
+      colorValue: colorValue ?? this.colorValue,
+      sortOrder: sortOrder ?? this.sortOrder,
+      createdAt: createdAt ?? this.createdAt,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (iconKey.present) {
+      map['icon_key'] = Variable<String>(iconKey.value);
+    }
+    if (colorValue.present) {
+      map['color_value'] = Variable<int>(colorValue.value);
+    }
+    if (sortOrder.present) {
+      map['sort_order'] = Variable<int>(sortOrder.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('InvestmentGroupsCompanion(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('iconKey: $iconKey, ')
+          ..write('colorValue: $colorValue, ')
+          ..write('sortOrder: $sortOrder, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $HoldingsTable extends Holdings
+    with TableInfo<$HoldingsTable, HoldingRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $HoldingsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _groupIdMeta = const VerificationMeta(
+    'groupId',
+  );
+  @override
+  late final GeneratedColumn<int> groupId = GeneratedColumn<int>(
+    'group_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES investment_groups (id)',
+    ),
+  );
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    false,
+    additionalChecks: GeneratedColumn.checkTextLength(
+      minTextLength: 1,
+      maxTextLength: 60,
+    ),
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _symbolMeta = const VerificationMeta('symbol');
+  @override
+  late final GeneratedColumn<String> symbol = GeneratedColumn<String>(
+    'symbol',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _quantityMeta = const VerificationMeta(
+    'quantity',
+  );
+  @override
+  late final GeneratedColumn<double> quantity = GeneratedColumn<double>(
+    'quantity',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _buyPriceMeta = const VerificationMeta(
+    'buyPrice',
+  );
+  @override
+  late final GeneratedColumn<double> buyPrice = GeneratedColumn<double>(
+    'buy_price',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _currentPriceMeta = const VerificationMeta(
+    'currentPrice',
+  );
+  @override
+  late final GeneratedColumn<double> currentPrice = GeneratedColumn<double>(
+    'current_price',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _priceUpdatedAtMeta = const VerificationMeta(
+    'priceUpdatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> priceUpdatedAt =
+      GeneratedColumn<DateTime>(
+        'price_updated_at',
+        aliasedName,
+        false,
+        type: DriftSqlType.dateTime,
+        requiredDuringInsert: true,
+      );
+  static const VerificationMeta _boughtAtMeta = const VerificationMeta(
+    'boughtAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> boughtAt = GeneratedColumn<DateTime>(
+    'bought_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<Money, int> realizedPnl =
+      GeneratedColumn<int>(
+        'realized_pnl',
+        aliasedName,
+        false,
+        type: DriftSqlType.int,
+        requiredDuringInsert: false,
+        defaultValue: const Constant(0),
+      ).withConverter<Money>($HoldingsTable.$converterrealizedPnl);
+  static const VerificationMeta _isClosedMeta = const VerificationMeta(
+    'isClosed',
+  );
+  @override
+  late final GeneratedColumn<bool> isClosed = GeneratedColumn<bool>(
+    'is_closed',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("is_closed" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _noteMeta = const VerificationMeta('note');
+  @override
+  late final GeneratedColumn<String> note = GeneratedColumn<String>(
+    'note',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+    defaultValue: currentDateAndTime,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    groupId,
+    name,
+    symbol,
+    quantity,
+    buyPrice,
+    currentPrice,
+    priceUpdatedAt,
+    boughtAt,
+    realizedPnl,
+    isClosed,
+    note,
+    createdAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'holdings';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<HoldingRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('group_id')) {
+      context.handle(
+        _groupIdMeta,
+        groupId.isAcceptableOrUnknown(data['group_id']!, _groupIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_groupIdMeta);
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('symbol')) {
+      context.handle(
+        _symbolMeta,
+        symbol.isAcceptableOrUnknown(data['symbol']!, _symbolMeta),
+      );
+    }
+    if (data.containsKey('quantity')) {
+      context.handle(
+        _quantityMeta,
+        quantity.isAcceptableOrUnknown(data['quantity']!, _quantityMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_quantityMeta);
+    }
+    if (data.containsKey('buy_price')) {
+      context.handle(
+        _buyPriceMeta,
+        buyPrice.isAcceptableOrUnknown(data['buy_price']!, _buyPriceMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_buyPriceMeta);
+    }
+    if (data.containsKey('current_price')) {
+      context.handle(
+        _currentPriceMeta,
+        currentPrice.isAcceptableOrUnknown(
+          data['current_price']!,
+          _currentPriceMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_currentPriceMeta);
+    }
+    if (data.containsKey('price_updated_at')) {
+      context.handle(
+        _priceUpdatedAtMeta,
+        priceUpdatedAt.isAcceptableOrUnknown(
+          data['price_updated_at']!,
+          _priceUpdatedAtMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_priceUpdatedAtMeta);
+    }
+    if (data.containsKey('bought_at')) {
+      context.handle(
+        _boughtAtMeta,
+        boughtAt.isAcceptableOrUnknown(data['bought_at']!, _boughtAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_boughtAtMeta);
+    }
+    if (data.containsKey('is_closed')) {
+      context.handle(
+        _isClosedMeta,
+        isClosed.isAcceptableOrUnknown(data['is_closed']!, _isClosedMeta),
+      );
+    }
+    if (data.containsKey('note')) {
+      context.handle(
+        _noteMeta,
+        note.isAcceptableOrUnknown(data['note']!, _noteMeta),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  HoldingRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return HoldingRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      groupId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}group_id'],
+      )!,
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      )!,
+      symbol: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}symbol'],
+      ),
+      quantity: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}quantity'],
+      )!,
+      buyPrice: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}buy_price'],
+      )!,
+      currentPrice: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}current_price'],
+      )!,
+      priceUpdatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}price_updated_at'],
+      )!,
+      boughtAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}bought_at'],
+      )!,
+      realizedPnl: $HoldingsTable.$converterrealizedPnl.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.int,
+          data['${effectivePrefix}realized_pnl'],
+        )!,
+      ),
+      isClosed: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_closed'],
+      )!,
+      note: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}note'],
+      ),
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+    );
+  }
+
+  @override
+  $HoldingsTable createAlias(String alias) {
+    return $HoldingsTable(attachedDatabase, alias);
+  }
+
+  static TypeConverter<Money, int> $converterrealizedPnl =
+      const MoneyConverter();
+}
+
+class HoldingRow extends DataClass implements Insertable<HoldingRow> {
+  final int id;
+  final int groupId;
+  final String name;
+
+  /// Ticker or code — "RELIANCE", "BTC". Optional, display only.
+  final String? symbol;
+  final double quantity;
+
+  /// Average price paid per unit, in the parent currency.
+  final double buyPrice;
+
+  /// Latest price per unit the person entered. Starts at [buyPrice].
+  final double currentPrice;
+  final DateTime priceUpdatedAt;
+
+  /// When it was first bought — where its line starts on the chart.
+  final DateTime boughtAt;
+
+  /// Profit (or, negative, loss) already booked by selling, in paise.
+  final Money realizedPnl;
+  final bool isClosed;
+  final String? note;
+  final DateTime createdAt;
+  const HoldingRow({
+    required this.id,
+    required this.groupId,
+    required this.name,
+    this.symbol,
+    required this.quantity,
+    required this.buyPrice,
+    required this.currentPrice,
+    required this.priceUpdatedAt,
+    required this.boughtAt,
+    required this.realizedPnl,
+    required this.isClosed,
+    this.note,
+    required this.createdAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['group_id'] = Variable<int>(groupId);
+    map['name'] = Variable<String>(name);
+    if (!nullToAbsent || symbol != null) {
+      map['symbol'] = Variable<String>(symbol);
+    }
+    map['quantity'] = Variable<double>(quantity);
+    map['buy_price'] = Variable<double>(buyPrice);
+    map['current_price'] = Variable<double>(currentPrice);
+    map['price_updated_at'] = Variable<DateTime>(priceUpdatedAt);
+    map['bought_at'] = Variable<DateTime>(boughtAt);
+    {
+      map['realized_pnl'] = Variable<int>(
+        $HoldingsTable.$converterrealizedPnl.toSql(realizedPnl),
+      );
+    }
+    map['is_closed'] = Variable<bool>(isClosed);
+    if (!nullToAbsent || note != null) {
+      map['note'] = Variable<String>(note);
+    }
+    map['created_at'] = Variable<DateTime>(createdAt);
+    return map;
+  }
+
+  HoldingsCompanion toCompanion(bool nullToAbsent) {
+    return HoldingsCompanion(
+      id: Value(id),
+      groupId: Value(groupId),
+      name: Value(name),
+      symbol: symbol == null && nullToAbsent
+          ? const Value.absent()
+          : Value(symbol),
+      quantity: Value(quantity),
+      buyPrice: Value(buyPrice),
+      currentPrice: Value(currentPrice),
+      priceUpdatedAt: Value(priceUpdatedAt),
+      boughtAt: Value(boughtAt),
+      realizedPnl: Value(realizedPnl),
+      isClosed: Value(isClosed),
+      note: note == null && nullToAbsent ? const Value.absent() : Value(note),
+      createdAt: Value(createdAt),
+    );
+  }
+
+  factory HoldingRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return HoldingRow(
+      id: serializer.fromJson<int>(json['id']),
+      groupId: serializer.fromJson<int>(json['groupId']),
+      name: serializer.fromJson<String>(json['name']),
+      symbol: serializer.fromJson<String?>(json['symbol']),
+      quantity: serializer.fromJson<double>(json['quantity']),
+      buyPrice: serializer.fromJson<double>(json['buyPrice']),
+      currentPrice: serializer.fromJson<double>(json['currentPrice']),
+      priceUpdatedAt: serializer.fromJson<DateTime>(json['priceUpdatedAt']),
+      boughtAt: serializer.fromJson<DateTime>(json['boughtAt']),
+      realizedPnl: serializer.fromJson<Money>(json['realizedPnl']),
+      isClosed: serializer.fromJson<bool>(json['isClosed']),
+      note: serializer.fromJson<String?>(json['note']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'groupId': serializer.toJson<int>(groupId),
+      'name': serializer.toJson<String>(name),
+      'symbol': serializer.toJson<String?>(symbol),
+      'quantity': serializer.toJson<double>(quantity),
+      'buyPrice': serializer.toJson<double>(buyPrice),
+      'currentPrice': serializer.toJson<double>(currentPrice),
+      'priceUpdatedAt': serializer.toJson<DateTime>(priceUpdatedAt),
+      'boughtAt': serializer.toJson<DateTime>(boughtAt),
+      'realizedPnl': serializer.toJson<Money>(realizedPnl),
+      'isClosed': serializer.toJson<bool>(isClosed),
+      'note': serializer.toJson<String?>(note),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+    };
+  }
+
+  HoldingRow copyWith({
+    int? id,
+    int? groupId,
+    String? name,
+    Value<String?> symbol = const Value.absent(),
+    double? quantity,
+    double? buyPrice,
+    double? currentPrice,
+    DateTime? priceUpdatedAt,
+    DateTime? boughtAt,
+    Money? realizedPnl,
+    bool? isClosed,
+    Value<String?> note = const Value.absent(),
+    DateTime? createdAt,
+  }) => HoldingRow(
+    id: id ?? this.id,
+    groupId: groupId ?? this.groupId,
+    name: name ?? this.name,
+    symbol: symbol.present ? symbol.value : this.symbol,
+    quantity: quantity ?? this.quantity,
+    buyPrice: buyPrice ?? this.buyPrice,
+    currentPrice: currentPrice ?? this.currentPrice,
+    priceUpdatedAt: priceUpdatedAt ?? this.priceUpdatedAt,
+    boughtAt: boughtAt ?? this.boughtAt,
+    realizedPnl: realizedPnl ?? this.realizedPnl,
+    isClosed: isClosed ?? this.isClosed,
+    note: note.present ? note.value : this.note,
+    createdAt: createdAt ?? this.createdAt,
+  );
+  HoldingRow copyWithCompanion(HoldingsCompanion data) {
+    return HoldingRow(
+      id: data.id.present ? data.id.value : this.id,
+      groupId: data.groupId.present ? data.groupId.value : this.groupId,
+      name: data.name.present ? data.name.value : this.name,
+      symbol: data.symbol.present ? data.symbol.value : this.symbol,
+      quantity: data.quantity.present ? data.quantity.value : this.quantity,
+      buyPrice: data.buyPrice.present ? data.buyPrice.value : this.buyPrice,
+      currentPrice: data.currentPrice.present
+          ? data.currentPrice.value
+          : this.currentPrice,
+      priceUpdatedAt: data.priceUpdatedAt.present
+          ? data.priceUpdatedAt.value
+          : this.priceUpdatedAt,
+      boughtAt: data.boughtAt.present ? data.boughtAt.value : this.boughtAt,
+      realizedPnl: data.realizedPnl.present
+          ? data.realizedPnl.value
+          : this.realizedPnl,
+      isClosed: data.isClosed.present ? data.isClosed.value : this.isClosed,
+      note: data.note.present ? data.note.value : this.note,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('HoldingRow(')
+          ..write('id: $id, ')
+          ..write('groupId: $groupId, ')
+          ..write('name: $name, ')
+          ..write('symbol: $symbol, ')
+          ..write('quantity: $quantity, ')
+          ..write('buyPrice: $buyPrice, ')
+          ..write('currentPrice: $currentPrice, ')
+          ..write('priceUpdatedAt: $priceUpdatedAt, ')
+          ..write('boughtAt: $boughtAt, ')
+          ..write('realizedPnl: $realizedPnl, ')
+          ..write('isClosed: $isClosed, ')
+          ..write('note: $note, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    groupId,
+    name,
+    symbol,
+    quantity,
+    buyPrice,
+    currentPrice,
+    priceUpdatedAt,
+    boughtAt,
+    realizedPnl,
+    isClosed,
+    note,
+    createdAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is HoldingRow &&
+          other.id == this.id &&
+          other.groupId == this.groupId &&
+          other.name == this.name &&
+          other.symbol == this.symbol &&
+          other.quantity == this.quantity &&
+          other.buyPrice == this.buyPrice &&
+          other.currentPrice == this.currentPrice &&
+          other.priceUpdatedAt == this.priceUpdatedAt &&
+          other.boughtAt == this.boughtAt &&
+          other.realizedPnl == this.realizedPnl &&
+          other.isClosed == this.isClosed &&
+          other.note == this.note &&
+          other.createdAt == this.createdAt);
+}
+
+class HoldingsCompanion extends UpdateCompanion<HoldingRow> {
+  final Value<int> id;
+  final Value<int> groupId;
+  final Value<String> name;
+  final Value<String?> symbol;
+  final Value<double> quantity;
+  final Value<double> buyPrice;
+  final Value<double> currentPrice;
+  final Value<DateTime> priceUpdatedAt;
+  final Value<DateTime> boughtAt;
+  final Value<Money> realizedPnl;
+  final Value<bool> isClosed;
+  final Value<String?> note;
+  final Value<DateTime> createdAt;
+  const HoldingsCompanion({
+    this.id = const Value.absent(),
+    this.groupId = const Value.absent(),
+    this.name = const Value.absent(),
+    this.symbol = const Value.absent(),
+    this.quantity = const Value.absent(),
+    this.buyPrice = const Value.absent(),
+    this.currentPrice = const Value.absent(),
+    this.priceUpdatedAt = const Value.absent(),
+    this.boughtAt = const Value.absent(),
+    this.realizedPnl = const Value.absent(),
+    this.isClosed = const Value.absent(),
+    this.note = const Value.absent(),
+    this.createdAt = const Value.absent(),
+  });
+  HoldingsCompanion.insert({
+    this.id = const Value.absent(),
+    required int groupId,
+    required String name,
+    this.symbol = const Value.absent(),
+    required double quantity,
+    required double buyPrice,
+    required double currentPrice,
+    required DateTime priceUpdatedAt,
+    required DateTime boughtAt,
+    this.realizedPnl = const Value.absent(),
+    this.isClosed = const Value.absent(),
+    this.note = const Value.absent(),
+    this.createdAt = const Value.absent(),
+  }) : groupId = Value(groupId),
+       name = Value(name),
+       quantity = Value(quantity),
+       buyPrice = Value(buyPrice),
+       currentPrice = Value(currentPrice),
+       priceUpdatedAt = Value(priceUpdatedAt),
+       boughtAt = Value(boughtAt);
+  static Insertable<HoldingRow> custom({
+    Expression<int>? id,
+    Expression<int>? groupId,
+    Expression<String>? name,
+    Expression<String>? symbol,
+    Expression<double>? quantity,
+    Expression<double>? buyPrice,
+    Expression<double>? currentPrice,
+    Expression<DateTime>? priceUpdatedAt,
+    Expression<DateTime>? boughtAt,
+    Expression<int>? realizedPnl,
+    Expression<bool>? isClosed,
+    Expression<String>? note,
+    Expression<DateTime>? createdAt,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (groupId != null) 'group_id': groupId,
+      if (name != null) 'name': name,
+      if (symbol != null) 'symbol': symbol,
+      if (quantity != null) 'quantity': quantity,
+      if (buyPrice != null) 'buy_price': buyPrice,
+      if (currentPrice != null) 'current_price': currentPrice,
+      if (priceUpdatedAt != null) 'price_updated_at': priceUpdatedAt,
+      if (boughtAt != null) 'bought_at': boughtAt,
+      if (realizedPnl != null) 'realized_pnl': realizedPnl,
+      if (isClosed != null) 'is_closed': isClosed,
+      if (note != null) 'note': note,
+      if (createdAt != null) 'created_at': createdAt,
+    });
+  }
+
+  HoldingsCompanion copyWith({
+    Value<int>? id,
+    Value<int>? groupId,
+    Value<String>? name,
+    Value<String?>? symbol,
+    Value<double>? quantity,
+    Value<double>? buyPrice,
+    Value<double>? currentPrice,
+    Value<DateTime>? priceUpdatedAt,
+    Value<DateTime>? boughtAt,
+    Value<Money>? realizedPnl,
+    Value<bool>? isClosed,
+    Value<String?>? note,
+    Value<DateTime>? createdAt,
+  }) {
+    return HoldingsCompanion(
+      id: id ?? this.id,
+      groupId: groupId ?? this.groupId,
+      name: name ?? this.name,
+      symbol: symbol ?? this.symbol,
+      quantity: quantity ?? this.quantity,
+      buyPrice: buyPrice ?? this.buyPrice,
+      currentPrice: currentPrice ?? this.currentPrice,
+      priceUpdatedAt: priceUpdatedAt ?? this.priceUpdatedAt,
+      boughtAt: boughtAt ?? this.boughtAt,
+      realizedPnl: realizedPnl ?? this.realizedPnl,
+      isClosed: isClosed ?? this.isClosed,
+      note: note ?? this.note,
+      createdAt: createdAt ?? this.createdAt,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (groupId.present) {
+      map['group_id'] = Variable<int>(groupId.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (symbol.present) {
+      map['symbol'] = Variable<String>(symbol.value);
+    }
+    if (quantity.present) {
+      map['quantity'] = Variable<double>(quantity.value);
+    }
+    if (buyPrice.present) {
+      map['buy_price'] = Variable<double>(buyPrice.value);
+    }
+    if (currentPrice.present) {
+      map['current_price'] = Variable<double>(currentPrice.value);
+    }
+    if (priceUpdatedAt.present) {
+      map['price_updated_at'] = Variable<DateTime>(priceUpdatedAt.value);
+    }
+    if (boughtAt.present) {
+      map['bought_at'] = Variable<DateTime>(boughtAt.value);
+    }
+    if (realizedPnl.present) {
+      map['realized_pnl'] = Variable<int>(
+        $HoldingsTable.$converterrealizedPnl.toSql(realizedPnl.value),
+      );
+    }
+    if (isClosed.present) {
+      map['is_closed'] = Variable<bool>(isClosed.value);
+    }
+    if (note.present) {
+      map['note'] = Variable<String>(note.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('HoldingsCompanion(')
+          ..write('id: $id, ')
+          ..write('groupId: $groupId, ')
+          ..write('name: $name, ')
+          ..write('symbol: $symbol, ')
+          ..write('quantity: $quantity, ')
+          ..write('buyPrice: $buyPrice, ')
+          ..write('currentPrice: $currentPrice, ')
+          ..write('priceUpdatedAt: $priceUpdatedAt, ')
+          ..write('boughtAt: $boughtAt, ')
+          ..write('realizedPnl: $realizedPnl, ')
+          ..write('isClosed: $isClosed, ')
+          ..write('note: $note, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $HoldingEventsTable extends HoldingEvents
+    with TableInfo<$HoldingEventsTable, HoldingEventRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $HoldingEventsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _holdingIdMeta = const VerificationMeta(
+    'holdingId',
+  );
+  @override
+  late final GeneratedColumn<int> holdingId = GeneratedColumn<int>(
+    'holding_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES holdings (id)',
+    ),
+  );
+  static const VerificationMeta _kindMeta = const VerificationMeta('kind');
+  @override
+  late final GeneratedColumn<String> kind = GeneratedColumn<String>(
+    'kind',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _dateMeta = const VerificationMeta('date');
+  @override
+  late final GeneratedColumn<DateTime> date = GeneratedColumn<DateTime>(
+    'date',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _priceMeta = const VerificationMeta('price');
+  @override
+  late final GeneratedColumn<double> price = GeneratedColumn<double>(
+    'price',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _quantityMeta = const VerificationMeta(
+    'quantity',
+  );
+  @override
+  late final GeneratedColumn<double> quantity = GeneratedColumn<double>(
+    'quantity',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    holdingId,
+    kind,
+    date,
+    price,
+    quantity,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'holding_events';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<HoldingEventRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('holding_id')) {
+      context.handle(
+        _holdingIdMeta,
+        holdingId.isAcceptableOrUnknown(data['holding_id']!, _holdingIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_holdingIdMeta);
+    }
+    if (data.containsKey('kind')) {
+      context.handle(
+        _kindMeta,
+        kind.isAcceptableOrUnknown(data['kind']!, _kindMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_kindMeta);
+    }
+    if (data.containsKey('date')) {
+      context.handle(
+        _dateMeta,
+        date.isAcceptableOrUnknown(data['date']!, _dateMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_dateMeta);
+    }
+    if (data.containsKey('price')) {
+      context.handle(
+        _priceMeta,
+        price.isAcceptableOrUnknown(data['price']!, _priceMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_priceMeta);
+    }
+    if (data.containsKey('quantity')) {
+      context.handle(
+        _quantityMeta,
+        quantity.isAcceptableOrUnknown(data['quantity']!, _quantityMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  HoldingEventRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return HoldingEventRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      holdingId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}holding_id'],
+      )!,
+      kind: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}kind'],
+      )!,
+      date: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}date'],
+      )!,
+      price: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}price'],
+      )!,
+      quantity: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}quantity'],
+      ),
+    );
+  }
+
+  @override
+  $HoldingEventsTable createAlias(String alias) {
+    return $HoldingEventsTable(attachedDatabase, alias);
+  }
+}
+
+class HoldingEventRow extends DataClass implements Insertable<HoldingEventRow> {
+  final int id;
+  final int holdingId;
+  final String kind;
+  final DateTime date;
+  final double price;
+  final double? quantity;
+  const HoldingEventRow({
+    required this.id,
+    required this.holdingId,
+    required this.kind,
+    required this.date,
+    required this.price,
+    this.quantity,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['holding_id'] = Variable<int>(holdingId);
+    map['kind'] = Variable<String>(kind);
+    map['date'] = Variable<DateTime>(date);
+    map['price'] = Variable<double>(price);
+    if (!nullToAbsent || quantity != null) {
+      map['quantity'] = Variable<double>(quantity);
+    }
+    return map;
+  }
+
+  HoldingEventsCompanion toCompanion(bool nullToAbsent) {
+    return HoldingEventsCompanion(
+      id: Value(id),
+      holdingId: Value(holdingId),
+      kind: Value(kind),
+      date: Value(date),
+      price: Value(price),
+      quantity: quantity == null && nullToAbsent
+          ? const Value.absent()
+          : Value(quantity),
+    );
+  }
+
+  factory HoldingEventRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return HoldingEventRow(
+      id: serializer.fromJson<int>(json['id']),
+      holdingId: serializer.fromJson<int>(json['holdingId']),
+      kind: serializer.fromJson<String>(json['kind']),
+      date: serializer.fromJson<DateTime>(json['date']),
+      price: serializer.fromJson<double>(json['price']),
+      quantity: serializer.fromJson<double?>(json['quantity']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'holdingId': serializer.toJson<int>(holdingId),
+      'kind': serializer.toJson<String>(kind),
+      'date': serializer.toJson<DateTime>(date),
+      'price': serializer.toJson<double>(price),
+      'quantity': serializer.toJson<double?>(quantity),
+    };
+  }
+
+  HoldingEventRow copyWith({
+    int? id,
+    int? holdingId,
+    String? kind,
+    DateTime? date,
+    double? price,
+    Value<double?> quantity = const Value.absent(),
+  }) => HoldingEventRow(
+    id: id ?? this.id,
+    holdingId: holdingId ?? this.holdingId,
+    kind: kind ?? this.kind,
+    date: date ?? this.date,
+    price: price ?? this.price,
+    quantity: quantity.present ? quantity.value : this.quantity,
+  );
+  HoldingEventRow copyWithCompanion(HoldingEventsCompanion data) {
+    return HoldingEventRow(
+      id: data.id.present ? data.id.value : this.id,
+      holdingId: data.holdingId.present ? data.holdingId.value : this.holdingId,
+      kind: data.kind.present ? data.kind.value : this.kind,
+      date: data.date.present ? data.date.value : this.date,
+      price: data.price.present ? data.price.value : this.price,
+      quantity: data.quantity.present ? data.quantity.value : this.quantity,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('HoldingEventRow(')
+          ..write('id: $id, ')
+          ..write('holdingId: $holdingId, ')
+          ..write('kind: $kind, ')
+          ..write('date: $date, ')
+          ..write('price: $price, ')
+          ..write('quantity: $quantity')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, holdingId, kind, date, price, quantity);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is HoldingEventRow &&
+          other.id == this.id &&
+          other.holdingId == this.holdingId &&
+          other.kind == this.kind &&
+          other.date == this.date &&
+          other.price == this.price &&
+          other.quantity == this.quantity);
+}
+
+class HoldingEventsCompanion extends UpdateCompanion<HoldingEventRow> {
+  final Value<int> id;
+  final Value<int> holdingId;
+  final Value<String> kind;
+  final Value<DateTime> date;
+  final Value<double> price;
+  final Value<double?> quantity;
+  const HoldingEventsCompanion({
+    this.id = const Value.absent(),
+    this.holdingId = const Value.absent(),
+    this.kind = const Value.absent(),
+    this.date = const Value.absent(),
+    this.price = const Value.absent(),
+    this.quantity = const Value.absent(),
+  });
+  HoldingEventsCompanion.insert({
+    this.id = const Value.absent(),
+    required int holdingId,
+    required String kind,
+    required DateTime date,
+    required double price,
+    this.quantity = const Value.absent(),
+  }) : holdingId = Value(holdingId),
+       kind = Value(kind),
+       date = Value(date),
+       price = Value(price);
+  static Insertable<HoldingEventRow> custom({
+    Expression<int>? id,
+    Expression<int>? holdingId,
+    Expression<String>? kind,
+    Expression<DateTime>? date,
+    Expression<double>? price,
+    Expression<double>? quantity,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (holdingId != null) 'holding_id': holdingId,
+      if (kind != null) 'kind': kind,
+      if (date != null) 'date': date,
+      if (price != null) 'price': price,
+      if (quantity != null) 'quantity': quantity,
+    });
+  }
+
+  HoldingEventsCompanion copyWith({
+    Value<int>? id,
+    Value<int>? holdingId,
+    Value<String>? kind,
+    Value<DateTime>? date,
+    Value<double>? price,
+    Value<double?>? quantity,
+  }) {
+    return HoldingEventsCompanion(
+      id: id ?? this.id,
+      holdingId: holdingId ?? this.holdingId,
+      kind: kind ?? this.kind,
+      date: date ?? this.date,
+      price: price ?? this.price,
+      quantity: quantity ?? this.quantity,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (holdingId.present) {
+      map['holding_id'] = Variable<int>(holdingId.value);
+    }
+    if (kind.present) {
+      map['kind'] = Variable<String>(kind.value);
+    }
+    if (date.present) {
+      map['date'] = Variable<DateTime>(date.value);
+    }
+    if (price.present) {
+      map['price'] = Variable<double>(price.value);
+    }
+    if (quantity.present) {
+      map['quantity'] = Variable<double>(quantity.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('HoldingEventsCompanion(')
+          ..write('id: $id, ')
+          ..write('holdingId: $holdingId, ')
+          ..write('kind: $kind, ')
+          ..write('date: $date, ')
+          ..write('price: $price, ')
+          ..write('quantity: $quantity')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -29096,6 +30658,11 @@ abstract class _$AppDatabase extends GeneratedDatabase {
       $TransactionTemplatesTable(this);
   late final $TransactionTemplateTagsTable transactionTemplateTags =
       $TransactionTemplateTagsTable(this);
+  late final $InvestmentGroupsTable investmentGroups = $InvestmentGroupsTable(
+    this,
+  );
+  late final $HoldingsTable holdings = $HoldingsTable(this);
+  late final $HoldingEventsTable holdingEvents = $HoldingEventsTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -29146,6 +30713,9 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     categoryTemplateItems,
     transactionTemplates,
     transactionTemplateTags,
+    investmentGroups,
+    holdings,
+    holdingEvents,
   ];
   @override
   StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
@@ -57773,6 +59343,1239 @@ typedef $$TransactionTemplateTagsTableProcessedTableManager =
       TransactionTemplateTagRow,
       PrefetchHooks Function({bool templateId, bool tagId})
     >;
+typedef $$InvestmentGroupsTableCreateCompanionBuilder =
+    InvestmentGroupsCompanion Function({
+      Value<int> id,
+      required String name,
+      Value<String> iconKey,
+      required int colorValue,
+      Value<int> sortOrder,
+      Value<DateTime> createdAt,
+    });
+typedef $$InvestmentGroupsTableUpdateCompanionBuilder =
+    InvestmentGroupsCompanion Function({
+      Value<int> id,
+      Value<String> name,
+      Value<String> iconKey,
+      Value<int> colorValue,
+      Value<int> sortOrder,
+      Value<DateTime> createdAt,
+    });
+
+final class $$InvestmentGroupsTableReferences
+    extends
+        BaseReferences<
+          _$AppDatabase,
+          $InvestmentGroupsTable,
+          InvestmentGroupRow
+        > {
+  $$InvestmentGroupsTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static MultiTypedResultKey<$HoldingsTable, List<HoldingRow>>
+  _holdingsRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.holdings,
+    aliasName: $_aliasNameGenerator(
+      db.investmentGroups.id,
+      db.holdings.groupId,
+    ),
+  );
+
+  $$HoldingsTableProcessedTableManager get holdingsRefs {
+    final manager = $$HoldingsTableTableManager(
+      $_db,
+      $_db.holdings,
+    ).filter((f) => f.groupId.id.sqlEquals($_itemColumn<int>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_holdingsRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+}
+
+class $$InvestmentGroupsTableFilterComposer
+    extends Composer<_$AppDatabase, $InvestmentGroupsTable> {
+  $$InvestmentGroupsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get iconKey => $composableBuilder(
+    column: $table.iconKey,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get colorValue => $composableBuilder(
+    column: $table.colorValue,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get sortOrder => $composableBuilder(
+    column: $table.sortOrder,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  Expression<bool> holdingsRefs(
+    Expression<bool> Function($$HoldingsTableFilterComposer f) f,
+  ) {
+    final $$HoldingsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.holdings,
+      getReferencedColumn: (t) => t.groupId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$HoldingsTableFilterComposer(
+            $db: $db,
+            $table: $db.holdings,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+}
+
+class $$InvestmentGroupsTableOrderingComposer
+    extends Composer<_$AppDatabase, $InvestmentGroupsTable> {
+  $$InvestmentGroupsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get iconKey => $composableBuilder(
+    column: $table.iconKey,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get colorValue => $composableBuilder(
+    column: $table.colorValue,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get sortOrder => $composableBuilder(
+    column: $table.sortOrder,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$InvestmentGroupsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $InvestmentGroupsTable> {
+  $$InvestmentGroupsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<String> get iconKey =>
+      $composableBuilder(column: $table.iconKey, builder: (column) => column);
+
+  GeneratedColumn<int> get colorValue => $composableBuilder(
+    column: $table.colorValue,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get sortOrder =>
+      $composableBuilder(column: $table.sortOrder, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  Expression<T> holdingsRefs<T extends Object>(
+    Expression<T> Function($$HoldingsTableAnnotationComposer a) f,
+  ) {
+    final $$HoldingsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.holdings,
+      getReferencedColumn: (t) => t.groupId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$HoldingsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.holdings,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+}
+
+class $$InvestmentGroupsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $InvestmentGroupsTable,
+          InvestmentGroupRow,
+          $$InvestmentGroupsTableFilterComposer,
+          $$InvestmentGroupsTableOrderingComposer,
+          $$InvestmentGroupsTableAnnotationComposer,
+          $$InvestmentGroupsTableCreateCompanionBuilder,
+          $$InvestmentGroupsTableUpdateCompanionBuilder,
+          (InvestmentGroupRow, $$InvestmentGroupsTableReferences),
+          InvestmentGroupRow,
+          PrefetchHooks Function({bool holdingsRefs})
+        > {
+  $$InvestmentGroupsTableTableManager(
+    _$AppDatabase db,
+    $InvestmentGroupsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$InvestmentGroupsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$InvestmentGroupsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$InvestmentGroupsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<String> name = const Value.absent(),
+                Value<String> iconKey = const Value.absent(),
+                Value<int> colorValue = const Value.absent(),
+                Value<int> sortOrder = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+              }) => InvestmentGroupsCompanion(
+                id: id,
+                name: name,
+                iconKey: iconKey,
+                colorValue: colorValue,
+                sortOrder: sortOrder,
+                createdAt: createdAt,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required String name,
+                Value<String> iconKey = const Value.absent(),
+                required int colorValue,
+                Value<int> sortOrder = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+              }) => InvestmentGroupsCompanion.insert(
+                id: id,
+                name: name,
+                iconKey: iconKey,
+                colorValue: colorValue,
+                sortOrder: sortOrder,
+                createdAt: createdAt,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable(table),
+                  $$InvestmentGroupsTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({holdingsRefs = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [if (holdingsRefs) db.holdings],
+              addJoins: null,
+              getPrefetchedDataCallback: (items) async {
+                return [
+                  if (holdingsRefs)
+                    await $_getPrefetchedData<
+                      InvestmentGroupRow,
+                      $InvestmentGroupsTable,
+                      HoldingRow
+                    >(
+                      currentTable: table,
+                      referencedTable: $$InvestmentGroupsTableReferences
+                          ._holdingsRefsTable(db),
+                      managerFromTypedResult: (p0) =>
+                          $$InvestmentGroupsTableReferences(
+                            db,
+                            table,
+                            p0,
+                          ).holdingsRefs,
+                      referencedItemsForCurrentItem: (item, referencedItems) =>
+                          referencedItems.where((e) => e.groupId == item.id),
+                      typedResults: items,
+                    ),
+                ];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$InvestmentGroupsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $InvestmentGroupsTable,
+      InvestmentGroupRow,
+      $$InvestmentGroupsTableFilterComposer,
+      $$InvestmentGroupsTableOrderingComposer,
+      $$InvestmentGroupsTableAnnotationComposer,
+      $$InvestmentGroupsTableCreateCompanionBuilder,
+      $$InvestmentGroupsTableUpdateCompanionBuilder,
+      (InvestmentGroupRow, $$InvestmentGroupsTableReferences),
+      InvestmentGroupRow,
+      PrefetchHooks Function({bool holdingsRefs})
+    >;
+typedef $$HoldingsTableCreateCompanionBuilder =
+    HoldingsCompanion Function({
+      Value<int> id,
+      required int groupId,
+      required String name,
+      Value<String?> symbol,
+      required double quantity,
+      required double buyPrice,
+      required double currentPrice,
+      required DateTime priceUpdatedAt,
+      required DateTime boughtAt,
+      Value<Money> realizedPnl,
+      Value<bool> isClosed,
+      Value<String?> note,
+      Value<DateTime> createdAt,
+    });
+typedef $$HoldingsTableUpdateCompanionBuilder =
+    HoldingsCompanion Function({
+      Value<int> id,
+      Value<int> groupId,
+      Value<String> name,
+      Value<String?> symbol,
+      Value<double> quantity,
+      Value<double> buyPrice,
+      Value<double> currentPrice,
+      Value<DateTime> priceUpdatedAt,
+      Value<DateTime> boughtAt,
+      Value<Money> realizedPnl,
+      Value<bool> isClosed,
+      Value<String?> note,
+      Value<DateTime> createdAt,
+    });
+
+final class $$HoldingsTableReferences
+    extends BaseReferences<_$AppDatabase, $HoldingsTable, HoldingRow> {
+  $$HoldingsTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static $InvestmentGroupsTable _groupIdTable(_$AppDatabase db) =>
+      db.investmentGroups.createAlias(
+        $_aliasNameGenerator(db.holdings.groupId, db.investmentGroups.id),
+      );
+
+  $$InvestmentGroupsTableProcessedTableManager get groupId {
+    final $_column = $_itemColumn<int>('group_id')!;
+
+    final manager = $$InvestmentGroupsTableTableManager(
+      $_db,
+      $_db.investmentGroups,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_groupIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
+  static MultiTypedResultKey<$HoldingEventsTable, List<HoldingEventRow>>
+  _holdingEventsRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.holdingEvents,
+    aliasName: $_aliasNameGenerator(db.holdings.id, db.holdingEvents.holdingId),
+  );
+
+  $$HoldingEventsTableProcessedTableManager get holdingEventsRefs {
+    final manager = $$HoldingEventsTableTableManager(
+      $_db,
+      $_db.holdingEvents,
+    ).filter((f) => f.holdingId.id.sqlEquals($_itemColumn<int>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_holdingEventsRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+}
+
+class $$HoldingsTableFilterComposer
+    extends Composer<_$AppDatabase, $HoldingsTable> {
+  $$HoldingsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get symbol => $composableBuilder(
+    column: $table.symbol,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get quantity => $composableBuilder(
+    column: $table.quantity,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get buyPrice => $composableBuilder(
+    column: $table.buyPrice,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get currentPrice => $composableBuilder(
+    column: $table.currentPrice,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get priceUpdatedAt => $composableBuilder(
+    column: $table.priceUpdatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get boughtAt => $composableBuilder(
+    column: $table.boughtAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<Money, Money, int> get realizedPnl =>
+      $composableBuilder(
+        column: $table.realizedPnl,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
+
+  ColumnFilters<bool> get isClosed => $composableBuilder(
+    column: $table.isClosed,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get note => $composableBuilder(
+    column: $table.note,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$InvestmentGroupsTableFilterComposer get groupId {
+    final $$InvestmentGroupsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.groupId,
+      referencedTable: $db.investmentGroups,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$InvestmentGroupsTableFilterComposer(
+            $db: $db,
+            $table: $db.investmentGroups,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  Expression<bool> holdingEventsRefs(
+    Expression<bool> Function($$HoldingEventsTableFilterComposer f) f,
+  ) {
+    final $$HoldingEventsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.holdingEvents,
+      getReferencedColumn: (t) => t.holdingId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$HoldingEventsTableFilterComposer(
+            $db: $db,
+            $table: $db.holdingEvents,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+}
+
+class $$HoldingsTableOrderingComposer
+    extends Composer<_$AppDatabase, $HoldingsTable> {
+  $$HoldingsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get symbol => $composableBuilder(
+    column: $table.symbol,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get quantity => $composableBuilder(
+    column: $table.quantity,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get buyPrice => $composableBuilder(
+    column: $table.buyPrice,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get currentPrice => $composableBuilder(
+    column: $table.currentPrice,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get priceUpdatedAt => $composableBuilder(
+    column: $table.priceUpdatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get boughtAt => $composableBuilder(
+    column: $table.boughtAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get realizedPnl => $composableBuilder(
+    column: $table.realizedPnl,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get isClosed => $composableBuilder(
+    column: $table.isClosed,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get note => $composableBuilder(
+    column: $table.note,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$InvestmentGroupsTableOrderingComposer get groupId {
+    final $$InvestmentGroupsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.groupId,
+      referencedTable: $db.investmentGroups,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$InvestmentGroupsTableOrderingComposer(
+            $db: $db,
+            $table: $db.investmentGroups,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$HoldingsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $HoldingsTable> {
+  $$HoldingsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<String> get symbol =>
+      $composableBuilder(column: $table.symbol, builder: (column) => column);
+
+  GeneratedColumn<double> get quantity =>
+      $composableBuilder(column: $table.quantity, builder: (column) => column);
+
+  GeneratedColumn<double> get buyPrice =>
+      $composableBuilder(column: $table.buyPrice, builder: (column) => column);
+
+  GeneratedColumn<double> get currentPrice => $composableBuilder(
+    column: $table.currentPrice,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get priceUpdatedAt => $composableBuilder(
+    column: $table.priceUpdatedAt,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get boughtAt =>
+      $composableBuilder(column: $table.boughtAt, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<Money, int> get realizedPnl =>
+      $composableBuilder(
+        column: $table.realizedPnl,
+        builder: (column) => column,
+      );
+
+  GeneratedColumn<bool> get isClosed =>
+      $composableBuilder(column: $table.isClosed, builder: (column) => column);
+
+  GeneratedColumn<String> get note =>
+      $composableBuilder(column: $table.note, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  $$InvestmentGroupsTableAnnotationComposer get groupId {
+    final $$InvestmentGroupsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.groupId,
+      referencedTable: $db.investmentGroups,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$InvestmentGroupsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.investmentGroups,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  Expression<T> holdingEventsRefs<T extends Object>(
+    Expression<T> Function($$HoldingEventsTableAnnotationComposer a) f,
+  ) {
+    final $$HoldingEventsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.holdingEvents,
+      getReferencedColumn: (t) => t.holdingId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$HoldingEventsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.holdingEvents,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+}
+
+class $$HoldingsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $HoldingsTable,
+          HoldingRow,
+          $$HoldingsTableFilterComposer,
+          $$HoldingsTableOrderingComposer,
+          $$HoldingsTableAnnotationComposer,
+          $$HoldingsTableCreateCompanionBuilder,
+          $$HoldingsTableUpdateCompanionBuilder,
+          (HoldingRow, $$HoldingsTableReferences),
+          HoldingRow,
+          PrefetchHooks Function({bool groupId, bool holdingEventsRefs})
+        > {
+  $$HoldingsTableTableManager(_$AppDatabase db, $HoldingsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$HoldingsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$HoldingsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$HoldingsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<int> groupId = const Value.absent(),
+                Value<String> name = const Value.absent(),
+                Value<String?> symbol = const Value.absent(),
+                Value<double> quantity = const Value.absent(),
+                Value<double> buyPrice = const Value.absent(),
+                Value<double> currentPrice = const Value.absent(),
+                Value<DateTime> priceUpdatedAt = const Value.absent(),
+                Value<DateTime> boughtAt = const Value.absent(),
+                Value<Money> realizedPnl = const Value.absent(),
+                Value<bool> isClosed = const Value.absent(),
+                Value<String?> note = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+              }) => HoldingsCompanion(
+                id: id,
+                groupId: groupId,
+                name: name,
+                symbol: symbol,
+                quantity: quantity,
+                buyPrice: buyPrice,
+                currentPrice: currentPrice,
+                priceUpdatedAt: priceUpdatedAt,
+                boughtAt: boughtAt,
+                realizedPnl: realizedPnl,
+                isClosed: isClosed,
+                note: note,
+                createdAt: createdAt,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required int groupId,
+                required String name,
+                Value<String?> symbol = const Value.absent(),
+                required double quantity,
+                required double buyPrice,
+                required double currentPrice,
+                required DateTime priceUpdatedAt,
+                required DateTime boughtAt,
+                Value<Money> realizedPnl = const Value.absent(),
+                Value<bool> isClosed = const Value.absent(),
+                Value<String?> note = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+              }) => HoldingsCompanion.insert(
+                id: id,
+                groupId: groupId,
+                name: name,
+                symbol: symbol,
+                quantity: quantity,
+                buyPrice: buyPrice,
+                currentPrice: currentPrice,
+                priceUpdatedAt: priceUpdatedAt,
+                boughtAt: boughtAt,
+                realizedPnl: realizedPnl,
+                isClosed: isClosed,
+                note: note,
+                createdAt: createdAt,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable(table),
+                  $$HoldingsTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback:
+              ({groupId = false, holdingEventsRefs = false}) {
+                return PrefetchHooks(
+                  db: db,
+                  explicitlyWatchedTables: [
+                    if (holdingEventsRefs) db.holdingEvents,
+                  ],
+                  addJoins:
+                      <
+                        T extends TableManagerState<
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic
+                        >
+                      >(state) {
+                        if (groupId) {
+                          state =
+                              state.withJoin(
+                                    currentTable: table,
+                                    currentColumn: table.groupId,
+                                    referencedTable: $$HoldingsTableReferences
+                                        ._groupIdTable(db),
+                                    referencedColumn: $$HoldingsTableReferences
+                                        ._groupIdTable(db)
+                                        .id,
+                                  )
+                                  as T;
+                        }
+
+                        return state;
+                      },
+                  getPrefetchedDataCallback: (items) async {
+                    return [
+                      if (holdingEventsRefs)
+                        await $_getPrefetchedData<
+                          HoldingRow,
+                          $HoldingsTable,
+                          HoldingEventRow
+                        >(
+                          currentTable: table,
+                          referencedTable: $$HoldingsTableReferences
+                              ._holdingEventsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$HoldingsTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).holdingEventsRefs,
+                          referencedItemsForCurrentItem:
+                              (item, referencedItems) => referencedItems.where(
+                                (e) => e.holdingId == item.id,
+                              ),
+                          typedResults: items,
+                        ),
+                    ];
+                  },
+                );
+              },
+        ),
+      );
+}
+
+typedef $$HoldingsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $HoldingsTable,
+      HoldingRow,
+      $$HoldingsTableFilterComposer,
+      $$HoldingsTableOrderingComposer,
+      $$HoldingsTableAnnotationComposer,
+      $$HoldingsTableCreateCompanionBuilder,
+      $$HoldingsTableUpdateCompanionBuilder,
+      (HoldingRow, $$HoldingsTableReferences),
+      HoldingRow,
+      PrefetchHooks Function({bool groupId, bool holdingEventsRefs})
+    >;
+typedef $$HoldingEventsTableCreateCompanionBuilder =
+    HoldingEventsCompanion Function({
+      Value<int> id,
+      required int holdingId,
+      required String kind,
+      required DateTime date,
+      required double price,
+      Value<double?> quantity,
+    });
+typedef $$HoldingEventsTableUpdateCompanionBuilder =
+    HoldingEventsCompanion Function({
+      Value<int> id,
+      Value<int> holdingId,
+      Value<String> kind,
+      Value<DateTime> date,
+      Value<double> price,
+      Value<double?> quantity,
+    });
+
+final class $$HoldingEventsTableReferences
+    extends
+        BaseReferences<_$AppDatabase, $HoldingEventsTable, HoldingEventRow> {
+  $$HoldingEventsTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static $HoldingsTable _holdingIdTable(_$AppDatabase db) =>
+      db.holdings.createAlias(
+        $_aliasNameGenerator(db.holdingEvents.holdingId, db.holdings.id),
+      );
+
+  $$HoldingsTableProcessedTableManager get holdingId {
+    final $_column = $_itemColumn<int>('holding_id')!;
+
+    final manager = $$HoldingsTableTableManager(
+      $_db,
+      $_db.holdings,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_holdingIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$HoldingEventsTableFilterComposer
+    extends Composer<_$AppDatabase, $HoldingEventsTable> {
+  $$HoldingEventsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get date => $composableBuilder(
+    column: $table.date,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get price => $composableBuilder(
+    column: $table.price,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get quantity => $composableBuilder(
+    column: $table.quantity,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$HoldingsTableFilterComposer get holdingId {
+    final $$HoldingsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.holdingId,
+      referencedTable: $db.holdings,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$HoldingsTableFilterComposer(
+            $db: $db,
+            $table: $db.holdings,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$HoldingEventsTableOrderingComposer
+    extends Composer<_$AppDatabase, $HoldingEventsTable> {
+  $$HoldingEventsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get date => $composableBuilder(
+    column: $table.date,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get price => $composableBuilder(
+    column: $table.price,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get quantity => $composableBuilder(
+    column: $table.quantity,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$HoldingsTableOrderingComposer get holdingId {
+    final $$HoldingsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.holdingId,
+      referencedTable: $db.holdings,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$HoldingsTableOrderingComposer(
+            $db: $db,
+            $table: $db.holdings,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$HoldingEventsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $HoldingEventsTable> {
+  $$HoldingEventsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get kind =>
+      $composableBuilder(column: $table.kind, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get date =>
+      $composableBuilder(column: $table.date, builder: (column) => column);
+
+  GeneratedColumn<double> get price =>
+      $composableBuilder(column: $table.price, builder: (column) => column);
+
+  GeneratedColumn<double> get quantity =>
+      $composableBuilder(column: $table.quantity, builder: (column) => column);
+
+  $$HoldingsTableAnnotationComposer get holdingId {
+    final $$HoldingsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.holdingId,
+      referencedTable: $db.holdings,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$HoldingsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.holdings,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$HoldingEventsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $HoldingEventsTable,
+          HoldingEventRow,
+          $$HoldingEventsTableFilterComposer,
+          $$HoldingEventsTableOrderingComposer,
+          $$HoldingEventsTableAnnotationComposer,
+          $$HoldingEventsTableCreateCompanionBuilder,
+          $$HoldingEventsTableUpdateCompanionBuilder,
+          (HoldingEventRow, $$HoldingEventsTableReferences),
+          HoldingEventRow,
+          PrefetchHooks Function({bool holdingId})
+        > {
+  $$HoldingEventsTableTableManager(_$AppDatabase db, $HoldingEventsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$HoldingEventsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$HoldingEventsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$HoldingEventsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<int> holdingId = const Value.absent(),
+                Value<String> kind = const Value.absent(),
+                Value<DateTime> date = const Value.absent(),
+                Value<double> price = const Value.absent(),
+                Value<double?> quantity = const Value.absent(),
+              }) => HoldingEventsCompanion(
+                id: id,
+                holdingId: holdingId,
+                kind: kind,
+                date: date,
+                price: price,
+                quantity: quantity,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required int holdingId,
+                required String kind,
+                required DateTime date,
+                required double price,
+                Value<double?> quantity = const Value.absent(),
+              }) => HoldingEventsCompanion.insert(
+                id: id,
+                holdingId: holdingId,
+                kind: kind,
+                date: date,
+                price: price,
+                quantity: quantity,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable(table),
+                  $$HoldingEventsTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({holdingId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (holdingId) {
+                      state =
+                          state.withJoin(
+                                currentTable: table,
+                                currentColumn: table.holdingId,
+                                referencedTable: $$HoldingEventsTableReferences
+                                    ._holdingIdTable(db),
+                                referencedColumn: $$HoldingEventsTableReferences
+                                    ._holdingIdTable(db)
+                                    .id,
+                              )
+                              as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$HoldingEventsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $HoldingEventsTable,
+      HoldingEventRow,
+      $$HoldingEventsTableFilterComposer,
+      $$HoldingEventsTableOrderingComposer,
+      $$HoldingEventsTableAnnotationComposer,
+      $$HoldingEventsTableCreateCompanionBuilder,
+      $$HoldingEventsTableUpdateCompanionBuilder,
+      (HoldingEventRow, $$HoldingEventsTableReferences),
+      HoldingEventRow,
+      PrefetchHooks Function({bool holdingId})
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -57869,4 +60672,10 @@ class $AppDatabaseManager {
         _db,
         _db.transactionTemplateTags,
       );
+  $$InvestmentGroupsTableTableManager get investmentGroups =>
+      $$InvestmentGroupsTableTableManager(_db, _db.investmentGroups);
+  $$HoldingsTableTableManager get holdings =>
+      $$HoldingsTableTableManager(_db, _db.holdings);
+  $$HoldingEventsTableTableManager get holdingEvents =>
+      $$HoldingEventsTableTableManager(_db, _db.holdingEvents);
 }

@@ -64,6 +64,8 @@ import '../../features/savings/archived_goals_loans_screen.dart';
 import '../../features/savings/loan_detail_screen.dart';
 import '../../features/savings/savings_goal_detail_screen.dart';
 import '../../features/savings/savings_goals_screen.dart';
+import '../../features/investments/holding_detail_screen.dart';
+import '../../features/investments/investments_screen.dart';
 import '../../features/security/master_phrase_setup_screen.dart';
 import '../../features/security/master_phrase_verify_screen.dart';
 import '../../features/security/set_passcode_screen.dart';
@@ -551,6 +553,20 @@ final appRouter = GoRouter(
                       parentNavigatorKey: _rootKey,
                       builder: (_, state) => ShoppingListScreen(
                         listId: int.parse(state.pathParameters['id']!),
+                      ),
+                    ),
+                  ],
+                ),
+                GoRoute(
+                  path: 'investments',
+                  parentNavigatorKey: _rootKey,
+                  builder: (_, _) => const InvestmentsScreen(),
+                  routes: [
+                    GoRoute(
+                      path: 'holding/:id',
+                      parentNavigatorKey: _rootKey,
+                      builder: (_, state) => HoldingDetailScreen(
+                        holdingId: int.parse(state.pathParameters['id']!),
                       ),
                     ),
                   ],

@@ -160,6 +160,12 @@ final List<QuickActionSpec> quickActionCatalog = [
     route: '/more/goals',
   ),
   const QuickActionSpec(
+    id: 'investments',
+    label: 'Investments',
+    icon: Icons.show_chart_rounded,
+    route: '/more/investments',
+  ),
+  const QuickActionSpec(
     id: 'shopping',
     label: 'Shopping List',
     icon: Icons.checklist_rounded,

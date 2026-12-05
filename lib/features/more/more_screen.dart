@@ -11,6 +11,8 @@ import '../../core/widgets/beta_badge.dart';
 import '../../data/mode_providers.dart';
 import '../../data/providers.dart';
 import '../../data/tables.dart' show AppMode, MoreScreenViewMode;
+import '../investments/investment_sheets.dart' show holdingsProvider;
+import '../investments/investments_math.dart';
 import '../modes/mode_modules.dart';
 import '../modes/mode_widgets.dart';
 import '../../core/widgets/nav_bar_inset.dart';
@@ -48,6 +50,15 @@ class MoreScreen extends ConsumerWidget {
     final autoSubtitle = activeRuleCount == 0
         ? tr('Automate a fixed payment or money in')
         : tr('{0} active', [activeRuleCount]);
+
+    final holdings = ref.watch(holdingsProvider).valueOrNull ?? const [];
+    final investments = portfolioTotals(holdings);
+    final investmentsSubtitle = investments.count == 0
+        ? tr('Stocks, crypto and funds — profit and loss')
+        : tr('{0} · {1}', [
+            MoneyFormat.compact(investments.value),
+            formatPct(investments.floatingPct),
+          ]);
 
     // While a mode (a trip) is the focus, More shows only the modules it
     // picked — Modes, Settings and the app's own pages always stay.
@@ -129,6 +140,13 @@ class MoreScreen extends ConsumerWidget {
           route: '/more/goals',
           subtitle: tr('Savings goals and loans in one place'),
           module: 'goals',
+        ),
+        _Item(
+          Icons.show_chart_rounded,
+          tr('Investments'),
+          route: '/more/investments',
+          subtitle: investmentsSubtitle,
+          module: 'investments',
         ),
         _Item(
           Icons.checklist_outlined,

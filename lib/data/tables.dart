@@ -2101,3 +2101,73 @@ class TransactionLinks extends Table {
   @override
   Set<Column> get primaryKey => {transactionAId, transactionBId};
 }
+
+// ── Investments ─────────────────────────────────────────────────────────────
+//
+// A tracker for what the person holds — shares, crypto, funds, gold — kept
+// apart from accounts: a holding's value floats with its price, so it never
+// counts in a balance, net worth or income. Buying or selling with real
+// money is still an ordinary transfer, recorded by the person if they want.
+//
+// Totals are [Money] (integer paise) like everywhere else. Quantities and
+// unit prices are `double`, deliberately: 0.0025 BTC, or a coin at ₹0.00042,
+// can't be written in whole paise. A total is rounded to paise once, from
+// quantity × price (see `investments_math.dart`).
+
+/// A group the person makes for their holdings — "Indian stocks", "Crypto",
+/// "US stocks", "Mutual funds". Any name; ordered by [sortOrder].
+@DataClassName('InvestmentGroupRow')
+class InvestmentGroups extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get name => text().withLength(min: 1, max: 40)();
+  TextColumn get iconKey => text().withDefault(const Constant('stocks'))();
+  IntColumn get colorValue => integer()();
+  IntColumn get sortOrder => integer().withDefault(const Constant(0))();
+  DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
+}
+
+/// One thing held: a share, a coin, a fund. [quantity] at an average
+/// [buyPrice] each; [currentPrice] is the last price the person entered.
+/// Selling some keeps the average and books [realizedPnl]; selling all of
+/// it marks it [isClosed], kept for its history.
+@DataClassName('HoldingRow')
+class Holdings extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get groupId => integer().references(InvestmentGroups, #id)();
+  TextColumn get name => text().withLength(min: 1, max: 60)();
+
+  /// Ticker or code — "RELIANCE", "BTC". Optional, display only.
+  TextColumn get symbol => text().nullable()();
+
+  RealColumn get quantity => real()();
+
+  /// Average price paid per unit, in the parent currency.
+  RealColumn get buyPrice => real()();
+
+  /// Latest price per unit the person entered. Starts at [buyPrice].
+  RealColumn get currentPrice => real()();
+  DateTimeColumn get priceUpdatedAt => dateTime()();
+
+  /// When it was first bought — where its line starts on the chart.
+  DateTimeColumn get boughtAt => dateTime()();
+
+  /// Profit (or, negative, loss) already booked by selling, in paise.
+  IntColumn get realizedPnl =>
+      integer().map(const MoneyConverter()).withDefault(const Constant(0))();
+  BoolColumn get isClosed => boolean().withDefault(const Constant(false))();
+  TextColumn get note => text().nullable()();
+  DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
+}
+
+/// Every price a holding has had, and every buy and sell — what the
+/// portfolio chart is drawn from. [kind] is `price`, `buy` or `sell`;
+/// [quantity] is the units bought or sold (null for a price update).
+@DataClassName('HoldingEventRow')
+class HoldingEvents extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get holdingId => integer().references(Holdings, #id)();
+  TextColumn get kind => text()();
+  DateTimeColumn get date => dateTime()();
+  RealColumn get price => real()();
+  RealColumn get quantity => real().nullable()();
+}

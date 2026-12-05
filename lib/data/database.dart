@@ -254,6 +254,9 @@ List<int>? parseBudgetAlertLevels(String? stored) {
     CategoryTemplateItems,
     TransactionTemplates,
     TransactionTemplateTags,
+    InvestmentGroups,
+    Holdings,
+    HoldingEvents,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -286,7 +289,7 @@ class AppDatabase extends _$AppDatabase {
       );
 
   @override
-  int get schemaVersion => 108;
+  int get schemaVersion => 109;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -1002,6 +1005,12 @@ class AppDatabase extends _$AppDatabase {
         await _addColumnIfMissing(m, goalDetails, goalDetails.lockUntil);
         await _addColumnIfMissing(m, goalDetails, goalDetails.earlyPenaltyPct);
       }
+      if (from < 109) {
+        // Investments: groups, holdings and their price/buy/sell history.
+        await m.createTable(investmentGroups);
+        await m.createTable(holdings);
+        await m.createTable(holdingEvents);
+      }
     },
     beforeOpen: (details) async {
       await customStatement('PRAGMA foreign_keys = ON');
@@ -1539,6 +1548,10 @@ class AppDatabase extends _$AppDatabase {
   /// expenses, so "Clear all data" died on `DELETE FROM categories`.
   @visibleForTesting
   List<TableInfo> get ledgerTablesChildrenFirst => [
+    // Investments point only at each other.
+    holdingEvents,
+    holdings,
+    investmentGroups,
     budgetAlerts,
     pendingTxns,
     merchantRules,
@@ -9585,6 +9598,11 @@ class AppDatabase extends _$AppDatabase {
       // and resets the budget-alert dedupe (re-firing alerts already seen).
       'pendingTxns': (await select(pendingTxns).get()).map(m).toList(),
       'budgetAlerts': (await select(budgetAlerts).get()).map(m).toList(),
+      'investmentGroups': (await select(
+        investmentGroups,
+      ).get()).map(m).toList(),
+      'holdings': (await select(holdings).get()).map(m).toList(),
+      'holdingEvents': (await select(holdingEvents).get()).map(m).toList(),
       'settings': (await select(
         settings,
       ).get()).map(m).map(_withoutDeviceLock).toList(),
@@ -9795,6 +9813,11 @@ class AppDatabase extends _$AppDatabase {
       await load(transactionSplits, 'transactionSplits');
       await load(transactionLinks, 'transactionLinks');
       await load(shoppingItems, 'shoppingItems');
+      // Investments point only at each other. An older backup simply has no
+      // rows for them.
+      await load(investmentGroups, 'investmentGroups');
+      await load(holdings, 'holdings');
+      await load(holdingEvents, 'holdingEvents');
       await load(settings, 'settings');
 
       if (localTheme != null) {

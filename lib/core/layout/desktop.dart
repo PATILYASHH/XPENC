@@ -457,6 +457,12 @@ List<_Section> _sections(WidgetRef ref) {
         module: 'goals',
       ),
       _Destination(
+        Icons.show_chart_rounded,
+        tr('Investments'),
+        '/more/investments',
+        module: 'investments',
+      ),
+      _Destination(
         Icons.checklist_outlined,
         tr('Shopping List'),
         '/more/shopping',

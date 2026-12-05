@@ -60,6 +60,7 @@ const _userTables = [
   'reminders',
   'shoppingLists',
   'transactionTemplates',
+  'holdings',
 ];
 
 /// Whether [dump] holds anything the user made. A new or cleared ledger

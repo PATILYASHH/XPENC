@@ -21,6 +21,7 @@ class ModeModule {
     ModeModule('auto', 'Auto', Icons.autorenew_rounded),
     ModeModule('payees', 'Payees', Icons.storefront_outlined),
     ModeModule('goals', 'Goals & Loans', Icons.savings_outlined),
+    ModeModule('investments', 'Investments', Icons.show_chart_rounded),
     ModeModule('shopping', 'Shopping List', Icons.checklist_outlined),
     ModeModule(
       'calendar',
