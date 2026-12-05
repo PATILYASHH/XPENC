@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
+import '../../core/currency.dart';
 import '../../core/layout/desktop.dart';
 import '../../core/money.dart';
 import '../../core/platform/platform_features.dart';
@@ -253,6 +254,15 @@ class _RuleTile extends ConsumerWidget {
   bool get _onPromo =>
       rule.promoAmount != null && (rule.promoOccurrencesLeft ?? 0) > 0;
 
+  /// The paying account's own currency, or null (the parent one).
+  Currency? _ruleCurrency(Map<int, AccountRow> accounts) {
+    final account = accounts[rule.accountId];
+    final code = account?.linkedAccountId == null
+        ? account?.currencyCode
+        : accounts[account!.linkedAccountId]?.currencyCode;
+    return code == null ? null : currencyForCode(code);
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
@@ -306,6 +316,8 @@ class _RuleTile extends ConsumerWidget {
                 alignment: Alignment.centerRight,
                 child: MoneyText(
                   _onPromo ? rule.promoAmount! : rule.amount,
+                  // A rule on a $ account posts in $ (GitHub #218).
+                  currency: _ruleCurrency(accounts),
                   color: color,
                   style: theme.textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.w600,

@@ -32,8 +32,22 @@ Release process: see [docs/RELEASING.md](docs/RELEASING.md).
   28 days, every 2 years and so on: Repeat every [N] under the frequency.
   The sheet shows the date after the first, Stats counts it per month, and
   a month-end day still snaps to shorter months.
+- **Split with someone** (#218). On Add, a new expense can be split with one
+  person: pick them, enter their share (or tap Half). Your part is saved as
+  the expense; theirs goes to lending under their name, paid from the same
+  account. ₹2,000 paid with ₹800 theirs is a ₹1,200 expense, and they owe
+  you ₹800.
 
 ### Changed
+- **Add starts short** (#218). Amount, account and category come first;
+  payee, note and the split options are under **More options**. Add
+  remembers whether you left it open. It opens by itself when you edit an
+  entry or one of those fields already has something in it, and splits
+  with a trip's people stay up front.
+- **Auto rules priced in another currency** (#218). Turn on Foreign
+  currency, now right under the amount, and type the foreign price: the
+  amount fills in at your saved rate. You can still type the amount
+  yourself. A rule on a dollar account is typed and shown in dollars.
 - **The ➕ opens Add with one tap** (#219). No choice sheet first. A
   double-tap opens Type it with the keyboard up and, where voice add works,
   the mic listening: type and the mic stops, or speak and the words fill the
@@ -42,6 +56,9 @@ Release process: see [docs/RELEASING.md](docs/RELEASING.md).
   no longer takes over the tab bar.
 
 ### Fixed
+- **Editing an Auto rule no longer loses its category** when the sheet
+  opens before the categories have loaded, which made Save ask you to pick
+  a category again.
 - **Google Play no longer hides XPENC from devices without a microphone.** Voice add's microphone permission made Play treat a microphone as required, which dropped 19 devices (some tablets and TVs) on the first 1.6.7 upload. The microphone is now marked optional, as the camera already was. The Play build of 1.6.7 is versionCode 37 for this.
 
 ## [1.6.7] — 2026-12-02

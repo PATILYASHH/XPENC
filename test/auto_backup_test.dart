@@ -108,6 +108,7 @@ void main() {
       contactsPermissionAsked: false,
       weekStart: WeekStart.monday,
       calendarShowsAmounts: false,
+      addShowsAllFields: false,
       budgetingMode: BudgetingMode.budgets,
       rtaEnabled: false,
       showRunningBalance: false,

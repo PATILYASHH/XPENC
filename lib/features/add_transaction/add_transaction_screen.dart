@@ -285,6 +285,32 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
       !_isHybrid &&
       !_isChange;
 
+  /// Split with one person outside a mode (GitHub #218): you paid the
+  /// whole amount, [_theirShareCtrl] of it was [_splitPersonId]'s — your
+  /// part posts as the expense, theirs goes to lending under their name.
+  /// See [AppDatabase.addExpenseSplitWithPerson].
+  bool _splitWithPerson = false;
+  int? _splitPersonId;
+  final _theirShareCtrl = AmountKeypadController();
+
+  /// Whether "Split with someone" is offered: a new, plain expense out of a
+  /// parent-currency account — nothing else already dividing it up (a trip's
+  /// split, categories, accounts, change), and no foreign price, since the
+  /// lending entry is in the parent currency.
+  bool _offersSplitWithPerson(Map<int, AccountRow> accountMap) =>
+      _type == TxType.expense &&
+      !_isEditing &&
+      !_isEditingTemplate &&
+      !_inMode &&
+      !_isSplitting &&
+      !_isHybrid &&
+      !_isChange &&
+      !_isForeignCurrency &&
+      _currencyForAccount(_accountId, accountMap) == null;
+
+  bool _splitsWithPerson(Map<int, AccountRow> accountMap) =>
+      _splitWithPerson && _offersSplitWithPerson(accountMap);
+
   /// True while an existing transaction is being fetched for editing.
   bool _loading = false;
 
@@ -607,6 +633,7 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
     _mainAmountCtrl.dispose();
     _changeAmountCtrl.dispose();
     _foreignAmountCtrl.dispose();
+    _theirShareCtrl.dispose();
     // Best-effort: leaving without saving shouldn't leak the copy made on
     // pick. Fire-and-forget — nothing in this widget survives to await it.
     if (_unsavedPickedPath != null) _deleteQuietly(_unsavedPickedPath!);
@@ -2444,6 +2471,23 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
         return;
       }
     }
+    final splitWithPerson = _splitsWithPerson(ref.read(accountMapProvider));
+    if (splitWithPerson) {
+      final theirs = _theirShareCtrl.amount;
+      final problem = _splitPersonId == null
+          ? tr('Choose who to split with')
+          : !theirs.isPositive
+          ? tr('Enter their share')
+          : theirs.paise >= amount.paise
+          ? tr('Their share must be less than the total')
+          : _categoryId == null
+          ? tr('Choose a category for your part')
+          : null;
+      if (problem != null) {
+        messenger.showSnackBar(SnackBar(content: Text(problem)));
+        return;
+      }
+    }
     // No `else if (_categoryId == null)` branch here — an ordinary income or
     // expense with no category picked is a legitimate, intentional choice:
     // it just posts uncategorised, same as any transaction whose category
@@ -2500,6 +2544,20 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
         if (_mode != null) {
           await db.setTransactionMode(id, _pickerModeId);
         }
+      } else if (splitWithPerson) {
+        id = (await db.addExpenseSplitWithPerson(
+          total: amount,
+          theirShare: _theirShareCtrl.amount,
+          personId: _splitPersonId!,
+          accountId: _accountId!,
+          categoryId: categoryId!,
+          date: _date,
+          note: note.isEmpty ? null : note,
+          payee: payee,
+          payeePersonId: _payeePersonId,
+          imagePath: _imagePath,
+          customIcon: _customIcon,
+        )).expenseId;
       } else if (_splitsWithPeople) {
         // Split with the mode's people: a group expense in the mode's group
         // — you paid, equal shares — so each share becomes a trip due.
@@ -2888,9 +2946,17 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
       tiles.add(const SizedBox(height: 12));
     }
 
+    // GitHub #218: amount, account and category up front; payee, note and
+    // the ways to split a payment wait under "More options" — unless they
+    // hold something already, or this is an edit.
+    final showMore = _showsMoreFields;
+    final more = <Widget>[];
+
     if (_mode != null) {
       tiles.add(_modeToggleTile(_mode!));
       tiles.add(const SizedBox(height: 12));
+      // On a trip, splitting with its people is the point — it stays up
+      // front rather than under "More options".
       final splitTile = _splitWithTile(_mode!);
       if (splitTile != null) {
         tiles.add(splitTile);
@@ -2958,8 +3024,8 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
         // supported here (see the doc on [_isHybridPayment]) — there's
         // nothing to merge the split toggle with while editing, so that
         // case keeps the plain single-purpose switch instead.
-        tiles.add(_isEditing ? _splitToggleTile() : _splitModeToggleTile());
-        tiles.add(const SizedBox(height: 12));
+        more.add(_isEditing ? _splitToggleTile() : _splitModeToggleTile());
+        more.add(const SizedBox(height: 12));
         if (!_isEditing) {
           // Change only ever makes sense out of a cash account, and only if
           // there's a second cash-type account (e.g. Coins) for it to land
@@ -2969,14 +3035,14 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
               .length;
           if (accountMap[_accountId]?.type == AccountType.cash &&
               cashAccounts >= 2) {
-            tiles.add(_changeToggleTile());
-            tiles.add(const SizedBox(height: 12));
+            more.add(_changeToggleTile());
+            more.add(const SizedBox(height: 12));
           }
         } else {
           final linkedChange = _linkedChangeCard(accountMap);
           if (linkedChange != null) {
-            tiles.add(linkedChange);
-            tiles.add(const SizedBox(height: 12));
+            more.add(linkedChange);
+            more.add(const SizedBox(height: 12));
           }
         }
       }
@@ -2987,6 +3053,10 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
       if (_isChange) {
         tiles.add(_changeEditorCard(accountMap));
         tiles.add(const SizedBox(height: 12));
+      }
+      if (_offersSplitWithPerson(accountMap)) {
+        more.add(_splitWithPersonCard());
+        more.add(const SizedBox(height: 12));
       }
       if (_isSplitting) {
         tiles.add(_splitEditorCard(categoryMap));
@@ -3019,12 +3089,84 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
     }
 
     if (_type == TxType.expense || _type == TxType.income) {
-      tiles.add(const SizedBox(height: 12));
-      tiles.add(_payeeCard());
+      more.add(_payeeCard());
+      more.add(const SizedBox(height: 12));
     }
+    more.add(_noteCard());
+
     tiles.add(const SizedBox(height: 12));
-    tiles.add(_noteCard());
+    if (showMore) {
+      // Open it stays while something under it is filled in — there'd be
+      // no way to see what's being saved otherwise.
+      if (!_isEditing && !_hasMoreFieldInput) {
+        tiles.add(_moreOptionsToggle(open: true));
+        tiles.add(const SizedBox(height: 8));
+      }
+      tiles.addAll(more);
+    } else {
+      tiles.add(_moreOptionsToggle(open: false));
+    }
     return tiles;
+  }
+
+  /// The section's last open/closed state, once the person has flipped it
+  /// on this screen; until then, the remembered one from settings.
+  bool? _moreOpen;
+
+  /// Something under "More options" holds a value — typed, carried over
+  /// from a duplicate or template, or switched on — so it has to show.
+  bool get _hasMoreFieldInput =>
+      _payeeController.text.trim().isNotEmpty ||
+      _noteController.text.trim().isNotEmpty ||
+      _isSplitting ||
+      _isHybridPayment ||
+      _hasChange ||
+      _splitWithPerson;
+
+  bool get _showsMoreFields =>
+      _isEditing ||
+      _hasMoreFieldInput ||
+      (_moreOpen ?? ref.watch(addShowsAllFieldsProvider) ?? false);
+
+  /// "More options" — opens or closes payee, note and the split options,
+  /// and remembers which for next time.
+  Widget _moreOptionsToggle({required bool open}) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final hidden = [
+      if (_type == TxType.expense || _type == TxType.income) tr('payee'),
+      tr('note'),
+      if (_type == TxType.expense) tr('split'),
+    ].join(', ');
+    return InkWell(
+      key: const Key('moreOptionsToggle'),
+      borderRadius: BorderRadius.circular(12),
+      onTap: () {
+        setState(() => _moreOpen = !open);
+        ref.read(dbProvider).setAddShowsAllFields(!open);
+      },
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 10),
+        child: Row(
+          children: [
+            AppIcon(
+              open ? Icons.expand_less_rounded : Icons.expand_more_rounded,
+              color: cs.primary,
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                open ? tr('Fewer options') : tr('More options · {0}', [hidden]),
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: cs.primary,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   /// "Split with" the mode's people — a new expense in a mode that has
@@ -3082,6 +3224,154 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  // ── Split with someone (GitHub #218) ─────────────────────────────────────
+
+  Future<void> _pickSplitPerson() async {
+    FocusScope.of(context).unfocus();
+    final picked = await showAppSheet<int>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (_) => _SplitPersonPickerSheet(selectedId: _splitPersonId),
+    );
+    if (picked == null || !mounted) return;
+    setState(() => _splitPersonId = picked);
+  }
+
+  /// "Split with someone": you paid for both, part of it was theirs. Their
+  /// share is lent to them, so it lands in their owe/due — not in spending.
+  Widget _splitWithPersonCard() {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final person = ref.watch(allPersonsByIdProvider)[_splitPersonId];
+    final theirs = _theirShareCtrl.amount;
+    final mine = _amount - theirs;
+    final ready =
+        person != null && theirs.isPositive && mine.isPositive;
+
+    return AppCard(
+      key: const Key('splitWithPersonCard'),
+      margin: EdgeInsets.zero,
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          AppSwitchListTile(
+            value: _splitWithPerson,
+            onChanged: (v) => setState(() {
+              _splitWithPerson = v;
+              if (!v && identical(_activeAmountCtrl, _theirShareCtrl)) {
+                _activeAmountCtrl = _mainAmountCtrl;
+              }
+            }),
+            secondary: AppIcon(
+              Icons.people_alt_outlined,
+              color: cs.onSurfaceVariant,
+            ),
+            title: const Tr('Split with someone'),
+            subtitle: _splitWithPerson
+                ? null
+                : const Tr('You paid for both — their share goes to lending'),
+          ),
+          if (_splitWithPerson)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  InkWell(
+                    key: const Key('splitPersonPicker'),
+                    borderRadius: BorderRadius.circular(12),
+                    onTap: _pickSplitPerson,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 10,
+                      ),
+                      decoration: BoxDecoration(
+                        border: Border.all(color: cs.outline),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Row(
+                        children: [
+                          if (person != null)
+                            PersonAvatar(
+                              name: person.name,
+                              photoPath: person.photoPath,
+                              radius: 12,
+                              glow: false,
+                            )
+                          else
+                            AppIcon(
+                              Icons.person_add_alt_1_outlined,
+                              size: 20,
+                              color: cs.onSurfaceVariant,
+                            ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              person?.name ?? tr('Choose a person'),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.bodyLarge,
+                            ),
+                          ),
+                          AppIcon(
+                            Icons.chevron_right_rounded,
+                            color: cs.onSurfaceVariant,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Tr('Their share', style: theme.textTheme.bodyMedium),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: AmountKeypadDisplayBox(
+                          key: const Key('theirShareBox'),
+                          text: _theirShareCtrl.text,
+                          active: identical(_activeAmountCtrl, _theirShareCtrl),
+                          onTap: () => _activateAmountCtrl(_theirShareCtrl),
+                          hintText: '0.00',
+                          isDense: true,
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: _amount.isPositive
+                            ? () => setState(
+                                () => _theirShareCtrl.setAmount(
+                                  Money(_amount.paise ~/ 2),
+                                ),
+                              )
+                            : null,
+                        child: const Tr('Half'),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    ready
+                        ? tr('Your expense {0} · {1} owes you {2}', [
+                            MoneyFormat.symbol(mine),
+                            person.name,
+                            MoneyFormat.symbol(theirs),
+                          ])
+                        : tr('Only your part counts as spending.'),
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: cs.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
       ),
     );
   }
@@ -4180,6 +4470,118 @@ class _WhenSheetState extends State<_WhenSheet> {
               child: const Tr('Done'),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Who to split an expense with (GitHub #218): the person's people, or a
+/// new one by name. Pops the chosen person's id.
+class _SplitPersonPickerSheet extends ConsumerStatefulWidget {
+  const _SplitPersonPickerSheet({this.selectedId});
+
+  final int? selectedId;
+
+  @override
+  ConsumerState<_SplitPersonPickerSheet> createState() =>
+      _SplitPersonPickerSheetState();
+}
+
+class _SplitPersonPickerSheetState
+    extends ConsumerState<_SplitPersonPickerSheet> {
+  final _nameController = TextEditingController();
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _addNew() async {
+    final name = _nameController.text.trim();
+    if (name.isEmpty) return;
+    final navigator = Navigator.of(context);
+    final id = await ref.read(dbProvider).addPerson(name);
+    navigator.pop(id);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final query = _nameController.text.trim().toLowerCase();
+    final people = (ref.watch(personsProvider).valueOrNull ?? const [])
+        .where((p) => query.isEmpty || p.name.toLowerCase().contains(query))
+        .toList();
+    final exact = people.any((p) => p.name.toLowerCase() == query);
+
+    return ConstrainedBox(
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.of(context).size.height * 0.7,
+      ),
+      child: Padding(
+        padding: EdgeInsets.only(
+          bottom: MediaQuery.of(context).viewInsets.bottom,
+        ),
+        child: SafeArea(
+          top: false,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
+                child: Tr('Split with', style: theme.textTheme.titleLarge),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+                child: TextField(
+                  key: const Key('splitPersonSearch'),
+                  controller: _nameController,
+                  textCapitalization: TextCapitalization.words,
+                  onChanged: (_) => setState(() {}),
+                  onSubmitted: (_) => exact || query.isEmpty ? null : _addNew(),
+                  decoration: InputDecoration(
+                    hintText: tr('Search or add a name'),
+                    prefixIcon: const AppIcon(Icons.search_rounded),
+                  ),
+                ),
+              ),
+              Flexible(
+                child: ListView(
+                  shrinkWrap: true,
+                  children: [
+                    if (query.isNotEmpty && !exact)
+                      ListTile(
+                        key: const Key('splitPersonAddNew'),
+                        leading: const AppIcon(Icons.person_add_alt_1_outlined),
+                        title: Text(
+                          tr('Add "{0}"', [_nameController.text.trim()]),
+                        ),
+                        onTap: _addNew,
+                      ),
+                    for (final p in people)
+                      ListTile(
+                        leading: PersonAvatar(
+                          name: p.name,
+                          photoPath: p.photoPath,
+                          radius: 16,
+                          glow: false,
+                        ),
+                        title: Text(p.name),
+                        trailing: p.id == widget.selectedId
+                            ? AppIcon(
+                                Icons.check_rounded,
+                                color: theme.colorScheme.primary,
+                              )
+                            : null,
+                        onTap: () => Navigator.of(context).pop(p.id),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

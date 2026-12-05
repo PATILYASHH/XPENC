@@ -286,7 +286,7 @@ class AppDatabase extends _$AppDatabase {
       );
 
   @override
-  int get schemaVersion => 106;
+  int get schemaVersion => 107;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -989,6 +989,10 @@ class AppDatabase extends _$AppDatabase {
         // N days, weeks, months or years (#228).
         await _addColumnIfMissing(m, settings, settings.defaultAccountId);
         await _addColumnIfMissing(m, recurringRules, recurringRules.repeatEvery);
+      }
+      if (from < 107) {
+        // Add's "More options" remembers whether it was left open (#218).
+        await _addColumnIfMissing(m, settings, settings.addShowsAllFields);
       }
     },
     beforeOpen: (details) async {
@@ -3751,6 +3755,60 @@ class AppDatabase extends _$AppDatabase {
       await _tagPersonEntry(entryId, txId, tagIds);
       await _syncSettledPerson(personId);
       return entryId;
+    });
+  }
+
+  /// One payment shared with one person (GitHub #218): [total] left
+  /// [accountId] and [theirShare] of it was theirs. My part posts as an
+  /// ordinary expense under [categoryId]; theirs as a "they owe me" entry
+  /// paid from the same account, through [addPersonEntry]. So the account
+  /// drops by [total], spending counts only my part, and they owe
+  /// [theirShare] — the same split [addGroupExpense] makes for a trip, with
+  /// no group needed. Their share must leave me a part of my own; all of it
+  /// theirs is plain lending.
+  Future<({int expenseId, int personEntryId})> addExpenseSplitWithPerson({
+    required Money total,
+    required Money theirShare,
+    required int personId,
+    required int accountId,
+    required int categoryId,
+    required DateTime date,
+    String? note,
+    String? payee,
+    int? payeePersonId,
+    String? imagePath,
+    String? customIcon,
+  }) {
+    if (!theirShare.isPositive || theirShare.paise >= total.paise) {
+      throw ArgumentError(
+        tr('Their share must be more than zero and less than the total.'),
+      );
+    }
+    return transaction(() async {
+      final expenseId = await addTransaction(
+        type: TxType.expense,
+        amount: total - theirShare,
+        accountId: accountId,
+        categoryId: categoryId,
+        date: date,
+        note: note,
+        payee: payee,
+        personId: payee == null ? null : payeePersonId,
+        imagePath: imagePath,
+        customIcon: customIcon,
+      );
+      final label = note ?? payee;
+      final personEntryId = await addPersonEntry(
+        personId: personId,
+        direction: PersonDirection.theyOwe,
+        amount: theirShare,
+        date: date,
+        accountId: accountId,
+        note: label == null
+            ? tr('Their share of a split payment')
+            : tr('Their share of {0}', [label]),
+      );
+      return (expenseId: expenseId, personEntryId: personEntryId);
     });
   }
 
@@ -7754,6 +7812,11 @@ class AppDatabase extends _$AppDatabase {
   Future<void> setDefaultAccount(int? accountId) => update(
     settings,
   ).write(SettingsCompanion(defaultAccountId: Value(accountId)));
+
+  /// Whether Add opens with every field showing (GitHub #218).
+  Future<void> setAddShowsAllFields(bool value) => update(
+    settings,
+  ).write(SettingsCompanion(addShowsAllFields: Value(value)));
 
   /// [SettingRow.defaultAccountId] while it can still take money in or
   /// out: not archived, deleted, a goal or a loan. Null otherwise.

@@ -7,6 +7,7 @@ import '../../core/currency.dart';
 import '../../core/money.dart';
 import '../../core/widgets/amount_keypad_field.dart';
 import '../../core/widgets/app_surfaces.dart';
+import '../../data/currency_conversion.dart';
 import '../../data/database.dart';
 import '../../data/providers.dart';
 import '../../data/tables.dart';
@@ -125,6 +126,57 @@ class _RecurringRuleSheetState extends ConsumerState<RecurringRuleSheet> {
   /// goal or loan has no external "cost" to record.
   bool _hasForeignCurrency = false;
   String? _foreignCurrencyCode;
+
+  /// Whether [_amountController] was last written from the foreign amount
+  /// at the saved rate (GitHub #218) rather than typed — only then may a
+  /// change to the foreign amount or its currency rewrite it.
+  bool _amountFromRate = false;
+
+  /// The chosen account's own currency, or null for one in the parent
+  /// currency. A rule on a $ account is typed in $ (GitHub #218), the same
+  /// as Add, and [AppDatabase.addTransaction] posts it in $.
+  Currency? _accountCurrency(List<AccountRow> accounts) {
+    final byId = {for (final a in accounts) a.id: a};
+    final account = byId[_accountId];
+    if (account == null) return null;
+    final code = account.linkedAccountId == null
+        ? account.currencyCode
+        : byId[account.linkedAccountId]?.currencyCode;
+    return code == null ? null : currencyForCode(code);
+  }
+
+  /// Foreign currency is an annotation on a parent-currency amount — not
+  /// offered on a transfer, nor on an account that's in another currency
+  /// already (its amount is typed in that currency instead).
+  bool _offersForeign(List<AccountRow> accounts) =>
+      _ruleKind != _RuleKind.transfer && _accountCurrency(accounts) == null;
+
+  /// The latest Settings › Currency rate for [_foreignCurrencyCode], or null
+  /// when none is saved.
+  int? get _foreignRate {
+    final code = _foreignCurrencyCode;
+    if (code == null) return null;
+    for (final r in ref.read(currencyRatesProvider).valueOrNull ?? const []) {
+      if (r.currencyCode == code) return r.rateToBaseMicros;
+    }
+    return null;
+  }
+
+  /// With a saved rate, the foreign amount fills in the parent-currency one
+  /// as it's typed (GitHub #218: a $9.99 subscription shouldn't need its
+  /// rupee price worked out by hand). A typed amount still wins — what the
+  /// card is really charged is the truth.
+  void _fillAmountFromForeign() {
+    final rate = _foreignRate;
+    if (rate == null) return;
+    final foreign = Money.tryParse(_foreignAmountController.text);
+    if (foreign != null && foreign.isPositive) {
+      _amountController.setAmount(convertUsingRate(foreign, rate));
+      _amountFromRate = true;
+    } else if (_amountFromRate) {
+      _amountController.text = '';
+    }
+  }
 
   bool get _isEditing => widget.existing != null;
 
@@ -266,12 +318,42 @@ class _RecurringRuleSheetState extends ConsumerState<RecurringRuleSheet> {
       _showError(tr('Give it a name.'));
       return;
     }
-    final amount = Money.tryParse(_amountController.text);
+    final isTransfer = _ruleKind == _RuleKind.transfer;
+    final accounts = ref.read(accountsProvider).valueOrNull ?? const [];
+    final useForeign = _hasForeignCurrency && _offersForeign(accounts);
+
+    String? foreignCurrencyCode;
+    Money? foreignAmount;
+    if (useForeign) {
+      foreignCurrencyCode = _foreignCurrencyCode;
+      foreignAmount = Money.tryParse(_foreignAmountController.text);
+      if (foreignCurrencyCode == null ||
+          foreignAmount == null ||
+          !foreignAmount.isPositive) {
+        _showError(tr('Choose a currency and enter its amount.'));
+        return;
+      }
+    }
+
+    var amount = Money.tryParse(_amountController.text);
+    if ((amount == null || !amount.isPositive) && foreignAmount != null) {
+      final rate = _foreignRate;
+      if (rate == null) {
+        _showError(
+          tr('No rate saved for {0} yet — enter the amount in {1} too, or '
+              'add a rate in Settings > Currency.', [
+            foreignCurrencyCode!,
+            MoneyFormat.currency.code,
+          ]),
+        );
+        return;
+      }
+      amount = convertUsingRate(foreignAmount, rate);
+    }
     if (amount == null || !amount.isPositive) {
       _showError(tr('Enter an amount greater than zero.'));
       return;
     }
-    final isTransfer = _ruleKind == _RuleKind.transfer;
     if (_accountId == null) {
       _showError(
         isTransfer ? tr('Choose a from account.') : tr('Choose an account.'),
@@ -305,19 +387,6 @@ class _RecurringRuleSheetState extends ConsumerState<RecurringRuleSheet> {
       promoOccurrences = int.tryParse(_promoOccurrencesController.text.trim());
       if (promoOccurrences == null || promoOccurrences < 1) {
         _showError(tr('Enter how many occurrences the promotion covers.'));
-        return;
-      }
-    }
-
-    String? foreignCurrencyCode;
-    Money? foreignAmount;
-    if (_hasForeignCurrency && !isTransfer) {
-      foreignCurrencyCode = _foreignCurrencyCode;
-      foreignAmount = Money.tryParse(_foreignAmountController.text);
-      if (foreignCurrencyCode == null ||
-          foreignAmount == null ||
-          !foreignAmount.isPositive) {
-        _showError(tr('Choose a currency and enter its amount.'));
         return;
       }
     }
@@ -408,12 +477,111 @@ class _RecurringRuleSheetState extends ConsumerState<RecurringRuleSheet> {
     }
   }
 
+  /// The "Foreign currency" switch and, when on, its currency + amount, with
+  /// a line saying what the saved rate makes of it (GitHub #218). Sits right
+  /// under the amount it fills in.
+  List<Widget> _foreignCurrencyFields(ThemeData theme) {
+    final cs = theme.colorScheme;
+    final code = _foreignCurrencyCode;
+    final rate = _foreignRate;
+    final parent = MoneyFormat.currency.code;
+    final String? hint;
+    if (code == null || code == parent) {
+      hint = null;
+    } else if (rate == null) {
+      hint = tr('No rate saved for {0} — type the amount in {1} above, or '
+          'add a rate in Settings > Currency to fill it in.', [code, parent]);
+    } else {
+      hint = tr('Filled in at your saved rate: 1 {0} = {1} {2}.', [
+        code,
+        (rate / currencyRateScale).toStringAsFixed(4),
+        parent,
+      ]);
+    }
+    return [
+      AppSwitchListTile(
+        contentPadding: EdgeInsets.zero,
+        title: const Tr('Foreign currency'),
+        subtitle: const Tr(
+          'Priced in another currency? Type it here — the amount above '
+          'fills in at your saved rate.',
+        ),
+        value: _hasForeignCurrency,
+        onChanged: (v) => setState(() {
+          _hasForeignCurrency = v;
+          if (!v && _amountFromRate) {
+            _amountController.text = '';
+            _amountFromRate = false;
+          }
+        }),
+      ),
+      if (_hasForeignCurrency) ...[
+        const SizedBox(height: 4),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: OutlinedButton(
+                onPressed: () async {
+                  final picked = await CurrencyPickerSheet.pick(
+                    context,
+                    initialCode: _foreignCurrencyCode ?? parent,
+                  );
+                  if (picked == null || !mounted) return;
+                  setState(() {
+                    _foreignCurrencyCode = picked.code;
+                    // Only re-convert an amount the rate wrote.
+                    if (_amountFromRate ||
+                        !(Money.tryParse(_amountController.text)?.isPositive ??
+                            false)) {
+                      _fillAmountFromForeign();
+                    }
+                  });
+                },
+                child: Text(currencyForCode(_foreignCurrencyCode).code),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              flex: 2,
+              child: AmountKeypadField(
+                controller: _foreignAmountController,
+                group: _amountGroup,
+                yieldTo: [_nameFocus],
+                label: tr('Foreign amount'),
+                // The currency chip to the left already shows which
+                // currency this is — showing the home currency's symbol
+                // here too would be misleading.
+                showPrefix: false,
+                onChanged: (_) => setState(_fillAmountFromForeign),
+              ),
+            ),
+          ],
+        ),
+        if (hint != null) ...[
+          const SizedBox(height: 6),
+          Text(
+            hint,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: cs.onSurfaceVariant,
+            ),
+          ),
+        ],
+        const SizedBox(height: 8),
+      ],
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
     final isTransfer = _ruleKind == _RuleKind.transfer;
     final allAccounts = ref.watch(accountsProvider).valueOrNull ?? const [];
+    // [_foreignRate] reads saved rates — rebuild once they've loaded.
+    ref.watch(currencyRatesProvider);
+    final accountCurrency = _accountCurrency(allAccounts);
+    final offersForeign = _offersForeign(allAccounts);
     // [_allowsPayee] reads loan rates — rebuild once they've loaded.
     ref.watch(loanDetailsProvider);
     // A goal/loan is not a spendable/depositable account — an expense/income
@@ -441,6 +609,13 @@ class _RecurringRuleSheetState extends ConsumerState<RecurringRuleSheet> {
         .where((a) => a.id != _accountId && a.linkedAccountId == null)
         .toList();
     final toGoalOrLoan = _toGoalOrLoan;
+    // Until the categories have loaded, an empty list says nothing — the
+    // check below mustn't clear an edited rule's category over it.
+    final categoriesLoaded = !isTransfer
+        ? ref.watch(categoriesProvider(_kind)).hasValue
+        : !toGoalOrLoan ||
+              (ref.watch(categoriesProvider(CategoryKind.expense)).hasValue &&
+                  ref.watch(categoriesProvider(CategoryKind.income)).hasValue);
     final categories = !isTransfer
         ? ref.watch(categoriesProvider(_kind)).valueOrNull ?? const []
         : toGoalOrLoan
@@ -458,7 +633,9 @@ class _RecurringRuleSheetState extends ConsumerState<RecurringRuleSheet> {
 
     // The chosen category may no longer match the kind after toggling —
     // clear it rather than silently keep an invalid id selected.
-    if (_categoryId != null && !categories.any((c) => c.id == _categoryId)) {
+    if (categoriesLoaded &&
+        _categoryId != null &&
+        !categories.any((c) => c.id == _categoryId)) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) setState(() => _categoryId = null);
       });
@@ -533,10 +710,13 @@ class _RecurringRuleSheetState extends ConsumerState<RecurringRuleSheet> {
               controller: _amountController,
               group: _amountGroup,
               yieldTo: [_nameFocus],
+              currency: accountCurrency,
               label: (_isEstimate || _hasPromo)
                   ? tr('Usual amount')
                   : tr('Amount'),
+              onChanged: (_) => _amountFromRate = false,
             ),
+            if (offersForeign) ..._foreignCurrencyFields(theme),
             if (_isEstimate) ...[
               const SizedBox(height: 4),
               Tr(
@@ -594,54 +774,6 @@ class _RecurringRuleSheetState extends ConsumerState<RecurringRuleSheet> {
                   ),
                 ],
               ),
-            ],
-            if (!isTransfer) ...[
-              AppSwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Tr('Foreign currency'),
-                subtitle: const Tr(
-                  'Record what this really costs in another currency.',
-                ),
-                value: _hasForeignCurrency,
-                onChanged: (v) => setState(() => _hasForeignCurrency = v),
-              ),
-              if (_hasForeignCurrency) ...[
-                const SizedBox(height: 4),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      child: OutlinedButton(
-                        onPressed: () async {
-                          final picked = await CurrencyPickerSheet.pick(
-                            context,
-                            initialCode:
-                                _foreignCurrencyCode ??
-                                MoneyFormat.currency.code,
-                          );
-                          if (picked == null || !mounted) return;
-                          setState(() => _foreignCurrencyCode = picked.code);
-                        },
-                        child: Text(currencyForCode(_foreignCurrencyCode).code),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      flex: 2,
-                      child: AmountKeypadField(
-                        controller: _foreignAmountController,
-                        group: _amountGroup,
-                        yieldTo: [_nameFocus],
-                        label: tr('Foreign amount'),
-                        // The currency chip to the left already shows which
-                        // currency this is — showing the home currency's
-                        // symbol here too would be misleading.
-                        showPrefix: false,
-                      ),
-                    ),
-                  ],
-                ),
-              ],
             ],
             const SizedBox(height: 4),
             DropdownButtonFormField<int>(

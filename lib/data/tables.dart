@@ -1597,6 +1597,13 @@ class Settings extends Table {
   /// an account deleted, archived or not allowed here just falls back.
   IntColumn get defaultAccountId => integer().nullable()();
 
+  /// Add shows every field — payee, note, the split options — instead of
+  /// just amount, account and category with the rest under "More options"
+  /// (GitHub #218). Remembers the last time the person opened or closed
+  /// that section. Off by default: the short form is quicker to fill.
+  BoolColumn get addShowsAllFields =>
+      boolean().withDefault(const Constant(false))();
+
   /// The mode that's ON, if any — see [Modes]. At most one at a time.
   IntColumn get activeModeId => integer().nullable()();
 

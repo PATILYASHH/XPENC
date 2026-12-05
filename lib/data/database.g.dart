@@ -12462,6 +12462,21 @@ class $SettingsTable extends Settings
     type: DriftSqlType.int,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _addShowsAllFieldsMeta = const VerificationMeta(
+    'addShowsAllFields',
+  );
+  @override
+  late final GeneratedColumn<bool> addShowsAllFields = GeneratedColumn<bool>(
+    'add_shows_all_fields',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("add_shows_all_fields" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
   static const VerificationMeta _activeModeIdMeta = const VerificationMeta(
     'activeModeId',
   );
@@ -12586,6 +12601,7 @@ class $SettingsTable extends Settings
     weekStart,
     calendarShowsAmounts,
     defaultAccountId,
+    addShowsAllFields,
     activeModeId,
     showRunningBalance,
     shareFormat,
@@ -13253,6 +13269,15 @@ class $SettingsTable extends Settings
         ),
       );
     }
+    if (data.containsKey('add_shows_all_fields')) {
+      context.handle(
+        _addShowsAllFieldsMeta,
+        addShowsAllFields.isAcceptableOrUnknown(
+          data['add_shows_all_fields']!,
+          _addShowsAllFieldsMeta,
+        ),
+      );
+    }
     if (data.containsKey('active_mode_id')) {
       context.handle(
         _activeModeIdMeta,
@@ -13649,6 +13674,10 @@ class $SettingsTable extends Settings
         DriftSqlType.int,
         data['${effectivePrefix}default_account_id'],
       ),
+      addShowsAllFields: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}add_shows_all_fields'],
+      )!,
       activeModeId: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}active_mode_id'],
@@ -14130,6 +14159,12 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
   /// an account deleted, archived or not allowed here just falls back.
   final int? defaultAccountId;
 
+  /// Add shows every field — payee, note, the split options — instead of
+  /// just amount, account and category with the rest under "More options"
+  /// (GitHub #218). Remembers the last time the person opened or closed
+  /// that section. Off by default: the short form is quicker to fill.
+  final bool addShowsAllFields;
+
   /// The mode that's ON, if any — see [Modes]. At most one at a time.
   final int? activeModeId;
 
@@ -14228,6 +14263,7 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
     required this.weekStart,
     required this.calendarShowsAmounts,
     this.defaultAccountId,
+    required this.addShowsAllFields,
     this.activeModeId,
     required this.showRunningBalance,
     required this.shareFormat,
@@ -14424,6 +14460,7 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
     if (!nullToAbsent || defaultAccountId != null) {
       map['default_account_id'] = Variable<int>(defaultAccountId);
     }
+    map['add_shows_all_fields'] = Variable<bool>(addShowsAllFields);
     if (!nullToAbsent || activeModeId != null) {
       map['active_mode_id'] = Variable<int>(activeModeId);
     }
@@ -14573,6 +14610,7 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
       defaultAccountId: defaultAccountId == null && nullToAbsent
           ? const Value.absent()
           : Value(defaultAccountId),
+      addShowsAllFields: Value(addShowsAllFields),
       activeModeId: activeModeId == null && nullToAbsent
           ? const Value.absent()
           : Value(activeModeId),
@@ -14741,6 +14779,7 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
         json['calendarShowsAmounts'],
       ),
       defaultAccountId: serializer.fromJson<int?>(json['defaultAccountId']),
+      addShowsAllFields: serializer.fromJson<bool>(json['addShowsAllFields']),
       activeModeId: serializer.fromJson<int?>(json['activeModeId']),
       showRunningBalance: serializer.fromJson<bool>(json['showRunningBalance']),
       shareFormat: $SettingsTable.$convertershareFormat.fromJson(
@@ -14883,6 +14922,7 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
       ),
       'calendarShowsAmounts': serializer.toJson<bool>(calendarShowsAmounts),
       'defaultAccountId': serializer.toJson<int?>(defaultAccountId),
+      'addShowsAllFields': serializer.toJson<bool>(addShowsAllFields),
       'activeModeId': serializer.toJson<int?>(activeModeId),
       'showRunningBalance': serializer.toJson<bool>(showRunningBalance),
       'shareFormat': serializer.toJson<String>(
@@ -14979,6 +15019,7 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
     WeekStart? weekStart,
     bool? calendarShowsAmounts,
     Value<int?> defaultAccountId = const Value.absent(),
+    bool? addShowsAllFields,
     Value<int?> activeModeId = const Value.absent(),
     bool? showRunningBalance,
     ShareFormat? shareFormat,
@@ -15098,6 +15139,7 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
     defaultAccountId: defaultAccountId.present
         ? defaultAccountId.value
         : this.defaultAccountId,
+    addShowsAllFields: addShowsAllFields ?? this.addShowsAllFields,
     activeModeId: activeModeId.present ? activeModeId.value : this.activeModeId,
     showRunningBalance: showRunningBalance ?? this.showRunningBalance,
     shareFormat: shareFormat ?? this.shareFormat,
@@ -15343,6 +15385,9 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
       defaultAccountId: data.defaultAccountId.present
           ? data.defaultAccountId.value
           : this.defaultAccountId,
+      addShowsAllFields: data.addShowsAllFields.present
+          ? data.addShowsAllFields.value
+          : this.addShowsAllFields,
       activeModeId: data.activeModeId.present
           ? data.activeModeId.value
           : this.activeModeId,
@@ -15449,6 +15494,7 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
           ..write('weekStart: $weekStart, ')
           ..write('calendarShowsAmounts: $calendarShowsAmounts, ')
           ..write('defaultAccountId: $defaultAccountId, ')
+          ..write('addShowsAllFields: $addShowsAllFields, ')
           ..write('activeModeId: $activeModeId, ')
           ..write('showRunningBalance: $showRunningBalance, ')
           ..write('shareFormat: $shareFormat')
@@ -15545,6 +15591,7 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
     weekStart,
     calendarShowsAmounts,
     defaultAccountId,
+    addShowsAllFields,
     activeModeId,
     showRunningBalance,
     shareFormat,
@@ -15643,6 +15690,7 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
           other.weekStart == this.weekStart &&
           other.calendarShowsAmounts == this.calendarShowsAmounts &&
           other.defaultAccountId == this.defaultAccountId &&
+          other.addShowsAllFields == this.addShowsAllFields &&
           other.activeModeId == this.activeModeId &&
           other.showRunningBalance == this.showRunningBalance &&
           other.shareFormat == this.shareFormat);
@@ -15736,6 +15784,7 @@ class SettingsCompanion extends UpdateCompanion<SettingRow> {
   final Value<WeekStart> weekStart;
   final Value<bool> calendarShowsAmounts;
   final Value<int?> defaultAccountId;
+  final Value<bool> addShowsAllFields;
   final Value<int?> activeModeId;
   final Value<bool> showRunningBalance;
   final Value<ShareFormat> shareFormat;
@@ -15827,6 +15876,7 @@ class SettingsCompanion extends UpdateCompanion<SettingRow> {
     this.weekStart = const Value.absent(),
     this.calendarShowsAmounts = const Value.absent(),
     this.defaultAccountId = const Value.absent(),
+    this.addShowsAllFields = const Value.absent(),
     this.activeModeId = const Value.absent(),
     this.showRunningBalance = const Value.absent(),
     this.shareFormat = const Value.absent(),
@@ -15919,6 +15969,7 @@ class SettingsCompanion extends UpdateCompanion<SettingRow> {
     this.weekStart = const Value.absent(),
     this.calendarShowsAmounts = const Value.absent(),
     this.defaultAccountId = const Value.absent(),
+    this.addShowsAllFields = const Value.absent(),
     this.activeModeId = const Value.absent(),
     this.showRunningBalance = const Value.absent(),
     this.shareFormat = const Value.absent(),
@@ -16011,6 +16062,7 @@ class SettingsCompanion extends UpdateCompanion<SettingRow> {
     Expression<String>? weekStart,
     Expression<bool>? calendarShowsAmounts,
     Expression<int>? defaultAccountId,
+    Expression<bool>? addShowsAllFields,
     Expression<int>? activeModeId,
     Expression<bool>? showRunningBalance,
     Expression<String>? shareFormat,
@@ -16131,6 +16183,7 @@ class SettingsCompanion extends UpdateCompanion<SettingRow> {
       if (calendarShowsAmounts != null)
         'calendar_shows_amounts': calendarShowsAmounts,
       if (defaultAccountId != null) 'default_account_id': defaultAccountId,
+      if (addShowsAllFields != null) 'add_shows_all_fields': addShowsAllFields,
       if (activeModeId != null) 'active_mode_id': activeModeId,
       if (showRunningBalance != null)
         'show_running_balance': showRunningBalance,
@@ -16226,6 +16279,7 @@ class SettingsCompanion extends UpdateCompanion<SettingRow> {
     Value<WeekStart>? weekStart,
     Value<bool>? calendarShowsAmounts,
     Value<int?>? defaultAccountId,
+    Value<bool>? addShowsAllFields,
     Value<int?>? activeModeId,
     Value<bool>? showRunningBalance,
     Value<ShareFormat>? shareFormat,
@@ -16334,6 +16388,7 @@ class SettingsCompanion extends UpdateCompanion<SettingRow> {
       weekStart: weekStart ?? this.weekStart,
       calendarShowsAmounts: calendarShowsAmounts ?? this.calendarShowsAmounts,
       defaultAccountId: defaultAccountId ?? this.defaultAccountId,
+      addShowsAllFields: addShowsAllFields ?? this.addShowsAllFields,
       activeModeId: activeModeId ?? this.activeModeId,
       showRunningBalance: showRunningBalance ?? this.showRunningBalance,
       shareFormat: shareFormat ?? this.shareFormat,
@@ -16666,6 +16721,9 @@ class SettingsCompanion extends UpdateCompanion<SettingRow> {
     if (defaultAccountId.present) {
       map['default_account_id'] = Variable<int>(defaultAccountId.value);
     }
+    if (addShowsAllFields.present) {
+      map['add_shows_all_fields'] = Variable<bool>(addShowsAllFields.value);
+    }
     if (activeModeId.present) {
       map['active_mode_id'] = Variable<int>(activeModeId.value);
     }
@@ -16774,6 +16832,7 @@ class SettingsCompanion extends UpdateCompanion<SettingRow> {
           ..write('weekStart: $weekStart, ')
           ..write('calendarShowsAmounts: $calendarShowsAmounts, ')
           ..write('defaultAccountId: $defaultAccountId, ')
+          ..write('addShowsAllFields: $addShowsAllFields, ')
           ..write('activeModeId: $activeModeId, ')
           ..write('showRunningBalance: $showRunningBalance, ')
           ..write('shareFormat: $shareFormat')
@@ -43144,6 +43203,7 @@ typedef $$SettingsTableCreateCompanionBuilder =
       Value<WeekStart> weekStart,
       Value<bool> calendarShowsAmounts,
       Value<int?> defaultAccountId,
+      Value<bool> addShowsAllFields,
       Value<int?> activeModeId,
       Value<bool> showRunningBalance,
       Value<ShareFormat> shareFormat,
@@ -43237,6 +43297,7 @@ typedef $$SettingsTableUpdateCompanionBuilder =
       Value<WeekStart> weekStart,
       Value<bool> calendarShowsAmounts,
       Value<int?> defaultAccountId,
+      Value<bool> addShowsAllFields,
       Value<int?> activeModeId,
       Value<bool> showRunningBalance,
       Value<ShareFormat> shareFormat,
@@ -43727,6 +43788,11 @@ class $$SettingsTableFilterComposer
     builder: (column) => ColumnFilters(column),
   );
 
+  ColumnFilters<bool> get addShowsAllFields => $composableBuilder(
+    column: $table.addShowsAllFields,
+    builder: (column) => ColumnFilters(column),
+  );
+
   ColumnFilters<int> get activeModeId => $composableBuilder(
     column: $table.activeModeId,
     builder: (column) => ColumnFilters(column),
@@ -44206,6 +44272,11 @@ class $$SettingsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<bool> get addShowsAllFields => $composableBuilder(
+    column: $table.addShowsAllFields,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<int> get activeModeId => $composableBuilder(
     column: $table.activeModeId,
     builder: (column) => ColumnOrderings(column),
@@ -44670,6 +44741,11 @@ class $$SettingsTableAnnotationComposer
     builder: (column) => column,
   );
 
+  GeneratedColumn<bool> get addShowsAllFields => $composableBuilder(
+    column: $table.addShowsAllFields,
+    builder: (column) => column,
+  );
+
   GeneratedColumn<int> get activeModeId => $composableBuilder(
     column: $table.activeModeId,
     builder: (column) => column,
@@ -44829,6 +44905,7 @@ class $$SettingsTableTableManager
                 Value<WeekStart> weekStart = const Value.absent(),
                 Value<bool> calendarShowsAmounts = const Value.absent(),
                 Value<int?> defaultAccountId = const Value.absent(),
+                Value<bool> addShowsAllFields = const Value.absent(),
                 Value<int?> activeModeId = const Value.absent(),
                 Value<bool> showRunningBalance = const Value.absent(),
                 Value<ShareFormat> shareFormat = const Value.absent(),
@@ -44920,6 +44997,7 @@ class $$SettingsTableTableManager
                 weekStart: weekStart,
                 calendarShowsAmounts: calendarShowsAmounts,
                 defaultAccountId: defaultAccountId,
+                addShowsAllFields: addShowsAllFields,
                 activeModeId: activeModeId,
                 showRunningBalance: showRunningBalance,
                 shareFormat: shareFormat,
@@ -45017,6 +45095,7 @@ class $$SettingsTableTableManager
                 Value<WeekStart> weekStart = const Value.absent(),
                 Value<bool> calendarShowsAmounts = const Value.absent(),
                 Value<int?> defaultAccountId = const Value.absent(),
+                Value<bool> addShowsAllFields = const Value.absent(),
                 Value<int?> activeModeId = const Value.absent(),
                 Value<bool> showRunningBalance = const Value.absent(),
                 Value<ShareFormat> shareFormat = const Value.absent(),
@@ -45108,6 +45187,7 @@ class $$SettingsTableTableManager
                 weekStart: weekStart,
                 calendarShowsAmounts: calendarShowsAmounts,
                 defaultAccountId: defaultAccountId,
+                addShowsAllFields: addShowsAllFields,
                 activeModeId: activeModeId,
                 showRunningBalance: showRunningBalance,
                 shareFormat: shareFormat,

@@ -1167,6 +1167,12 @@ final defaultAccountIdProvider = Provider<int?>(
   (ref) => ref.watch(settingsProvider).valueOrNull?.defaultAccountId,
 );
 
+/// Whether Add opens with every field showing rather than the short form
+/// (GitHub #218). Null until settings have loaded.
+final addShowsAllFieldsProvider = Provider<bool?>(
+  (ref) => ref.watch(settingsProvider).valueOrNull?.addShowsAllFields,
+);
+
 /// The theme the user picked. Falls back to [ThemeChoice.fallback] while the
 /// settings row is loading, and if the database never opens — the app must
 /// still be able to paint its own error screen.
