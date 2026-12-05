@@ -286,7 +286,7 @@ class AppDatabase extends _$AppDatabase {
       );
 
   @override
-  int get schemaVersion => 107;
+  int get schemaVersion => 108;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -993,6 +993,14 @@ class AppDatabase extends _$AppDatabase {
       if (from < 107) {
         // Add's "More options" remembers whether it was left open (#218).
         await _addColumnIfMissing(m, settings, settings.addShowsAllFields);
+      }
+      if (from < 108) {
+        // Goals with an interest rate, compounding, a lock-in and an early
+        // withdrawal penalty — fixed deposits and the like.
+        await _addColumnIfMissing(m, goalDetails, goalDetails.interestRatePct);
+        await _addColumnIfMissing(m, goalDetails, goalDetails.compounding);
+        await _addColumnIfMissing(m, goalDetails, goalDetails.lockUntil);
+        await _addColumnIfMissing(m, goalDetails, goalDetails.earlyPenaltyPct);
       }
     },
     beforeOpen: (details) async {
@@ -1835,6 +1843,9 @@ class AppDatabase extends _$AppDatabase {
     // The mode (trip) this joins — see [Transactions.modeId]. Only hand-entry
     // call sites pass it; nothing here infers it from the active mode.
     int? modeId,
+    // Interest credited to a goal (see [addGoalInterest]): money in on a
+    // goal, allowed whether or not "Show in Money in / out" is on.
+    bool goalInterest = false,
   }) async {
     await _validateTx(
       type: type,
@@ -1847,6 +1858,9 @@ class AppDatabase extends _$AppDatabase {
       recurringRuleId: recurringRuleId,
       foreignCurrencyCode: foreignCurrencyCode,
       foreignAmount: foreignAmount,
+      editedFromAccountId: goalInterest && type == TxType.income
+          ? accountId
+          : null,
     );
 
     final (sourceCode, sourceRate) = await _resolveTxCurrency(accountId, date);
@@ -2898,10 +2912,15 @@ class AppDatabase extends _$AppDatabase {
     required String iconKey,
     int? categoryId,
     String? notes,
+    double? interestRatePct,
+    GoalCompounding? compounding,
+    DateTime? lockUntil,
+    double? earlyPenaltyPct,
   }) {
     if (!targetAmount.isPositive) {
       throw ArgumentError(tr('Target amount must be greater than zero.'));
     }
+    _validateGoalInterest(interestRatePct, earlyPenaltyPct);
     return transaction(() async {
       final accountId = await into(accounts).insert(
         AccountsCompanion.insert(
@@ -2920,10 +2939,58 @@ class AppDatabase extends _$AppDatabase {
           targetDate: Value(targetDate),
           categoryId: Value(categoryId),
           notes: Value(notes),
+          interestRatePct: Value(interestRatePct),
+          compounding: Value(interestRatePct == null ? null : compounding),
+          lockUntil: Value(lockUntil),
+          earlyPenaltyPct: Value(lockUntil == null ? null : earlyPenaltyPct),
         ),
       );
       return accountId;
     });
+  }
+
+  void _validateGoalInterest(double? ratePct, double? penaltyPct) {
+    if (ratePct != null && (ratePct <= 0 || ratePct > 100)) {
+      throw ArgumentError(tr('Enter a rate between 0 and 100%.'));
+    }
+    if (penaltyPct != null &&
+        (penaltyPct < 0 || (ratePct != null && penaltyPct > ratePct))) {
+      throw ArgumentError(
+        tr("The early withdrawal penalty can't be more than the rate."),
+      );
+    }
+  }
+
+  /// Interest a goal has been credited — a deposit's quarterly payout, a
+  /// scheme's yearly interest. Posts real income into the goal, so its
+  /// balance and income totals move together, the same as interest landing
+  /// in a bank account. The goal page only *estimates* interest; this is
+  /// the one way it becomes money.
+  Future<int> addGoalInterest({
+    required int goalAccountId,
+    required Money amount,
+    required DateTime date,
+    int? categoryId,
+    String? note,
+  }) async {
+    if (!amount.isPositive) {
+      throw ArgumentError(tr('Enter an amount greater than zero.'));
+    }
+    final account = await (select(
+      accounts,
+    )..where((a) => a.id.equals(goalAccountId))).getSingleOrNull();
+    if (account?.type != AccountType.goal) {
+      throw ArgumentError(tr('Interest can only be recorded on a goal.'));
+    }
+    return addTransaction(
+      type: TxType.income,
+      amount: amount,
+      accountId: goalAccountId,
+      categoryId: categoryId,
+      date: date,
+      note: note ?? tr('Interest'),
+      goalInterest: true,
+    );
   }
 
   /// Never touches the account's balance — only a transfer does that.
@@ -2936,10 +3003,15 @@ class AppDatabase extends _$AppDatabase {
     required String iconKey,
     int? categoryId,
     String? notes,
+    double? interestRatePct,
+    GoalCompounding? compounding,
+    DateTime? lockUntil,
+    double? earlyPenaltyPct,
   }) {
     if (!targetAmount.isPositive) {
       throw ArgumentError(tr('Target amount must be greater than zero.'));
     }
+    _validateGoalInterest(interestRatePct, earlyPenaltyPct);
     return transaction(() async {
       await (update(accounts)..where((a) => a.id.equals(accountId))).write(
         AccountsCompanion(
@@ -2956,6 +3028,10 @@ class AppDatabase extends _$AppDatabase {
           targetDate: Value(targetDate),
           categoryId: Value(categoryId),
           notes: Value(notes),
+          interestRatePct: Value(interestRatePct),
+          compounding: Value(interestRatePct == null ? null : compounding),
+          lockUntil: Value(lockUntil),
+          earlyPenaltyPct: Value(lockUntil == null ? null : earlyPenaltyPct),
         ),
       );
     });

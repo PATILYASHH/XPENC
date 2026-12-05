@@ -37,6 +37,15 @@ Release process: see [docs/RELEASING.md](docs/RELEASING.md).
   the expense; theirs goes to lending under their name, paid from the same
   account. ₹2,000 paid with ₹800 theirs is a ₹1,200 expense, and they owe
   you ₹800.
+- **Goals with interest and a lock-in.** For a fixed deposit, recurring
+  deposit or savings scheme, a goal can have an interest rate, how often it
+  compounds, a "locked until" date and an early withdrawal penalty. Its page
+  estimates the interest earned so far, what it matures to, and what
+  breaking it today would cost. **Record interest** adds what the bank
+  credited (prefilled with the estimate) as income into the goal.
+  Withdrawing before the lock ends asks first, and Add warns too. Add funds
+  and Withdraw can now be dated, so a deposit made earlier earns from its
+  real date.
 
 ### Changed
 - **Add starts short** (#218). Amount, account and category come first;

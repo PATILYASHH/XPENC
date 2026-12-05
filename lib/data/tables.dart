@@ -772,6 +772,11 @@ class GroupMembers extends Table {
 
 enum GroupSplitMethod { equal, percentage, manual }
 
+/// How often a goal's interest compounds — see [GoalDetails.compounding].
+/// [simple] is plain simple interest, paid out at the end (or never added
+/// to the principal), like a non-cumulative deposit.
+enum GoalCompounding { monthly, quarterly, halfYearly, yearly, simple }
+
 /// One shared-expense event. This row and [GroupExpenseShares] record *how
 /// the split was computed* — they are never a second source of truth for
 /// money. Every dollar this feature moves is a real [Transactions] or
@@ -1935,6 +1940,27 @@ class GoalDetails extends Table {
   /// of a bank account — money in and money out can post straight against
   /// it, not only transfers. Off by default, so a goal stays a savings
   /// store until the person says otherwise.
+  /// Annual interest rate, e.g. `7.1` for 7.1% — a fixed deposit, a
+  /// recurring deposit, a savings scheme (GitHub: goals with a rate). Null:
+  /// a plain savings goal, exactly as before. Only ever used to *estimate*
+  /// interest on the goal page; the balance moves only when interest is
+  /// recorded (`AppDatabase.addGoalInterest`).
+  RealColumn get interestRatePct => real().nullable()();
+
+  /// How often [interestRatePct] compounds. Null with a rate reads as
+  /// [GoalCompounding.quarterly], what most bank deposits use.
+  TextColumn get compounding => textEnum<GoalCompounding>().nullable()();
+
+  /// The lock-in: money is meant to stay in until this date — a deposit's
+  /// maturity date, a scheme's lock-in. Null: no lock. Never enforced (a
+  /// withdrawal still goes through), only warned about.
+  DateTimeColumn get lockUntil => dateTime().nullable()();
+
+  /// Breaking the lock early drops the rate by this many percentage points,
+  /// e.g. `1` turns 7.1% into 6.1% — the usual premature-withdrawal
+  /// penalty. Only meaningful with [lockUntil] and [interestRatePct].
+  RealColumn get earlyPenaltyPct => real().nullable()();
+
   BoolColumn get showInMoneyInOut =>
       boolean().withDefault(const Constant(false))();
 

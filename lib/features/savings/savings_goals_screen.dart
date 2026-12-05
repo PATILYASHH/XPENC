@@ -16,6 +16,7 @@ import '../../data/providers.dart';
 import '../../data/tables.dart';
 import '../../core/widgets/nav_bar_inset.dart';
 import '../../core/l10n/l10n.dart';
+import 'goal_interest.dart';
 
 const _presetColors = <int>[
   0xFF16A34A,
@@ -290,6 +291,32 @@ class _GoalCard extends StatelessWidget {
                     ],
                   ],
                 ),
+                if (_termsLine(detail) case final line?) ...[
+                  const SizedBox(height: 6),
+                  Row(
+                    children: [
+                      AppIcon(
+                        detail.lockUntil != null &&
+                                detail.lockUntil!.isAfter(DateTime.now())
+                            ? Icons.lock_outline_rounded
+                            : Icons.percent_rounded,
+                        size: 14,
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          line,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
               ],
             ),
           ),
@@ -297,6 +324,28 @@ class _GoalCard extends StatelessWidget {
       ),
     );
   }
+}
+
+/// "7.1% · quarterly · locked till Mar 2028" — a deposit-like goal's terms
+/// at a glance; null for a plain goal.
+String? _termsLine(GoalDetailRow detail) {
+  final parts = <String>[];
+  final rate = detail.interestRatePct;
+  if (rate != null) {
+    parts.add(
+      '${formatRatePct(rate)} · '
+      '${tr(compoundingLabel(effectiveCompounding(detail.compounding)))}',
+    );
+  }
+  final lock = detail.lockUntil;
+  if (lock != null) {
+    parts.add(
+      lock.isAfter(DateTime.now())
+          ? tr('locked till {0}', [DateFormat('MMM yyyy').format(lock)])
+          : tr('matured {0}', [DateFormat('MMM yyyy').format(lock)]),
+    );
+  }
+  return parts.isEmpty ? null : parts.join(' · ');
 }
 
 // ── Loans tab ────────────────────────────────────────────────────────────────
@@ -566,6 +615,13 @@ class _GoalEditorSheetState extends ConsumerState<_GoalEditorSheet> {
   int? _categoryId;
   bool _submitting = false;
 
+  /// A rate makes this a deposit-like goal — a fixed or recurring deposit,
+  /// a savings scheme — whose interest the goal page estimates.
+  late final TextEditingController _rateController;
+  GoalCompounding _compounding = GoalCompounding.quarterly;
+  DateTime? _lockUntil;
+  late final TextEditingController _penaltyController;
+
   bool get _isEdit => widget.existing != null;
   bool get _fromExistingAccount => !_isEdit && widget.fromExistingAccount;
 
@@ -585,6 +641,16 @@ class _GoalEditorSheetState extends ConsumerState<_GoalEditorSheet> {
     _iconKey = existing?.account.iconKey ?? _iconKeys.first;
     _targetDate = existing?.detail.targetDate;
     _categoryId = existing?.detail.categoryId;
+    final rate = existing?.detail.interestRatePct;
+    _rateController = TextEditingController(
+      text: rate == null ? '' : formatRatePct(rate).replaceAll('%', ''),
+    );
+    _compounding = effectiveCompounding(existing?.detail.compounding);
+    _lockUntil = existing?.detail.lockUntil;
+    final penalty = existing?.detail.earlyPenaltyPct;
+    _penaltyController = TextEditingController(
+      text: penalty == null ? '' : formatRatePct(penalty).replaceAll('%', ''),
+    );
   }
 
   @override
@@ -593,6 +659,8 @@ class _GoalEditorSheetState extends ConsumerState<_GoalEditorSheet> {
     _nameFocus.dispose();
     _amountController.dispose();
     _notesController.dispose();
+    _rateController.dispose();
+    _penaltyController.dispose();
     super.dispose();
   }
 
@@ -600,6 +668,20 @@ class _GoalEditorSheetState extends ConsumerState<_GoalEditorSheet> {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  bool get _hasRate => _rateController.text.trim().isNotEmpty;
+
+  Future<void> _pickLockUntil() async {
+    final now = DateTime.now();
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _lockUntil ?? DateTime(now.year + 1, now.month, now.day),
+      firstDate: DateTime(now.year - 30),
+      lastDate: DateTime(now.year + 50),
+    );
+    if (picked == null) return;
+    setState(() => _lockUntil = picked);
   }
 
   Future<void> _pickTargetDate() async {
@@ -639,6 +721,23 @@ class _GoalEditorSheetState extends ConsumerState<_GoalEditorSheet> {
       _showError(tr('Pick the account to turn into this goal.'));
       return;
     }
+    double? rate;
+    if (_hasRate) {
+      rate = double.tryParse(_rateController.text.trim().replaceAll(',', '.'));
+      if (rate == null) {
+        _showError(tr('Enter the interest rate as a number, e.g. 7.1.'));
+        return;
+      }
+    }
+    double? penalty;
+    final penaltyText = _penaltyController.text.trim();
+    if (_lockUntil != null && penaltyText.isNotEmpty) {
+      penalty = double.tryParse(penaltyText.replaceAll(',', '.'));
+      if (penalty == null) {
+        _showError(tr('Enter the penalty as a number, e.g. 1.'));
+        return;
+      }
+    }
 
     setState(() => _submitting = true);
     final db = ref.read(dbProvider);
@@ -655,6 +754,10 @@ class _GoalEditorSheetState extends ConsumerState<_GoalEditorSheet> {
           iconKey: _iconKey,
           categoryId: _categoryId,
           notes: notes.isEmpty ? null : notes,
+          interestRatePct: rate,
+          compounding: _compounding,
+          lockUntil: _lockUntil,
+          earlyPenaltyPct: penalty,
         );
       } else {
         final goalAccountId = await db.addGoal(
@@ -665,6 +768,10 @@ class _GoalEditorSheetState extends ConsumerState<_GoalEditorSheet> {
           iconKey: _iconKey,
           categoryId: _categoryId,
           notes: notes.isEmpty ? null : notes,
+          interestRatePct: rate,
+          compounding: _compounding,
+          lockUntil: _lockUntil,
+          earlyPenaltyPct: penalty,
         );
         if (_fromExistingAccount && mounted) {
           await _fundFromSourceAccount(db, goalAccountId);
@@ -837,6 +944,8 @@ class _GoalEditorSheetState extends ConsumerState<_GoalEditorSheet> {
                   child: const Tr('Clear date'),
                 ),
               ),
+            const SizedBox(height: 20),
+            ..._interestFields(theme),
             const SizedBox(height: 16),
             TextField(
               controller: _notesController,
@@ -940,6 +1049,111 @@ class _GoalEditorSheetState extends ConsumerState<_GoalEditorSheet> {
         ),
       ),
     );
+  }
+
+  /// Interest and lock-in: for a goal that's really a deposit or scheme.
+  /// All optional — a plain savings goal leaves them empty.
+  List<Widget> _interestFields(ThemeData theme) {
+    final cs = theme.colorScheme;
+    final lockEnded =
+        _lockUntil != null && !_lockUntil!.isAfter(DateTime.now());
+    return [
+      _fieldLabel(theme, tr('Interest & lock-in (optional)')),
+      const SizedBox(height: 4),
+      Text(
+        tr('For a fixed deposit, recurring deposit or savings scheme. The '
+            'goal page then estimates the interest and what it matures to.'),
+        style: theme.textTheme.bodySmall?.copyWith(color: cs.onSurfaceVariant),
+      ),
+      const SizedBox(height: 12),
+      Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: TextField(
+              key: const Key('goal-rate'),
+              controller: _rateController,
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              onChanged: (_) => setState(() {}),
+              decoration: InputDecoration(
+                labelText: tr('Interest rate'),
+                hintText: '7.1',
+                suffixText: tr('% / yr'),
+              ),
+            ),
+          ),
+          if (_hasRate) ...[
+            const SizedBox(width: 12),
+            Expanded(
+              child: DropdownButtonFormField<GoalCompounding>(
+                key: const Key('goal-compounding'),
+                initialValue: _compounding,
+                isExpanded: true,
+                decoration: InputDecoration(labelText: tr('Compounds')),
+                items: [
+                  for (final c in GoalCompounding.values)
+                    DropdownMenuItem(
+                      value: c,
+                      child: Text(tr(compoundingLabel(c))),
+                    ),
+                ],
+                onChanged: (v) => setState(() => _compounding = v!),
+              ),
+            ),
+          ],
+        ],
+      ),
+      const SizedBox(height: 12),
+      OutlinedButton.icon(
+        key: const Key('goal-lock-until'),
+        onPressed: _pickLockUntil,
+        icon: const AppIcon(Icons.lock_clock_outlined, size: 18),
+        label: Text(
+          _lockUntil == null
+              ? tr('Locked until (optional)')
+              : tr('Locked until {0}', [
+                  DateFormat('d MMM yyyy').format(_lockUntil!),
+                ]),
+        ),
+      ),
+      if (_lockUntil != null) ...[
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                lockEnded
+                    ? tr('That date has passed — the money is free to take out.')
+                    : tr('Maturity or lock-in date. Taking money out before '
+                          'it asks first.'),
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: cs.onSurfaceVariant,
+                ),
+              ),
+            ),
+            TextButton(
+              onPressed: () => setState(() => _lockUntil = null),
+              child: const Tr('Clear'),
+            ),
+          ],
+        ),
+        if (_hasRate) ...[
+          const SizedBox(height: 4),
+          TextField(
+            key: const Key('goal-penalty'),
+            controller: _penaltyController,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            decoration: InputDecoration(
+              labelText: tr('Early withdrawal penalty (optional)'),
+              hintText: '1',
+              suffixText: tr('% less'),
+              helperText: tr('How much the rate drops if you break it early.'),
+            ),
+          ),
+        ],
+      ],
+    ];
   }
 }
 

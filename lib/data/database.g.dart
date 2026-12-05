@@ -23113,6 +23113,48 @@ class $GoalDetailsTable extends GoalDetails
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _interestRatePctMeta = const VerificationMeta(
+    'interestRatePct',
+  );
+  @override
+  late final GeneratedColumn<double> interestRatePct = GeneratedColumn<double>(
+    'interest_rate_pct',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<GoalCompounding?, String>
+  compounding = GeneratedColumn<String>(
+    'compounding',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  ).withConverter<GoalCompounding?>($GoalDetailsTable.$convertercompoundingn);
+  static const VerificationMeta _lockUntilMeta = const VerificationMeta(
+    'lockUntil',
+  );
+  @override
+  late final GeneratedColumn<DateTime> lockUntil = GeneratedColumn<DateTime>(
+    'lock_until',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _earlyPenaltyPctMeta = const VerificationMeta(
+    'earlyPenaltyPct',
+  );
+  @override
+  late final GeneratedColumn<double> earlyPenaltyPct = GeneratedColumn<double>(
+    'early_penalty_pct',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _showInMoneyInOutMeta = const VerificationMeta(
     'showInMoneyInOut',
   );
@@ -23135,6 +23177,10 @@ class $GoalDetailsTable extends GoalDetails
     targetDate,
     categoryId,
     notes,
+    interestRatePct,
+    compounding,
+    lockUntil,
+    earlyPenaltyPct,
     showInMoneyInOut,
   ];
   @override
@@ -23171,6 +23217,30 @@ class $GoalDetailsTable extends GoalDetails
       context.handle(
         _notesMeta,
         notes.isAcceptableOrUnknown(data['notes']!, _notesMeta),
+      );
+    }
+    if (data.containsKey('interest_rate_pct')) {
+      context.handle(
+        _interestRatePctMeta,
+        interestRatePct.isAcceptableOrUnknown(
+          data['interest_rate_pct']!,
+          _interestRatePctMeta,
+        ),
+      );
+    }
+    if (data.containsKey('lock_until')) {
+      context.handle(
+        _lockUntilMeta,
+        lockUntil.isAcceptableOrUnknown(data['lock_until']!, _lockUntilMeta),
+      );
+    }
+    if (data.containsKey('early_penalty_pct')) {
+      context.handle(
+        _earlyPenaltyPctMeta,
+        earlyPenaltyPct.isAcceptableOrUnknown(
+          data['early_penalty_pct']!,
+          _earlyPenaltyPctMeta,
+        ),
       );
     }
     if (data.containsKey('show_in_money_in_out')) {
@@ -23213,6 +23283,24 @@ class $GoalDetailsTable extends GoalDetails
         DriftSqlType.string,
         data['${effectivePrefix}notes'],
       ),
+      interestRatePct: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}interest_rate_pct'],
+      ),
+      compounding: $GoalDetailsTable.$convertercompoundingn.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}compounding'],
+        ),
+      ),
+      lockUntil: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}lock_until'],
+      ),
+      earlyPenaltyPct: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}early_penalty_pct'],
+      ),
       showInMoneyInOut: attachedDatabase.typeMapping.read(
         DriftSqlType.bool,
         data['${effectivePrefix}show_in_money_in_out'],
@@ -23227,6 +23315,12 @@ class $GoalDetailsTable extends GoalDetails
 
   static TypeConverter<Money, int> $convertertargetAmount =
       const MoneyConverter();
+  static JsonTypeConverter2<GoalCompounding, String, String>
+  $convertercompounding = const EnumNameConverter<GoalCompounding>(
+    GoalCompounding.values,
+  );
+  static JsonTypeConverter2<GoalCompounding?, String?, String?>
+  $convertercompoundingn = JsonTypeConverter2.asNullable($convertercompounding);
 }
 
 class GoalDetailRow extends DataClass implements Insertable<GoalDetailRow> {
@@ -23246,6 +23340,26 @@ class GoalDetailRow extends DataClass implements Insertable<GoalDetailRow> {
   /// of a bank account — money in and money out can post straight against
   /// it, not only transfers. Off by default, so a goal stays a savings
   /// store until the person says otherwise.
+  /// Annual interest rate, e.g. `7.1` for 7.1% — a fixed deposit, a
+  /// recurring deposit, a savings scheme (GitHub: goals with a rate). Null:
+  /// a plain savings goal, exactly as before. Only ever used to *estimate*
+  /// interest on the goal page; the balance moves only when interest is
+  /// recorded (`AppDatabase.addGoalInterest`).
+  final double? interestRatePct;
+
+  /// How often [interestRatePct] compounds. Null with a rate reads as
+  /// [GoalCompounding.quarterly], what most bank deposits use.
+  final GoalCompounding? compounding;
+
+  /// The lock-in: money is meant to stay in until this date — a deposit's
+  /// maturity date, a scheme's lock-in. Null: no lock. Never enforced (a
+  /// withdrawal still goes through), only warned about.
+  final DateTime? lockUntil;
+
+  /// Breaking the lock early drops the rate by this many percentage points,
+  /// e.g. `1` turns 7.1% into 6.1% — the usual premature-withdrawal
+  /// penalty. Only meaningful with [lockUntil] and [interestRatePct].
+  final double? earlyPenaltyPct;
   final bool showInMoneyInOut;
   const GoalDetailRow({
     required this.accountId,
@@ -23253,6 +23367,10 @@ class GoalDetailRow extends DataClass implements Insertable<GoalDetailRow> {
     this.targetDate,
     this.categoryId,
     this.notes,
+    this.interestRatePct,
+    this.compounding,
+    this.lockUntil,
+    this.earlyPenaltyPct,
     required this.showInMoneyInOut,
   });
   @override
@@ -23273,6 +23391,20 @@ class GoalDetailRow extends DataClass implements Insertable<GoalDetailRow> {
     if (!nullToAbsent || notes != null) {
       map['notes'] = Variable<String>(notes);
     }
+    if (!nullToAbsent || interestRatePct != null) {
+      map['interest_rate_pct'] = Variable<double>(interestRatePct);
+    }
+    if (!nullToAbsent || compounding != null) {
+      map['compounding'] = Variable<String>(
+        $GoalDetailsTable.$convertercompoundingn.toSql(compounding),
+      );
+    }
+    if (!nullToAbsent || lockUntil != null) {
+      map['lock_until'] = Variable<DateTime>(lockUntil);
+    }
+    if (!nullToAbsent || earlyPenaltyPct != null) {
+      map['early_penalty_pct'] = Variable<double>(earlyPenaltyPct);
+    }
     map['show_in_money_in_out'] = Variable<bool>(showInMoneyInOut);
     return map;
   }
@@ -23290,6 +23422,18 @@ class GoalDetailRow extends DataClass implements Insertable<GoalDetailRow> {
       notes: notes == null && nullToAbsent
           ? const Value.absent()
           : Value(notes),
+      interestRatePct: interestRatePct == null && nullToAbsent
+          ? const Value.absent()
+          : Value(interestRatePct),
+      compounding: compounding == null && nullToAbsent
+          ? const Value.absent()
+          : Value(compounding),
+      lockUntil: lockUntil == null && nullToAbsent
+          ? const Value.absent()
+          : Value(lockUntil),
+      earlyPenaltyPct: earlyPenaltyPct == null && nullToAbsent
+          ? const Value.absent()
+          : Value(earlyPenaltyPct),
       showInMoneyInOut: Value(showInMoneyInOut),
     );
   }
@@ -23305,6 +23449,12 @@ class GoalDetailRow extends DataClass implements Insertable<GoalDetailRow> {
       targetDate: serializer.fromJson<DateTime?>(json['targetDate']),
       categoryId: serializer.fromJson<int?>(json['categoryId']),
       notes: serializer.fromJson<String?>(json['notes']),
+      interestRatePct: serializer.fromJson<double?>(json['interestRatePct']),
+      compounding: $GoalDetailsTable.$convertercompoundingn.fromJson(
+        serializer.fromJson<String?>(json['compounding']),
+      ),
+      lockUntil: serializer.fromJson<DateTime?>(json['lockUntil']),
+      earlyPenaltyPct: serializer.fromJson<double?>(json['earlyPenaltyPct']),
       showInMoneyInOut: serializer.fromJson<bool>(json['showInMoneyInOut']),
     );
   }
@@ -23317,6 +23467,12 @@ class GoalDetailRow extends DataClass implements Insertable<GoalDetailRow> {
       'targetDate': serializer.toJson<DateTime?>(targetDate),
       'categoryId': serializer.toJson<int?>(categoryId),
       'notes': serializer.toJson<String?>(notes),
+      'interestRatePct': serializer.toJson<double?>(interestRatePct),
+      'compounding': serializer.toJson<String?>(
+        $GoalDetailsTable.$convertercompoundingn.toJson(compounding),
+      ),
+      'lockUntil': serializer.toJson<DateTime?>(lockUntil),
+      'earlyPenaltyPct': serializer.toJson<double?>(earlyPenaltyPct),
       'showInMoneyInOut': serializer.toJson<bool>(showInMoneyInOut),
     };
   }
@@ -23327,6 +23483,10 @@ class GoalDetailRow extends DataClass implements Insertable<GoalDetailRow> {
     Value<DateTime?> targetDate = const Value.absent(),
     Value<int?> categoryId = const Value.absent(),
     Value<String?> notes = const Value.absent(),
+    Value<double?> interestRatePct = const Value.absent(),
+    Value<GoalCompounding?> compounding = const Value.absent(),
+    Value<DateTime?> lockUntil = const Value.absent(),
+    Value<double?> earlyPenaltyPct = const Value.absent(),
     bool? showInMoneyInOut,
   }) => GoalDetailRow(
     accountId: accountId ?? this.accountId,
@@ -23334,6 +23494,14 @@ class GoalDetailRow extends DataClass implements Insertable<GoalDetailRow> {
     targetDate: targetDate.present ? targetDate.value : this.targetDate,
     categoryId: categoryId.present ? categoryId.value : this.categoryId,
     notes: notes.present ? notes.value : this.notes,
+    interestRatePct: interestRatePct.present
+        ? interestRatePct.value
+        : this.interestRatePct,
+    compounding: compounding.present ? compounding.value : this.compounding,
+    lockUntil: lockUntil.present ? lockUntil.value : this.lockUntil,
+    earlyPenaltyPct: earlyPenaltyPct.present
+        ? earlyPenaltyPct.value
+        : this.earlyPenaltyPct,
     showInMoneyInOut: showInMoneyInOut ?? this.showInMoneyInOut,
   );
   GoalDetailRow copyWithCompanion(GoalDetailsCompanion data) {
@@ -23349,6 +23517,16 @@ class GoalDetailRow extends DataClass implements Insertable<GoalDetailRow> {
           ? data.categoryId.value
           : this.categoryId,
       notes: data.notes.present ? data.notes.value : this.notes,
+      interestRatePct: data.interestRatePct.present
+          ? data.interestRatePct.value
+          : this.interestRatePct,
+      compounding: data.compounding.present
+          ? data.compounding.value
+          : this.compounding,
+      lockUntil: data.lockUntil.present ? data.lockUntil.value : this.lockUntil,
+      earlyPenaltyPct: data.earlyPenaltyPct.present
+          ? data.earlyPenaltyPct.value
+          : this.earlyPenaltyPct,
       showInMoneyInOut: data.showInMoneyInOut.present
           ? data.showInMoneyInOut.value
           : this.showInMoneyInOut,
@@ -23363,6 +23541,10 @@ class GoalDetailRow extends DataClass implements Insertable<GoalDetailRow> {
           ..write('targetDate: $targetDate, ')
           ..write('categoryId: $categoryId, ')
           ..write('notes: $notes, ')
+          ..write('interestRatePct: $interestRatePct, ')
+          ..write('compounding: $compounding, ')
+          ..write('lockUntil: $lockUntil, ')
+          ..write('earlyPenaltyPct: $earlyPenaltyPct, ')
           ..write('showInMoneyInOut: $showInMoneyInOut')
           ..write(')'))
         .toString();
@@ -23375,6 +23557,10 @@ class GoalDetailRow extends DataClass implements Insertable<GoalDetailRow> {
     targetDate,
     categoryId,
     notes,
+    interestRatePct,
+    compounding,
+    lockUntil,
+    earlyPenaltyPct,
     showInMoneyInOut,
   );
   @override
@@ -23386,6 +23572,10 @@ class GoalDetailRow extends DataClass implements Insertable<GoalDetailRow> {
           other.targetDate == this.targetDate &&
           other.categoryId == this.categoryId &&
           other.notes == this.notes &&
+          other.interestRatePct == this.interestRatePct &&
+          other.compounding == this.compounding &&
+          other.lockUntil == this.lockUntil &&
+          other.earlyPenaltyPct == this.earlyPenaltyPct &&
           other.showInMoneyInOut == this.showInMoneyInOut);
 }
 
@@ -23395,6 +23585,10 @@ class GoalDetailsCompanion extends UpdateCompanion<GoalDetailRow> {
   final Value<DateTime?> targetDate;
   final Value<int?> categoryId;
   final Value<String?> notes;
+  final Value<double?> interestRatePct;
+  final Value<GoalCompounding?> compounding;
+  final Value<DateTime?> lockUntil;
+  final Value<double?> earlyPenaltyPct;
   final Value<bool> showInMoneyInOut;
   const GoalDetailsCompanion({
     this.accountId = const Value.absent(),
@@ -23402,6 +23596,10 @@ class GoalDetailsCompanion extends UpdateCompanion<GoalDetailRow> {
     this.targetDate = const Value.absent(),
     this.categoryId = const Value.absent(),
     this.notes = const Value.absent(),
+    this.interestRatePct = const Value.absent(),
+    this.compounding = const Value.absent(),
+    this.lockUntil = const Value.absent(),
+    this.earlyPenaltyPct = const Value.absent(),
     this.showInMoneyInOut = const Value.absent(),
   });
   GoalDetailsCompanion.insert({
@@ -23410,6 +23608,10 @@ class GoalDetailsCompanion extends UpdateCompanion<GoalDetailRow> {
     this.targetDate = const Value.absent(),
     this.categoryId = const Value.absent(),
     this.notes = const Value.absent(),
+    this.interestRatePct = const Value.absent(),
+    this.compounding = const Value.absent(),
+    this.lockUntil = const Value.absent(),
+    this.earlyPenaltyPct = const Value.absent(),
     this.showInMoneyInOut = const Value.absent(),
   }) : targetAmount = Value(targetAmount);
   static Insertable<GoalDetailRow> custom({
@@ -23418,6 +23620,10 @@ class GoalDetailsCompanion extends UpdateCompanion<GoalDetailRow> {
     Expression<DateTime>? targetDate,
     Expression<int>? categoryId,
     Expression<String>? notes,
+    Expression<double>? interestRatePct,
+    Expression<String>? compounding,
+    Expression<DateTime>? lockUntil,
+    Expression<double>? earlyPenaltyPct,
     Expression<bool>? showInMoneyInOut,
   }) {
     return RawValuesInsertable({
@@ -23426,6 +23632,10 @@ class GoalDetailsCompanion extends UpdateCompanion<GoalDetailRow> {
       if (targetDate != null) 'target_date': targetDate,
       if (categoryId != null) 'category_id': categoryId,
       if (notes != null) 'notes': notes,
+      if (interestRatePct != null) 'interest_rate_pct': interestRatePct,
+      if (compounding != null) 'compounding': compounding,
+      if (lockUntil != null) 'lock_until': lockUntil,
+      if (earlyPenaltyPct != null) 'early_penalty_pct': earlyPenaltyPct,
       if (showInMoneyInOut != null) 'show_in_money_in_out': showInMoneyInOut,
     });
   }
@@ -23436,6 +23646,10 @@ class GoalDetailsCompanion extends UpdateCompanion<GoalDetailRow> {
     Value<DateTime?>? targetDate,
     Value<int?>? categoryId,
     Value<String?>? notes,
+    Value<double?>? interestRatePct,
+    Value<GoalCompounding?>? compounding,
+    Value<DateTime?>? lockUntil,
+    Value<double?>? earlyPenaltyPct,
     Value<bool>? showInMoneyInOut,
   }) {
     return GoalDetailsCompanion(
@@ -23444,6 +23658,10 @@ class GoalDetailsCompanion extends UpdateCompanion<GoalDetailRow> {
       targetDate: targetDate ?? this.targetDate,
       categoryId: categoryId ?? this.categoryId,
       notes: notes ?? this.notes,
+      interestRatePct: interestRatePct ?? this.interestRatePct,
+      compounding: compounding ?? this.compounding,
+      lockUntil: lockUntil ?? this.lockUntil,
+      earlyPenaltyPct: earlyPenaltyPct ?? this.earlyPenaltyPct,
       showInMoneyInOut: showInMoneyInOut ?? this.showInMoneyInOut,
     );
   }
@@ -23468,6 +23686,20 @@ class GoalDetailsCompanion extends UpdateCompanion<GoalDetailRow> {
     if (notes.present) {
       map['notes'] = Variable<String>(notes.value);
     }
+    if (interestRatePct.present) {
+      map['interest_rate_pct'] = Variable<double>(interestRatePct.value);
+    }
+    if (compounding.present) {
+      map['compounding'] = Variable<String>(
+        $GoalDetailsTable.$convertercompoundingn.toSql(compounding.value),
+      );
+    }
+    if (lockUntil.present) {
+      map['lock_until'] = Variable<DateTime>(lockUntil.value);
+    }
+    if (earlyPenaltyPct.present) {
+      map['early_penalty_pct'] = Variable<double>(earlyPenaltyPct.value);
+    }
     if (showInMoneyInOut.present) {
       map['show_in_money_in_out'] = Variable<bool>(showInMoneyInOut.value);
     }
@@ -23482,6 +23714,10 @@ class GoalDetailsCompanion extends UpdateCompanion<GoalDetailRow> {
           ..write('targetDate: $targetDate, ')
           ..write('categoryId: $categoryId, ')
           ..write('notes: $notes, ')
+          ..write('interestRatePct: $interestRatePct, ')
+          ..write('compounding: $compounding, ')
+          ..write('lockUntil: $lockUntil, ')
+          ..write('earlyPenaltyPct: $earlyPenaltyPct, ')
           ..write('showInMoneyInOut: $showInMoneyInOut')
           ..write(')'))
         .toString();
@@ -52509,6 +52745,10 @@ typedef $$GoalDetailsTableCreateCompanionBuilder =
       Value<DateTime?> targetDate,
       Value<int?> categoryId,
       Value<String?> notes,
+      Value<double?> interestRatePct,
+      Value<GoalCompounding?> compounding,
+      Value<DateTime?> lockUntil,
+      Value<double?> earlyPenaltyPct,
       Value<bool> showInMoneyInOut,
     });
 typedef $$GoalDetailsTableUpdateCompanionBuilder =
@@ -52518,6 +52758,10 @@ typedef $$GoalDetailsTableUpdateCompanionBuilder =
       Value<DateTime?> targetDate,
       Value<int?> categoryId,
       Value<String?> notes,
+      Value<double?> interestRatePct,
+      Value<GoalCompounding?> compounding,
+      Value<DateTime?> lockUntil,
+      Value<double?> earlyPenaltyPct,
       Value<bool> showInMoneyInOut,
     });
 
@@ -52586,6 +52830,27 @@ class $$GoalDetailsTableFilterComposer
 
   ColumnFilters<String> get notes => $composableBuilder(
     column: $table.notes,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get interestRatePct => $composableBuilder(
+    column: $table.interestRatePct,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<GoalCompounding?, GoalCompounding, String>
+  get compounding => $composableBuilder(
+    column: $table.compounding,
+    builder: (column) => ColumnWithTypeConverterFilters(column),
+  );
+
+  ColumnFilters<DateTime> get lockUntil => $composableBuilder(
+    column: $table.lockUntil,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get earlyPenaltyPct => $composableBuilder(
+    column: $table.earlyPenaltyPct,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -52665,6 +52930,26 @@ class $$GoalDetailsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<double> get interestRatePct => $composableBuilder(
+    column: $table.interestRatePct,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get compounding => $composableBuilder(
+    column: $table.compounding,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get lockUntil => $composableBuilder(
+    column: $table.lockUntil,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get earlyPenaltyPct => $composableBuilder(
+    column: $table.earlyPenaltyPct,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<bool> get showInMoneyInOut => $composableBuilder(
     column: $table.showInMoneyInOut,
     builder: (column) => ColumnOrderings(column),
@@ -52739,6 +53024,25 @@ class $$GoalDetailsTableAnnotationComposer
 
   GeneratedColumn<String> get notes =>
       $composableBuilder(column: $table.notes, builder: (column) => column);
+
+  GeneratedColumn<double> get interestRatePct => $composableBuilder(
+    column: $table.interestRatePct,
+    builder: (column) => column,
+  );
+
+  GeneratedColumnWithTypeConverter<GoalCompounding?, String> get compounding =>
+      $composableBuilder(
+        column: $table.compounding,
+        builder: (column) => column,
+      );
+
+  GeneratedColumn<DateTime> get lockUntil =>
+      $composableBuilder(column: $table.lockUntil, builder: (column) => column);
+
+  GeneratedColumn<double> get earlyPenaltyPct => $composableBuilder(
+    column: $table.earlyPenaltyPct,
+    builder: (column) => column,
+  );
 
   GeneratedColumn<bool> get showInMoneyInOut => $composableBuilder(
     column: $table.showInMoneyInOut,
@@ -52825,6 +53129,10 @@ class $$GoalDetailsTableTableManager
                 Value<DateTime?> targetDate = const Value.absent(),
                 Value<int?> categoryId = const Value.absent(),
                 Value<String?> notes = const Value.absent(),
+                Value<double?> interestRatePct = const Value.absent(),
+                Value<GoalCompounding?> compounding = const Value.absent(),
+                Value<DateTime?> lockUntil = const Value.absent(),
+                Value<double?> earlyPenaltyPct = const Value.absent(),
                 Value<bool> showInMoneyInOut = const Value.absent(),
               }) => GoalDetailsCompanion(
                 accountId: accountId,
@@ -52832,6 +53140,10 @@ class $$GoalDetailsTableTableManager
                 targetDate: targetDate,
                 categoryId: categoryId,
                 notes: notes,
+                interestRatePct: interestRatePct,
+                compounding: compounding,
+                lockUntil: lockUntil,
+                earlyPenaltyPct: earlyPenaltyPct,
                 showInMoneyInOut: showInMoneyInOut,
               ),
           createCompanionCallback:
@@ -52841,6 +53153,10 @@ class $$GoalDetailsTableTableManager
                 Value<DateTime?> targetDate = const Value.absent(),
                 Value<int?> categoryId = const Value.absent(),
                 Value<String?> notes = const Value.absent(),
+                Value<double?> interestRatePct = const Value.absent(),
+                Value<GoalCompounding?> compounding = const Value.absent(),
+                Value<DateTime?> lockUntil = const Value.absent(),
+                Value<double?> earlyPenaltyPct = const Value.absent(),
                 Value<bool> showInMoneyInOut = const Value.absent(),
               }) => GoalDetailsCompanion.insert(
                 accountId: accountId,
@@ -52848,6 +53164,10 @@ class $$GoalDetailsTableTableManager
                 targetDate: targetDate,
                 categoryId: categoryId,
                 notes: notes,
+                interestRatePct: interestRatePct,
+                compounding: compounding,
+                lockUntil: lockUntil,
+                earlyPenaltyPct: earlyPenaltyPct,
                 showInMoneyInOut: showInMoneyInOut,
               ),
           withReferenceMapper: (p0) => p0

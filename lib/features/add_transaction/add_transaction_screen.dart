@@ -1175,6 +1175,46 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
     );
   }
 
+  /// "Locked until …" when a new entry takes money out of a goal that's
+  /// still locked — a deposit before its maturity. Only a warning: it's the
+  /// person's money.
+  Widget? _lockedGoalWarning(Map<int, AccountRow> accountMap) {
+    if (_isEditing) return null;
+    if (_type != TxType.expense && _type != TxType.transfer) return null;
+    final account = accountMap[_accountId];
+    if (account == null || account.type != AccountType.goal) return null;
+    final lock = ref.watch(goalDetailProvider(account.id)).valueOrNull?.lockUntil;
+    if (lock == null || !lock.isAfter(DateTime.now())) return null;
+    final theme = Theme.of(context);
+    return Padding(
+      key: const Key('lockedGoalWarning'),
+      padding: const EdgeInsets.symmetric(horizontal: 4),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          AppIcon(
+            Icons.lock_clock_outlined,
+            size: 16,
+            color: theme.colorScheme.error,
+          ),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              tr('{0} is locked until {1} — taking money out early may cost '
+                  'interest.', [
+                account.name,
+                DateFormat('d MMM yyyy').format(lock),
+              ]),
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.error,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   /// Non-null only for an expense on an Envelope Mode account — the signal
   /// [_CategoryPickerSheet] uses to show each category's remaining balance
   /// inline instead of just its name.
@@ -2996,6 +3036,11 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
         tiles.add(const SizedBox(height: 8));
         tiles.add(warning);
       }
+      final locked = _lockedGoalWarning(accountMap);
+      if (locked != null) {
+        tiles.add(const SizedBox(height: 8));
+        tiles.add(locked);
+      }
     } else {
       // A hybrid payment has no single "paid via" account of its own — its
       // editor below picks each leg's account instead.
@@ -3016,6 +3061,11 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
         final warning = _minimumBalanceWarning(accountMap);
         if (warning != null) {
           tiles.add(warning);
+          tiles.add(const SizedBox(height: 12));
+        }
+        final locked = _lockedGoalWarning(accountMap);
+        if (locked != null) {
+          tiles.add(locked);
           tiles.add(const SizedBox(height: 12));
         }
       }
