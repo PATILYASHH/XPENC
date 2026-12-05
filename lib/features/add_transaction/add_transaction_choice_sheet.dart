@@ -12,10 +12,12 @@ import '../../data/providers.dart';
 import '../../core/widgets/nav_bar_inset.dart';
 import '../../core/l10n/l10n.dart';
 
-/// A PC's ➕ (GitHub #125): type it in a few words (GitHub #213), "start
-/// from scratch" or pick a saved template to prefill from — the sheet, since
-/// a mouse has no double-tap. On a phone or tablet a tap on the ➕ opens Add
-/// and a double-tap opens Type it, templates included (GitHub #219).
+/// The ➕'s choice sheet (GitHub #125): type it in a few words (GitHub
+/// #213), "start from scratch" or pick a saved template to prefill from. A
+/// PC's ➕ always opens it, since a mouse has no double-tap. On a phone or
+/// tablet a tap opens it when there are templates to pick from, and Add
+/// straight away when there are none; a double-tap opens Type it (GitHub
+/// #219).
 ///
 /// [revealFrom] is the ➕ the sheet was opened from: the page picked grows
 /// out of it, as a plain tap's does.

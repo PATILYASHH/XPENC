@@ -612,10 +612,11 @@ class _AddButtonState extends ConsumerState<_AddButton> {
   static const _doubleTapWindow = Duration(milliseconds: 260);
   Timer? _tapTimer;
 
-  /// A tap opens Add, blank (GitHub #219). A second tap within
-  /// [_doubleTapWindow] opens Type it instead, with the keyboard up and —
-  /// where voice add works — the mic listening: type it or say it, and the
-  /// saved templates under it.
+  /// A tap opens Add, blank (GitHub #219) — or, for someone with saved
+  /// templates, the sheet to pick one, start from scratch or type it, as
+  /// before #219. A second tap within [_doubleTapWindow] opens Type it
+  /// instead, with the keyboard up and — where voice add works — the mic
+  /// listening: type it or say it, and the saved templates under it.
   void _onTap() {
     if (_tapTimer?.isActive ?? false) {
       _tapTimer!.cancel();
@@ -624,7 +625,23 @@ class _AddButtonState extends ConsumerState<_AddButton> {
       return;
     }
     _tapTimer = Timer(_doubleTapWindow, () {
-      if (mounted) _open('/add');
+      if (!mounted) return;
+      if (ref.read(shownTemplatesProvider).isEmpty) {
+        _open('/add');
+        return;
+      }
+      final centre = _centre();
+      openAddTransactionChoiceSheet(
+        context,
+        revealFrom: centre == null
+            ? null
+            : GlassRevealSpec(
+                centre,
+                radius: widget.glass ? _LiquidTabBar.height / 2 : 26.0,
+                color: Theme.of(context).colorScheme.secondary,
+                icon: Icons.add_rounded,
+              ),
+      );
     });
   }
   /// How far the finger has to move from where it went down before a
@@ -840,6 +857,9 @@ class _AddButtonState extends ConsumerState<_AddButton> {
 
   @override
   Widget build(BuildContext context) {
+    // Kept loaded, so a tap knows straight away whether there are templates
+    // to offer (see [_onTap]).
+    ref.watch(shownTemplatesProvider);
     if (widget.glass) {
       return _withHold(
         GlassButton(

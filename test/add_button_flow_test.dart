@@ -13,8 +13,9 @@ import 'package:xpenc/data/tables.dart';
 import 'package:xpenc/features/add_transaction/add_transaction_screen.dart';
 import 'package:xpenc/features/quick_entry/type_it_screen.dart';
 
-/// The ➕ in the real shell (GitHub #219): a tap opens Add, blank; a
-/// double-tap opens Type it, where the saved templates are too. (The mic on
+/// The ➕ in the real shell (GitHub #219): a tap opens Add, blank — or the
+/// template sheet, for someone with templates; a double-tap opens Type it,
+/// where the saved templates are too. (The mic on
 /// it is voice_add_test.dart's; here the country is one voice add doesn't
 /// cover, so there's no mic.)
 void main() {
@@ -82,10 +83,10 @@ void main() {
       await settle(tester);
     }
 
-    testWidgets('$style: one tap on ➕ opens Add, no sheet first', (
+    testWidgets('$style: with no templates, one tap on ➕ opens Add', (
       tester,
     ) async {
-      final db = (await tester.runAsync(() => seed(withTemplate: true)))!;
+      final db = (await tester.runAsync(() => seed(withTemplate: false)))!;
       addTearDown(db.close);
       await pumpShell(tester, db);
 
@@ -97,6 +98,29 @@ void main() {
       expect(screen.templateId, isNull);
       expect(find.byKey(const Key('add-choice-type-it')), findsNothing);
       expect(find.byType(TypeItScreen), findsNothing);
+      expect(tester.takeException(), isNull);
+      await unmount(tester);
+    });
+
+    testWidgets('$style: with templates, one tap on ➕ offers them first', (
+      tester,
+    ) async {
+      final db = (await tester.runAsync(() => seed(withTemplate: true)))!;
+      addTearDown(db.close);
+      await pumpShell(tester, db);
+
+      await tester.tap(addButton());
+      await settle(tester);
+      expect(find.byKey(const Key('add-choice-type-it')), findsOneWidget);
+      expect(find.text('Start from scratch'), findsOneWidget);
+      expect(find.byType(AddTransactionScreen), findsNothing);
+
+      await tester.tap(find.textContaining('Snacks'));
+      await settle(tester);
+      final screen = tester.widget<AddTransactionScreen>(
+        find.byType(AddTransactionScreen),
+      );
+      expect(screen.templateId, isNotNull);
       expect(tester.takeException(), isNull);
       await unmount(tester);
     });

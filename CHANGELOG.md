@@ -48,8 +48,9 @@ Release process: see [docs/RELEASING.md](docs/RELEASING.md).
   currency, now right under the amount, and type the foreign price: the
   amount fills in at your saved rate. You can still type the amount
   yourself. A rule on a dollar account is typed and shown in dollars.
-- **The ➕ opens Add with one tap** (#219). No choice sheet first. A
-  double-tap opens Type it with the keyboard up and, where voice add works,
+- **The ➕ opens Add with one tap** (#219). No choice sheet first, unless
+  you have templates: then one tap shows them, with Type it and Start from
+  scratch, as before. A double-tap opens Type it with the keyboard up and, where voice add works,
   the mic listening: type and the mic stops, or speak and the words fill the
   field; Save files it either way. Your templates are on that page too (hold
   one to edit or delete it). On a PC the ➕ still opens the sheet. Voice add
