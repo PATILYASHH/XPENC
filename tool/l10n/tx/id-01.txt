@@ -1,0 +1,403 @@
+@id
+326	Rilis terbaru
+327	Laporkan bug
+328	Utamakan offline · dibuat dengan Flutter
+329	Didukung oleh {0}
+330	Didukung oleh
+331	Versi disalin
+332	Versi {0}
+333	Dapatkan versi terbaru
+334	Perbarui dari toko tempat Anda memasang {0}. Play dan F-Droid menandatangani aplikasi secara berbeda, jadi yang satu tidak dapat memperbarui yang lain.
+335	F-Droid
+336	Akun tidak ditemukan
+337	Kami tidak dapat membuka akun ini.
+338	Akun ini mungkin telah diarsipkan atau dihapus.
+339	Edit akun
+340	Unduh laporan
+341	Belum ada transaksi di akun ini.
+342	Transfer masuk
+343	Transfer keluar
+344	Min {0}
+345	Saldo tersedia
+346	Saldo
+347	Koreksi saldo
+348	Di bawah saldo minimum Anda sebesar {0}
+349	Tagihan sebenarnya
+350	Saldo sebenarnya
+351	XPENC menampilkan {0}{1}. Masukkan jumlah yang {2} dan selisihnya dicatat sebagai Koreksi.
+352	Catatan (opsional)
+353	mis. lupa mencatat pengeluaran tunai kecil
+354	Koreksi tidak pernah dihitung sebagai uang masuk atau keluar, tetapi menurunkan kebiasaan Pencatatan di Skor XPENC Anda — mencatat secara langsung menjaga saldo tetap benar dengan sendirinya.
+355	Masukkan jumlah yang valid.
+356	Tidak dapat menyimpan: {0}
+357	Saldo sudah sesuai
+358	Saldo dikoreksi · {0}{1} dicatat sebagai Koreksi
+359	Tunai
+360	Bank
+361	Kartu
+362	Paylater
+363	Saldo Prabayar
+364	Target
+365	Pinjaman
+366	Membuat laporan...
+367	Laporan {0}
+368	Diekspor {0}
+369	Tidak dapat membuat laporan: {0}
+370	Ketuk untuk mengubah
+371	Laporan
+372	Akun yang diarsipkan
+373	Tambah akun
+374	Mata uang
+375	Laporan akun
+376	Dihitung dalam total
+377	Tidak dapat memuat akun Anda.
+378	Laporan gabungan
+379	Kartu
+380	Total uang
+381	Tunai + Bank + Kartu
+382	Kartu debit mengambil dana dari banknya dan tidak dihitung dua kali.
+383	Milik Anda
+384	Utang Anda
+385	Mengambil dana dari {0}
+386	Tagihan
+387	Lunas
+388	Edit
+389	Nama, warna, dan ikon
+390	Saldo minimum
+391	Dapatkan pemberitahuan saat pengeluaran membuat saldo di bawah batas
+392	Saat ini {0}
+393	Arsipkan
+394	Sembunyikan. Riwayat tetap utuh.
+395	Hapus
+396	Hapus permanen — hanya jika tidak pernah dipakai.
+397	Saldo minimum dihapus
+398	Saldo minimum diperbarui
+399	Arsipkan akun?
+400	"{0}" akan disembunyikan dari akun Anda. Riwayatnya tetap utuh.
+401	Akun diarsipkan
+402	Hapus "{0}"?
+403	Ini menghapus akun secara permanen — tidak dapat dibatalkan. Hanya berhasil jika akun tidak memiliki riwayat transaksi; jika ada, arsipkan saja.
+404	Tidak dapat menghapus akun ini
+405	Akun dihapus. Siap Dialokasikan dinonaktifkan — tidak ada akun tersisa di dalam kumpulan.
+406	Akun dihapus
+407	Pemberitahuan saat pengeluaran akan membuat saldo akun ini di bawah jumlah yang Anda atur di sini. Tidak ada yang pernah diblokir.
+408	Hapus
+409	Masukkan jumlah di atas nol.
+410	Tertaut
+411	4 digit terakhir harus tepat empat digit.
+412	Pilih bank sumber dana kartu debit ini.
+413	Tidak dapat menambahkan akun.
+414	Nama
+415	mis. Dompet, Tabungan BRI
+416	Saran
+417	Dompet
+418	Uang tunai di rumah
+419	Uang tunai di rumah (V-ATM)
+420	Jenis
+421	Prabayar
+422	Warna
+423	Saldo awal
+424	Nama bank
+425	mis. Bank Rakyat Indonesia (BRI)
+426	Jenis kartu
+427	Kredit
+428	Debit
+429	Akun paylater (Kredivo, Akulaku, GoPay Later, …) memiliki saldo sendiri, seperti kartu kredit. Pengeluaran membuatnya negatif (utang Anda); melunasinya adalah Transfer dari bank Anda.
+430	Tagihan (opsional)
+431	Saldo prabayar (kartu e-money, kartu hadiah, kartu transportasi, …) menyimpan uang yang sudah Anda isikan. Pengeluaran mengurangi saldonya, seperti Tunai.
+432	Saldo awal
+433	Kartu kredit memiliki saldo sendiri. Pengeluaran membuatnya negatif (utang Anda). Membayar tagihan adalah Transfer dari bank Anda.
+434	Kartu debit membelanjakan uang di bank Anda. Kartu ini tidak memiliki saldo sendiri — pembayaran dicatat ke bank yang tertaut.
+435	Tambahkan rekening bank terlebih dahulu, lalu tautkan kartu debit ke rekening itu.
+436	Rekening bank tertaut
+437	4 digit terakhir (opsional)
+438	Tidak dapat memuat akun yang diarsipkan.
+439	Tidak ada akun yang diarsipkan.
+440	Pulihkan
+441	"{0}" dipulihkan
+442	Atur urutan akun
+443	Seret ke urutan yang Anda inginkan di Dasbor dan di Akun.
+444	Lacak tagihan & tanggal jatuh tempo
+445	Ketahui kapan tagihan bulan ini jatuh tempo, dengan pengingat sebelumnya.
+446	Opsional — atur tanggal cetak tagihan dan tanggal jatuh tempo pembayaran.
+447	Berhenti melacak siklus kartu ini?
+448	Tanggal cetak tagihan, tanggal jatuh tempo, dan pengingat akan dilupakan. Tidak ada yang berubah pada kartunya sendiri.
+449	Nonaktifkan
+450	Tagihan, dicetak {0}
+451	Dibayar sejak
+452	Tagihan berikutnya sejauh ini · {0} – {1}
+453	Utang Anda saat ini
+454	Tidak ada yang jatuh tempo
+455	Lunas sepenuhnya
+456	Sisa yang harus dibayar · jatuh tempo {0} ({1})
+457	dalam {0} hari
+458	Tidak dapat mengaturnya
+459	Bayar secara otomatis
+460	Dari {0} pada setiap tanggal jatuh tempo — sisa tagihan, tidak ada jika sudah dibayar.
+461	Pada setiap tanggal jatuh tempo, sisa tagihan — dari akun yang Anda pilih.
+462	Bayar dari akun lain
+463	Bayar {0} dari
+464	Tambahkan akun bank atau tunai untuk membayarnya.
+465	Edit tagihan & tanggal jatuh tempo
+466	Tagihan dicetak
+467	Tanggal {0} setiap bulan
+468	Jatuh tempo pembayaran
+469	Beri tahu saya {0} hari sebelumnya
+470	Bulan yang lebih pendek menggeser tanggal cetak/jatuh tempo ke hari terakhirnya, lalu kembali saat tanggal itu ada lagi.
+471	Tidak dapat menyimpan akun.
+472	Akun diperbarui
+473	Pintasan di halamannya
+474	Nonaktifkan untuk uang yang tidak bisa keluar, seperti saldo prabayar
+475	Ambil {0} dari kategori mana?
+476	Siap Dialokasikan tidak mencakup seluruh jumlah — sisanya harus diambil dari amplop satu kategori.
+477	Dalam anggaran
+478	Di dalam kumpulan Siap Dialokasikan bersama. Uang keluar memerlukan kategori.
+479	Di luar anggaran — hanya saldo, seperti kartu mesin penjual otomatis. Di luar kumpulan bersama.
+480	Berbagi satu kumpulan Siap Dialokasikan dengan {0} akun lain
+481	Kumpulan Siap Dialokasikan sendiri untuk saat ini
+482	Lihat anggaran bersama
+483	Jadikan akun ini dalam anggaran?
+484	Uang yang Anda alokasikan ke kategori akan dicadangkan untuknya. Uang yang belum dialokasikan berada di Siap Dialokasikan. Mulai sekarang, uang keluar dari akun ini memerlukan kategori.
+485	Aktifkan
+486	Siap Dialokasikan dinonaktifkan — ini akun terakhir di dalam kumpulan.
+487	Mulai dari awal
+488	Transaksi kosong.
+489	Hapus templat
+490	Hapus "{0}"?
+491	Ini hanya menghapus templat — transaksi yang sudah dibuat darinya tidak terpengaruh.
+492	Melebihi batas {0}
+493	Ubah
+494	Tetap simpan
+495	Transaksi tidak ditemukan
+496	Edit ini dari halaman orang tersebut.
+497	Ini tidak dapat diduplikasi dari sini.
+498	Templat tidak ditemukan
+499	Ke akun
+500	Dari akun
+501	Akun
+502	≈ {0} diterima, dengan kurs hari ini
+503	Ini membuat {0} di bawah saldo minimum Anda sebesar {1}.
+504	Tambahkan ikon atau emoji
+505	Set ikon
+506	Ikon XPENC
+507	Pilih dari pustaka ikon aplikasi
+508	Ketik dengan tombol emoji pada keyboard Anda
+509	Ambil foto
+510	Pilih dari galeri
+511	Tidak dapat membuka kamera — periksa izinnya di pengaturan sistem.
+512	Struk terlampir
+513	Lampirkan struk
+514	Ganti
+515	Pisahkan ke beberapa kategori
+516	Satu pembayaran, lebih dari satu kategori
+517	Pisahkan ke beberapa akun
+518	Satu pembayaran — ketuk salah satu sisi untuk memisahkannya
+519	Satu pembelian, dibayar dari lebih dari satu akun
+520	Sisa
+521	Kembalian ke akun
+522	Kembalian masuk ke tempat lain
+523	Sebagian kembalian masuk ke akun lain
+524	Mata uang asing
+525	Catat biaya ini dalam mata uang lain
+526	Dengan kurs tersimpan Anda, 1 {0} = {1} {2}.{3}
+527	 Jumlah yang Anda masukkan setara dengan {0}.
+528	{0}. Simpan kurs {1} di Pengaturan › Mata uang dan jumlahnya akan terisi otomatis.
+529	Belum ada kurs {0} yang disimpan
+530	Kembalian {0} ke {1}
+531	Disimpan sebagai transfer tersendiri · ketuk untuk mengedit
+532	Tambah kategori
+533	Kategori
+534	Masukkan jumlah yang valid
+535	Pilih akun untuk setiap bagian
+536	Setiap bagian memerlukan jumlah lebih dari nol
+537	Akun kurang {0}
+538	Akun lebih {0}
+539	Tidak dapat menyimpan transaksi
+540	Tersimpan
+541	Pilih akun sumber transfer
+542	Pilih akun
+543	Pilih ke mana kembalian masuk
+544	Masukkan berapa kembalian yang masuk ke sana
+545	Pilih akun tujuan transfer
+546	Transfer harus antara dua akun yang berbeda
+547	Pilih kategori untuk setiap pembagian
+548	Setiap pembagian memerlukan jumlah lebih dari nol
+549	Pembagian kurang {0}
+550	Pembagian lebih {0}
+551	Pilih mata uang dan masukkan jumlahnya
+552	Tidak dapat memisahkan yang ini.
+553	Diperbarui
+554	Hapus transaksi ini?
+555	Jumlahnya akan dikembalikan ke saldo Anda.
+556	Tidak dapat menghapus
+557	Transaksi dihapus
+558	Ketik jumlah · Enter untuk menyimpan · Esc untuk menutup
+559	Setor ke
+560	Dibayar melalui
+561	Bagi dengan
+562	Bagi dengan · masing-masing {0}, Anda yang membayar
+563	Bagian dari {0}
+564	Dihitung dalam mode ini
+565	Dikecualikan dari mode ini
+566	Sembunyikan dari tangkapan layar
+567	NCT · tersembunyi di daftar sampai ditahan, tangkapan layar diblokir saat dibuka
+568	NCT · jauhkan dari tangkapan layar dan rekaman
+569	Tanggal
+570	Ubah waktu
+571	Penerima (opsional) — siapa yang membayar Anda?
+572	Penerima (opsional) — siapa yang Anda bayar?
+573	Orang · tidak dihitung dalam utang/piutang
+574	Hapus penerima
+575	Tidak dapat memuat akun.\n{0}
+576	Tidak ada akun yang tersedia
+577	Tidak dapat memuat kategori.\n{0}
+578	Belum ada kategori
+579	Kategori uang masuk
+580	Semua kategori
+581	Semua {0}
+582	Sisa {0}
+583	Aturan otomatis yang diarsipkan
+584	Tidak ada aturan otomatis yang dijeda.
+585	Dijeda
+586	Aturan tidak ditemukan
+587	Aturan otomatis ini mungkin telah dihapus.
+588	Buka kartu
+589	Jumlah promo
+590	Sisa tagihan
+591	Frekuensi
+592	Jatuh tempo berikutnya
+593	Dari
+594	Penerima
+595	Perkiraan
+596	Ditandai untuk ditinjau setiap kali dicatat
+597	Promo
+598	{0} lagi dengan harga ini
+599	Catatan
+600	Riwayat
+601	Belum ada yang dicatat.
+602	Harian
+603	Mingguan
+604	Setiap 2 minggu
+605	Bulanan pada tanggal {0}
+606	Tahunan pada {1} {0}
+607	Bayar sekarang
+608	Bayar lebih awal, sebelum {0} — dicatat hari ini
+609	Dicatat hari ini tanpa menunggu aplikasi menyusulnya
+610	Jeda
+611	Lanjutkan
+612	Pindahkan ke Aturan otomatis yang diarsipkan sampai Anda memulihkannya. Tidak ada yang dihapus.
+613	Aktifkan kembali — aturan akan mencatat lagi sesuai jadwal.
+614	Menghapus aturan. Transaksi yang pernah dicatat otomatis tetap ada.
+615	"{0}" dijeda
+616	"{0}" dilanjutkan
+617	Bayar "{0}" sekarang?
+618	Mencatat {0}{1} hari ini, bukan {2}. Pembayaran berikutnya tetap jatuh tempo sesuai jadwal.
+619	"{0}" dicatat
+620	Tidak ada lagi yang harus dibayar pada "{0}"
+621	Transaksi yang sudah dicatat tetap ada di buku besar Anda — hanya aturannya, dan pencatatan otomatis di masa depan, yang hilang.
+622	Aturan dihapus
+623	Aturan otomatis baru
+624	Notifikasi
+625	Tidak dapat memuat aturan otomatis Anda.
+626	Transfer
+627	{0} dijeda
+628	Belum ada yang diatur — ketuk + untuk mengotomatiskan pembayaran tetap seperti sewa atau langganan, uang masuk seperti gaji, atau setoran tetap untuk target atau cicilan pinjaman.
+629	{0} · Berikutnya {1}{2}{3}{4}
+630	Bayar otomatis
+631	Tabung otomatis
+632	Bayar cicilan secara otomatis setiap bulan — muncul di Otomatis dan berhenti setelah pinjaman lunas.
+633	Pindahkan uang ke target ini secara otomatis sesuai jadwal — muncul di Otomatis.
+634	Atur bayar otomatis
+635	Atur tabung otomatis
+636	{0} · dari {1} · berikutnya {2}
+637	Bulanan
+638	Tahunan
+639	Pilih akun sumber.
+640	Pilih akun.
+641	Masukkan jumlah promo yang valid.
+642	Masukkan berapa kali promosi berlaku.
+643	Pilih mata uang dan masukkan jumlahnya.
+644	Tidak dapat menyimpan.
+645	{0} {1} sebelumnya dicatat
+646	Edit aturan otomatis
+647	Memindahkan uang antar akun Anda sendiri sesuai jadwal — ke tunai, ke kartu kredit, ke target, atau untuk pinjaman.
+648	mis. Tabungan, Tagihan kartu, Cicilan Mobil
+649	mis. Netflix, Sewa
+650	mis. Gaji
+651	Jumlah biasa
+652	Anda akan diingatkan untuk mengonfirmasi angka pastinya setiap kali dicatat.
+653	Jumlah berbeda setiap kali
+654	Untuk gaji atau tagihan yang berubah-ubah, mis. berdasarkan jam kerja.
+655	Tambahkan promosi
+656	Harga diskon untuk beberapa kejadian berikutnya, lalu otomatis kembali ke jumlah biasa.
+657	Kejadian
+658	Catat biaya sebenarnya dalam mata uang lain.
+659	Jumlah valuta asing
+660	Kategori (opsional)
+661	Tidak ada
+662	Catatan (opsional)
+663	Alasan aturan ini dibuat, atau hal lain yang perlu dicatat
+664	2 minggu
+665	Tanggal jatuh tempo berikutnya
+666	Dimulai pada
+667	Bulan yang lebih pendek bergeser ke hari terakhirnya, lalu kembali ke tanggal {0} saat tanggal itu ada lagi.
+668	Berulang setiap {0}.{1}
+669	 Pada tahun tanpa 29 Feb, dicatat pada 28 Feb.
+670	Simpan perubahan
+671	Buat aturan
+672	{0} · Target
+673	{0} · Pinjaman
+674	{0} · Kartu
+675	{0} · Paylater
+676	Penerima (opsional)
+677	Pemberi pinjaman, mis. bank Anda
+678	Siapa yang membayar Anda?
+679	Siapa yang dibayar?
+680	Diterapkan pada bagian bunga setiap cicilan
+681	Tag (opsional)
+682	Dicantumkan pada setiap transaksi yang dicatat aturan ini
+683	Lewati berikutnya
+684	Hanya melewati {0} — tidak ada yang dicatat, dan aturan berlanjut dari {1}
+685	"{0}" melewati {1} — berikutnya pada {2}
+686	Urungkan
+687	Anggaran
+688	Kategori tidak ditemukan
+689	Atur anggaran
+690	Edit anggaran
+691	Tidak ada transaksi di {0}.
+692	Laporan anggaran
+693	Belum ada anggaran untuk kategori ini — ketuk ikon edit di atas untuk mengaturnya.
+694	Terpakai
+695	Dianggarkan
+696	{0} melebihi anggaran
+697	Sisa {0} untuk dibelanjakan
+698	Siklus anggaran
+699	Tidak dapat memuat anggaran.\n{0}
+700	Unduh laporan anggaran
+701	Belum ada kategori uang keluar.
+702	Anggaran hanya menghitung uang keluar. Transfer antar akun Anda sendiri tidak pernah dihitung.
+703	Pilih hari mana pun dalam bulan untuk laporan
+704	Belum ada anggaran — ketuk kategori di bawah untuk menambahkannya.
+705	Belum ada anggaran
+706	Atur
+707	{0} dari {1}
+708	Peringatan pada
+709	Masukkan jumlah lebih dari nol
+710	Tidak dapat menyimpan anggaran
+711	Tidak dapat mengatur luapan
+712	Tidak boleh melebihi anggaran {1} milik {0}.
+713	Minimal {0} — {1} sudah dianggarkan sebesar itu.
+714	Anggaran bulanan
+715	Untuk apa anggaran ini, atau hal yang perlu diingat
+716	Peringatkan saya pada
+717	Lainnya
+718	Tanpa peringatan awal — Anda hanya akan diberi tahu jika melebihi.
+719	Masing-masing memberi peringatan sekali per periode anggaran. Melebihi anggaran juga selalu memberi peringatan.
+720	Sisa bergulir
+721	Sisa anggaran dibawa ke periode berikutnya
+722	Nonaktif — setiap periode dimulai dari awal
+723	Membawa {0}% dari sisa periode lalu
+724	Hapus anggaran
+725	Luapan
+726	Nonaktif — pengeluaran di atas anggaran hanya ditampilkan sebagai lebih
+727	Kelebihan dihitung ke {0}

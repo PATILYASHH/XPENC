@@ -19,6 +19,10 @@
   ],
   "rewrites": [
     {
+      "source": "/languages/packs/xpenc-language-id.json",
+      "destination": "https://raw.githubusercontent.com/PATILYASHH/XPENC/l10n-indonesian/website/languages/packs/xpenc-language-id.json"
+    },
+    {
       "source": "/templates/data/index.json",
       "destination": "https://raw.githubusercontent.com/PATILYASHH/XPENC-Templates/main/index.json"
     },
