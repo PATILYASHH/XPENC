@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/widgets/app_surfaces.dart';
@@ -36,7 +37,8 @@ Future<void> showEditAccountSheet(BuildContext context, AccountRow account) {
 /// accounts that look alike were otherwise stuck that way, or deleted and
 /// re-created along with their history. Plus which Transfer shortcuts its
 /// page shows (GitHub #199), and whether new transactions start on it
-/// (GitHub #226).
+/// (GitHub #226). A bank's name and last 4 digits, or a debit card's last
+/// 4, can be filled in or changed here too (GitHub #253).
 class EditAccountSheet extends ConsumerStatefulWidget {
   const EditAccountSheet({required this.account, super.key});
 
@@ -48,6 +50,12 @@ class EditAccountSheet extends ConsumerStatefulWidget {
 
 class _EditAccountSheetState extends ConsumerState<EditAccountSheet> {
   late final _nameController = TextEditingController(text: widget.account.name);
+  late final _bankNameController = TextEditingController(
+    text: widget.account.bankName ?? '',
+  );
+  late final _last4Controller = TextEditingController(
+    text: widget.account.last4 ?? '',
+  );
   late int _colorValue = widget.account.colorValue;
   late String _iconKey = widget.account.iconKey;
   late bool _showTransferIn = widget.account.showTransferIn;
@@ -68,9 +76,18 @@ class _EditAccountSheetState extends ConsumerState<EditAccountSheet> {
   /// says so, so the switches only appear there too.
   bool get _hasShortcuts => hasTransferShortcuts(widget.account);
 
+  /// The same fields Add asks for: a bank has a name and last 4 digits, a
+  /// debit card its last 4.
+  bool get _hasBankName => widget.account.type == AccountType.bank;
+  bool get _hasLast4 =>
+      widget.account.type == AccountType.bank ||
+      widget.account.linkedAccountId != null;
+
   @override
   void dispose() {
     _nameController.dispose();
+    _bankNameController.dispose();
+    _last4Controller.dispose();
     super.dispose();
   }
 
@@ -87,6 +104,16 @@ class _EditAccountSheetState extends ConsumerState<EditAccountSheet> {
       return;
     }
     final account = widget.account;
+    final bankName = _hasBankName
+        ? _bankNameController.text.trim()
+        : (account.bankName ?? '');
+    final last4 = _hasLast4
+        ? _last4Controller.text.trim()
+        : (account.last4 ?? '');
+    if (last4.isNotEmpty && last4.length != 4) {
+      _showError(tr('Last 4 digits must be exactly four digits.'));
+      return;
+    }
     final navigator = Navigator.of(context);
     final messenger = ScaffoldMessenger.of(context);
     final detailsChanged =
@@ -97,7 +124,12 @@ class _EditAccountSheetState extends ConsumerState<EditAccountSheet> {
         _showTransferIn != account.showTransferIn ||
         _showTransferOut != account.showTransferOut;
     final defaultChanged = _isDefault != _wasDefault;
-    if (!detailsChanged && !shortcutsChanged && !defaultChanged) {
+    final bankChanged =
+        bankName != (account.bankName ?? '') || last4 != (account.last4 ?? '');
+    if (!detailsChanged &&
+        !shortcutsChanged &&
+        !defaultChanged &&
+        !bankChanged) {
       navigator.pop();
       return;
     }
@@ -111,6 +143,13 @@ class _EditAccountSheetState extends ConsumerState<EditAccountSheet> {
           name: name,
           iconKey: _iconKey,
           colorValue: _colorValue,
+        );
+      }
+      if (bankChanged) {
+        await db.setAccountBankDetails(
+          account.id,
+          bankName: bankName,
+          last4: last4,
         );
       }
       if (shortcutsChanged) {
@@ -169,6 +208,34 @@ class _EditAccountSheetState extends ConsumerState<EditAccountSheet> {
               onSubmitted: (_) => _submit(),
             ),
             const SizedBox(height: 20),
+
+            if (_hasBankName) ...[
+              TextField(
+                key: const Key('edit-account-bank-name'),
+                controller: _bankNameController,
+                textCapitalization: TextCapitalization.words,
+                decoration: InputDecoration(
+                  labelText: tr('Bank name'),
+                  hintText: tr('e.g. India Post Payments Bank (IPPB)'),
+                ),
+              ),
+              const SizedBox(height: 16),
+            ],
+            if (_hasLast4) ...[
+              TextField(
+                key: const Key('edit-account-last4'),
+                controller: _last4Controller,
+                keyboardType: TextInputType.number,
+                maxLength: 4,
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                decoration: InputDecoration(
+                  labelText: tr('Last 4 digits (optional)'),
+                  helperText: tr('Bank messages are matched to it by these'),
+                  counterText: '',
+                ),
+              ),
+              const SizedBox(height: 20),
+            ],
 
             _fieldLabel(theme, tr('Colour')),
             const SizedBox(height: 12),

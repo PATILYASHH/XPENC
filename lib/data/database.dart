@@ -4763,6 +4763,30 @@ class AppDatabase extends _$AppDatabase {
     );
   }
 
+  /// Sets or clears the bank name and last 4 digits of an existing account
+  /// (GitHub #253) — left out when it was added, or an account brought in
+  /// from another app. Blank clears; last 4 must be exactly four digits.
+  /// Bank messages are matched on [last4], so a card can be told apart.
+  Future<void> setAccountBankDetails(
+    int id, {
+    String? bankName,
+    String? last4,
+  }) {
+    final bank = bankName?.trim();
+    final digits = last4?.trim();
+    if (digits != null &&
+        digits.isNotEmpty &&
+        !RegExp(r'^\d{4}$').hasMatch(digits)) {
+      throw ArgumentError(tr('Last 4 digits must be exactly four digits.'));
+    }
+    return (update(accounts)..where((a) => a.id.equals(id))).write(
+      AccountsCompanion(
+        bankName: Value(bank == null || bank.isEmpty ? null : bank),
+        last4: Value(digits == null || digits.isEmpty ? null : digits),
+      ),
+    );
+  }
+
   /// Sets or clears the account's minimum-balance floor (null clears it).
   /// Purely informational — see the doc on [Accounts.minimumBalance] — so,
   /// unlike [setAccountCurrency], nothing here is ever locked or validated
