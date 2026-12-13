@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/intl.dart';
 import 'package:xpenc/core/money.dart';
 import 'package:xpenc/core/theme/app_theme.dart';
+import 'package:xpenc/core/widgets/money_text.dart';
 import 'package:xpenc/data/database.dart';
 import 'package:xpenc/data/providers.dart';
 import 'package:xpenc/data/tables.dart';
@@ -20,7 +21,10 @@ void main() {
   setUp(() => db = AppDatabase(NativeDatabase.memory()));
   tearDown(() => db.close());
 
-  Future<ProviderContainer> pump(WidgetTester tester) async {
+  Future<ProviderContainer> pump(
+    WidgetTester tester, {
+    bool hidden = false,
+  }) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 3.0;
     addTearDown(tester.view.resetPhysicalSize);
@@ -35,7 +39,10 @@ void main() {
         container: container,
         child: MaterialApp(
           theme: AppTheme.light,
-          home: const TransactionsScreen(),
+          home: AmountVisibilityScope(
+            hidden: hidden,
+            child: const TransactionsScreen(),
+          ),
         ),
       ),
     );
@@ -96,6 +103,22 @@ void main() {
     expect(find.text('Lunch now'), findsOneWidget);
     expect(find.text('Dinner then'), findsNothing);
     expect(find.text('entry'), findsOneWidget);
+    await unmount(tester);
+  });
+
+  testWidgets('the eye hides the month card\'s in and out too (GitHub #249)', (
+    tester,
+  ) async {
+    await tester.runAsync(seed);
+    await pump(tester);
+    final out = MoneyFormat.compact(Money.fromRupees(100));
+    expect(find.text(out), findsWidgets);
+    await unmount(tester);
+
+    await pump(tester, hidden: true);
+    expect(tester.takeException(), isNull);
+    expect(find.text('Lunch now'), findsOneWidget);
+    expect(find.text(out), findsNothing);
     await unmount(tester);
   });
 

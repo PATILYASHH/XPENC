@@ -1138,7 +1138,7 @@ class _PeriodCard extends ConsumerWidget {
                       Expanded(
                         child: _SummaryCell(
                           icon: Icons.south_west_rounded,
-                          label: MoneyFormat.compact(income),
+                          amount: income,
                           sublabel: tr('in'),
                           color: AppColors.income,
                         ),
@@ -1147,7 +1147,7 @@ class _PeriodCard extends ConsumerWidget {
                       Expanded(
                         child: _SummaryCell(
                           icon: Icons.north_east_rounded,
-                          label: MoneyFormat.compact(expense),
+                          amount: expense,
                           sublabel: tr('out'),
                           color: AppColors.expense,
                         ),
@@ -1173,13 +1173,18 @@ class _PeriodCard extends ConsumerWidget {
 class _SummaryCell extends StatelessWidget {
   const _SummaryCell({
     required this.icon,
-    required this.label,
     required this.sublabel,
     required this.color,
-  });
+    this.label,
+    this.amount,
+  }) : assert((label == null) != (amount == null));
 
   final IconData icon;
-  final String label;
+
+  /// A plain figure (a count) — or, for money, [amount], which masks with
+  /// the privacy eye like every other [MoneyText] (GitHub #249).
+  final String? label;
+  final Money? amount;
   final String sublabel;
   final Color color;
 
@@ -1193,14 +1198,23 @@ class _SummaryCell extends StatelessWidget {
         const SizedBox(height: 4),
         FittedBox(
           fit: BoxFit.scaleDown,
-          child: Text(
-            label,
-            style: theme.textTheme.titleSmall?.copyWith(
-              fontWeight: FontWeight.w700,
-              color: color,
-              fontFeatures: kTabularFigures,
-            ),
-          ),
+          child: amount != null
+              ? MoneyText(
+                  amount!,
+                  compact: true,
+                  color: color,
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                )
+              : Text(
+                  label!,
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: color,
+                    fontFeatures: kTabularFigures,
+                  ),
+                ),
         ),
         Text(
           sublabel,
@@ -1244,12 +1258,12 @@ class _MonthHeader extends StatelessWidget {
       children: [
         AppIcon(icon, size: 13, color: color),
         const SizedBox(width: 2),
-        Text(
-          MoneyFormat.compact(m),
+        MoneyText(
+          m,
+          compact: true,
+          color: color,
           style: theme.textTheme.labelMedium?.copyWith(
-            color: color,
             fontWeight: FontWeight.w700,
-            fontFeatures: kTabularFigures,
           ),
         ),
       ],
