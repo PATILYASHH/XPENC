@@ -2,7 +2,9 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:flutter/foundation.dart' show compute, visibleForTesting;
+import 'package:flutter/foundation.dart'
+    show compute, debugPrint, visibleForTesting;
+import 'package:flutter/services.dart' show MethodChannel;
 import 'package:media_store_plus/media_store_plus.dart';
 import 'package:path_provider/path_provider.dart';
 
@@ -134,6 +136,63 @@ class BackupService {
     _mediaStoreReady = true;
   }
 
+  /// Saves one file into the backup folder under Download (GitHub #239).
+  ///
+  /// `media_store_plus` makes an empty `.pending-…` file first and fills it
+  /// from [fill]'s temp file — and if that temp file is gone by then, the
+  /// pending one is left behind and the call never answers. It also keeps
+  /// one shared reply slot, so two saves at once trip over each other. So:
+  /// one save at a time, each from a temp file of its own (in a folder of
+  /// its own — the saved name is the temp file's name), a time limit in
+  /// case the plugin goes quiet anyway, and whatever pending files earlier
+  /// runs left get cleared after.
+  static Future<SaveInfo?> _saveToDownload(
+    String fileName,
+    Future<void> Function(File tempFile) fill,
+  ) {
+    final run = _mediaStoreQueue.then((_) async {
+      final tempDir = await getTemporaryDirectory();
+      final dir = await Directory(
+        '${tempDir.path}/backup-${DateTime.now().microsecondsSinceEpoch}',
+      ).create(recursive: true);
+      final tempFile = File('${dir.path}/$fileName');
+      try {
+        await fill(tempFile);
+        return await MediaStore()
+            .saveFile(
+              tempFilePath: tempFile.path,
+              dirType: DirType.download,
+              dirName: DirName.download,
+            )
+            .timeout(const Duration(minutes: 2));
+      } finally {
+        await dir.delete(recursive: true).catchError((_) => dir);
+        await clearPendingBackupFiles();
+      }
+    });
+    _mediaStoreQueue = run.then((_) {}, onError: (_) {});
+    return run;
+  }
+
+  static Future<void> _mediaStoreQueue = Future.value();
+
+  static const _backupFiles = MethodChannel('xpenc/backup_files');
+
+  /// Removes the empty `.pending-…` files a save cut short left in the
+  /// backup folder (GitHub #239). Android only; a no-op anywhere it fails.
+  static Future<int> clearPendingBackupFiles() async {
+    try {
+      if (!Platform.isAndroid) return 0;
+      return await _backupFiles.invokeMethod<int>('clearPending', {
+            'folder': BackupFolder.current,
+          }) ??
+          0;
+    } catch (e) {
+      debugPrint('Pending backup files not cleared: $e');
+      return 0;
+    }
+  }
+
   static String _two(int n) => n.toString().padLeft(2, '0');
 
   static String _stamp(DateTime d) =>
@@ -256,15 +315,10 @@ class BackupService {
       return (await _db.backupRecordByName(fileName))!;
     }
 
-    final tempDir = await getTemporaryDirectory();
-    final tempFile = File('${tempDir.path}/$fileName');
-    await tempFile.writeAsString(json, flush: true);
-    final saved = await MediaStore().saveFile(
-      tempFilePath: tempFile.path,
-      dirType: DirType.download,
-      dirName: DirName.download,
+    final saved = await _saveToDownload(
+      fileName,
+      (tempFile) => tempFile.writeAsString(json, flush: true),
     );
-    await tempFile.delete().catchError((_) => tempFile);
 
     if (saved == null) {
       throw StateError(
@@ -723,7 +777,6 @@ class BackupService {
     if (legacyFiles.isEmpty) return 0;
 
     await _ensureMediaStoreReady();
-    final tempDir = await getTemporaryDirectory();
     var migrated = 0;
     for (final legacyFile in legacyFiles) {
       final stat = legacyFile.statSync();
@@ -731,14 +784,10 @@ class BackupService {
       // — copy under the new naming scheme first so a migrated backup reads
       // like every backup made from now on, not like a leftover from the
       // old per-second-timestamped scheme.
-      final renamed = File('${tempDir.path}/${backupFileName(stat.modified)}');
-      await legacyFile.copy(renamed.path);
-      final saved = await MediaStore().saveFile(
-        tempFilePath: renamed.path,
-        dirType: DirType.download,
-        dirName: DirName.download,
+      final saved = await _saveToDownload(
+        backupFileName(stat.modified),
+        (renamed) => legacyFile.copy(renamed.path),
       );
-      await renamed.delete().catchError((_) => renamed);
       if (saved != null) {
         await _db.upsertBackupRecord(
           fileName: saved.name,
