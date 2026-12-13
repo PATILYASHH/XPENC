@@ -3,7 +3,6 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../core/l10n/l10n.dart';
-import '../../core/widgets/action_sheet.dart';
 import '../../core/widgets/app_surfaces.dart';
 import '../../data/database.dart';
 
@@ -17,27 +16,57 @@ String duplicateRoute(int id, {bool keepDate = false}) =>
 bool offersKeepDate(TransactionRow tx) =>
     !DateUtils.isSameDay(tx.date, DateTime.now());
 
-/// The detail screen's Duplicate: a copy for today straight away when [tx]
-/// is today's; otherwise a choice of today or [tx]'s own date.
-Future<void> duplicateTransaction(
-  BuildContext context,
-  TransactionRow tx,
-) async {
-  if (!offersKeepDate(tx)) {
-    context.push(duplicateRoute(tx.id));
-    return;
+/// The transaction page's Duplicate (GitHub #241): no dialog. A copy for
+/// today straight away when [tx] is today's (or not loaded yet); otherwise
+/// a menu of the same two items the list's hold menu has — today, or the
+/// original date — each one tap.
+class DuplicateButton extends StatelessWidget {
+  const DuplicateButton({required this.transactionId, this.tx, super.key});
+
+  final int transactionId;
+  final TransactionRow? tx;
+
+  @override
+  Widget build(BuildContext context) {
+    final row = tx;
+    if (row == null || !offersKeepDate(row)) {
+      return IconButton(
+        key: const Key('duplicate-button'),
+        icon: const AppIcon(Icons.content_copy_outlined),
+        tooltip: tr('Duplicate'),
+        onPressed: () => context.push(duplicateRoute(transactionId)),
+      );
+    }
+    return PopupMenuButton<bool>(
+      key: const Key('duplicate-button'),
+      icon: const AppIcon(Icons.content_copy_outlined),
+      tooltip: tr('Duplicate'),
+      onSelected: (keepDate) =>
+          context.push(duplicateRoute(transactionId, keepDate: keepDate)),
+      itemBuilder: (_) => [
+        PopupMenuItem(
+          key: const Key('duplicate-today'),
+          value: false,
+          child: ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const AppIcon(Icons.content_copy_outlined),
+            title: const Tr('Duplicate'),
+            subtitle: const Tr('Dated today'),
+          ),
+        ),
+        PopupMenuItem(
+          key: const Key('duplicate-keep-date'),
+          value: true,
+          child: ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const AppIcon(Icons.event_repeat_rounded),
+            title: const Tr('Duplicate on original date'),
+            subtitle: Text(_day(row.date)),
+          ),
+        ),
+      ],
+    );
   }
-  final keepDate = await showActionSheet<bool>(
-    context: context,
-    title: tr('Duplicate'),
-    optionCount: 2,
-    options: (sheetContext) => duplicateTiles(
-      tx,
-      onPick: (keep) => Navigator.of(sheetContext).pop(keep),
-    ),
-  );
-  if (keepDate == null || !context.mounted) return;
-  context.push(duplicateRoute(tx.id, keepDate: keepDate));
 }
 
 /// The Duplicate rows: a copy dated today, and — for a transaction from
@@ -57,8 +86,8 @@ List<Widget> duplicateTiles(
     AppListTile(
       key: const Key('duplicate-keep-date'),
       leading: const AppIcon(Icons.event_repeat_rounded),
-      title: Text(tr('Duplicate on {0}', [_day(tx.date)])),
-      subtitle: const Tr('Same date, same details'),
+      title: const Tr('Duplicate on original date'),
+      subtitle: Text(tr('{0} · same details', [_day(tx.date)])),
       onTap: () => onPick(true),
     ),
 ];

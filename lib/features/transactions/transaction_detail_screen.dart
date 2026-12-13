@@ -63,15 +63,9 @@ class TransactionDetailScreen extends ConsumerWidget {
           // day — duplicating or re-typing it makes no sense. Delete undoes
           // it; a new correction from the account fixes it.
           if (t == null || !t.type.isCorrection) ...[
-            IconButton(
-              icon: const AppIcon(Icons.content_copy_outlined),
-              tooltip: tr('Duplicate'),
-              // Today's copy, or — for one from another day — a choice of
-              // today or that day (GitHub #230).
-              onPressed: () => t == null
-                  ? context.push(duplicateRoute(transactionId))
-                  : duplicateTransaction(context, t),
-            ),
+            // Today's copy, or — for one from another day — today or that
+            // day, one tap each (GitHub #241).
+            DuplicateButton(transactionId: transactionId, tx: t),
             IconButton(
               icon: const AppIcon(Icons.edit_outlined),
               tooltip: tr('Edit'),
