@@ -77,6 +77,9 @@ void main() {
       expect(dot(c), findsOneWidget);
     }
 
+    // ＋ sits at the end of the row: swipe to it.
+    await tester.ensureVisible(find.byKey(const Key('color-custom')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('color-custom')));
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const Key('custom-color-hex')), '123456');

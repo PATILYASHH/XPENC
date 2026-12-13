@@ -52,9 +52,10 @@ final customColorsInUseProvider = Provider<List<int>>((ref) {
 
 /// The colour dots every editor shares: the presets, the person's own
 /// colours, and ＋ at the end to make a new one ([showCustomColorSheet]).
-/// A [selected] colour that is none of these leads the row, so editing
-/// never silently swaps it for another.
-class ColorSwatchPicker extends ConsumerWidget {
+/// One row that swipes sideways, so a sheet is no taller than with the old
+/// eight; the picked colour is scrolled into view. A [selected] colour that
+/// is none of these leads the row, so editing never silently swaps it.
+class ColorSwatchPicker extends ConsumerStatefulWidget {
   const ColorSwatchPicker({
     required this.selected,
     required this.onChanged,
@@ -67,7 +68,49 @@ class ColorSwatchPicker extends ConsumerWidget {
   final double size;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<ColorSwatchPicker> createState() => _ColorSwatchPickerState();
+}
+
+class _ColorSwatchPickerState extends ConsumerState<ColorSwatchPicker> {
+  final _selectedKey = GlobalKey();
+
+  int get selected => widget.selected;
+  ValueChanged<int> get onChanged => widget.onChanged;
+  double get size => widget.size;
+
+  @override
+  void initState() {
+    super.initState();
+    _reveal(animate: false);
+  }
+
+  @override
+  void didUpdateWidget(ColorSwatchPicker old) {
+    super.didUpdateWidget(old);
+    if (old.selected != widget.selected) _reveal();
+  }
+
+  /// The picked dot into view, after the frame lays it out.
+  void _reveal({bool animate = true}) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final target = _selectedKey.currentContext;
+      if (!mounted || target == null) return;
+      final object = target.findRenderObject();
+      final row = Scrollable.maybeOf(target);
+      if (object == null || row == null) return;
+      // Only the row scrolls: Scrollable.ensureVisible would also move
+      // the sheet around it, out from under the user's finger.
+      row.position.ensureVisible(
+        object,
+        alignment: 0.5,
+        duration: animate ? const Duration(milliseconds: 250) : Duration.zero,
+        curve: Curves.easeOutCubic,
+      );
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final own = ref.watch(customColorsInUseProvider);
     final colors = [
@@ -76,54 +119,64 @@ class ColorSwatchPicker extends ConsumerWidget {
       ...own,
       ...kSwatchColors,
     ];
-    return Wrap(
-      spacing: 14,
-      runSpacing: 14,
-      children: [
-        for (final c in colors) _dot(theme, c),
-        Semantics(
-          button: true,
-          label: tr('Make your own colour'),
-          child: Tooltip(
-            message: tr('Make your own colour'),
-            child: GestureDetector(
-              key: const Key('color-custom'),
-              onTap: () async {
-                final picked = await showCustomColorSheet(
-                  context,
-                  initial: selected,
-                );
-                if (picked != null) onChanged(picked);
-              },
-              child: Container(
-                width: size,
-                height: size,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: const SweepGradient(colors: _hueStops),
-                  border: Border.all(color: theme.colorScheme.outline),
-                ),
-                child: Container(
-                  width: size * 0.55,
-                  height: size * 0.55,
-                  decoration: BoxDecoration(
-                    color: theme.colorScheme.surface,
-                    shape: BoxShape.circle,
-                  ),
-                  child: AppIcon(
-                    Icons.add_rounded,
-                    size: size * 0.4,
-                    color: theme.colorScheme.onSurface,
-                  ),
-                ),
-              ),
+    return SizedBox(
+      height: size + 8,
+      child: SingleChildScrollView(
+        key: const Key('color-row'),
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: Row(
+          children: [
+            for (final c in colors) ...[
+              c == selected
+                  ? KeyedSubtree(key: _selectedKey, child: _dot(theme, c))
+                  : _dot(theme, c),
+              const SizedBox(width: 14),
+            ],
+            _custom(theme),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _custom(ThemeData theme) => Semantics(
+    button: true,
+    label: tr('Make your own colour'),
+    child: Tooltip(
+      message: tr('Make your own colour'),
+      child: GestureDetector(
+        key: const Key('color-custom'),
+        onTap: () async {
+          final picked = await showCustomColorSheet(context, initial: selected);
+          if (picked != null) onChanged(picked);
+        },
+        child: Container(
+          width: size,
+          height: size,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            gradient: const SweepGradient(colors: _hueStops),
+            border: Border.all(color: theme.colorScheme.outline),
+          ),
+          child: Container(
+            width: size * 0.55,
+            height: size * 0.55,
+            decoration: BoxDecoration(
+              color: theme.colorScheme.surface,
+              shape: BoxShape.circle,
+            ),
+            child: AppIcon(
+              Icons.add_rounded,
+              size: size * 0.4,
+              color: theme.colorScheme.onSurface,
             ),
           ),
         ),
-      ],
-    );
-  }
+      ),
+    ),
+  );
 
   Widget _dot(ThemeData theme, int value) {
     final isSelected = selected == value;
