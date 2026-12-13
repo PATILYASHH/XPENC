@@ -32,6 +32,8 @@ import '../modes/mode_detail_screen.dart' show modeSpentLabel;
 import '../modes/mode_widgets.dart';
 import '../dashboard/month_picker_sheet.dart';
 import 'duplicate_transaction.dart';
+import 'swipe_actions_screen.dart';
+import 'tx_swipe_action.dart';
 import 'transaction_filters.dart';
 import '../../core/widgets/nav_bar_inset.dart';
 import '../persons/person_avatar.dart';
@@ -1600,6 +1602,51 @@ class _TxCard extends StatelessWidget {
   /// Marks a transaction that's in a mode (a trip) — off inside that mode.
   final bool showModeChip;
 
+  /// One swipe direction's action, or no pane for "Nothing" — or for one a
+  /// correction can't take (it's only ever deleted, like its hold menu).
+  ActionPane? _swipePane(
+    BuildContext context,
+    TxSwipeAction action,
+    String title,
+  ) {
+    if (action == TxSwipeAction.none) return null;
+    if (tx.type.isCorrection && action != TxSwipeAction.delete) return null;
+    return ActionPane(
+      motion: const DrawerMotion(),
+      extentRatio: 0.30,
+      children: [
+        CustomSlidableAction(
+          key: ValueKey('swipe-action-${action.name}'),
+          onPressed: (_) => switch (action) {
+            TxSwipeAction.delete => onDelete(tx, title),
+            TxSwipeAction.edit => context.push('/add?id=${tx.id}'),
+            TxSwipeAction.duplicate => context.push(duplicateRoute(tx.id)),
+            TxSwipeAction.template => onCreateTemplate(tx, title),
+            TxSwipeAction.share => shareTransaction(context, tx),
+            TxSwipeAction.none => null,
+          },
+          backgroundColor: swipeActionColor(context, action),
+          foregroundColor: Colors.white,
+          borderRadius: BorderRadius.circular(20),
+          padding: EdgeInsets.zero,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              AppIcon(swipeActionIcon(action), size: 20),
+              const SizedBox(height: 4),
+              Text(
+                swipeActionLabel(action),
+                maxLines: 2,
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 11),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -1667,29 +1714,18 @@ class _TxCard extends StatelessWidget {
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
-      child: Slidable(
-        key: ValueKey(tx.id),
-        endActionPane: ActionPane(
-          motion: const DrawerMotion(),
-          extentRatio: 0.30,
-          children: [
-            CustomSlidableAction(
-              onPressed: (_) => onDelete(tx, title),
-              backgroundColor: AppColors.expense,
-              foregroundColor: Colors.white,
-              borderRadius: BorderRadius.circular(20),
-              padding: EdgeInsets.zero,
-              child: const Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  AppIcon(Icons.delete_outline_rounded, size: 20),
-                  SizedBox(height: 4),
-                  Tr('Delete', style: TextStyle(fontSize: 11)),
-                ],
-              ),
-            ),
-          ],
-        ),
+      child: Consumer(
+        builder: (context, ref, child) {
+          final swipe = ref.watch(txSwipeActionsProvider);
+          return Slidable(
+            key: ValueKey(tx.id),
+            // Swiping left shows the right end's action, and the other way
+            // round — each picked in Swipe actions (GitHub #243).
+            endActionPane: _swipePane(context, swipe.left, title),
+            startActionPane: _swipePane(context, swipe.right, title),
+            child: child!,
+          );
+        },
         child: PressScale(
           child: AppCard(
             clipBehavior: Clip.antiAlias,

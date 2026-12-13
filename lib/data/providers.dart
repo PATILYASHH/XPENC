@@ -10,6 +10,7 @@ import '../core/notifications/notification_service.dart';
 import '../core/platform/platform_features.dart';
 import '../core/routing/quick_actions.dart';
 import '../core/routing/top_bar_buttons.dart';
+import '../features/transactions/tx_swipe_action.dart';
 import '../core/security/unlock_method.dart';
 import '../core/theme/font_options.dart';
 import '../core/theme/glass.dart' show GlassFeel;
@@ -1617,6 +1618,13 @@ final dashboardAccountsStyleProvider = Provider<DashboardAccountsStyle>((ref) {
 final topBarButtonsProvider = Provider<List<TopBarButton>?>((ref) {
   return parseTopBarButtons(
     ref.watch(settingsProvider).valueOrNull?.topBarButtons,
+  );
+});
+
+/// What swiping a transaction does each way (GitHub #243).
+final txSwipeActionsProvider = Provider<TxSwipeActions>((ref) {
+  return parseTxSwipeActions(
+    ref.watch(settingsProvider).valueOrNull?.txSwipeActions,
   );
 });
 

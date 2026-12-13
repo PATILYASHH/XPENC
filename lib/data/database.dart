@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart' show visibleForTesting;
 import '../core/budget_cycle.dart';
 import '../core/routing/bottom_nav_layout.dart';
 import '../core/routing/top_bar_buttons.dart';
+import '../features/transactions/tx_swipe_action.dart';
 import '../core/connector/shared/shared_merge.dart';
 import '../core/connector/shared/shared_snapshot.dart';
 import '../core/country_features.dart';
@@ -290,7 +291,7 @@ class AppDatabase extends _$AppDatabase {
       );
 
   @override
-  int get schemaVersion => 111;
+  int get schemaVersion => 112;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -1019,6 +1020,10 @@ class AppDatabase extends _$AppDatabase {
       if (from < 111) {
         // The top bar's own buttons (GitHub #248).
         await _addColumnIfMissing(m, settings, settings.topBarButtons);
+      }
+      if (from < 112) {
+        // What swiping a transaction does (GitHub #243).
+        await _addColumnIfMissing(m, settings, settings.txSwipeActions);
       }
     },
     beforeOpen: (details) async {
@@ -7781,6 +7786,17 @@ class AppDatabase extends _$AppDatabase {
       SettingsCompanion(topBarButtons: Value(ids?.join(','))),
     );
   }
+
+  /// What swiping a transaction does each way (GitHub #243); null puts back
+  /// the built-in pair.
+  Future<void> setTxSwipeActions(TxSwipeActions? actions) => update(settings)
+      .write(
+        SettingsCompanion(
+          txSwipeActions: Value(
+            actions == null ? null : storeTxSwipeActions(actions),
+          ),
+        ),
+      );
 
   Future<void> setHideAmounts(bool value) =>
       update(settings).write(SettingsCompanion(hideAmounts: Value(value)));

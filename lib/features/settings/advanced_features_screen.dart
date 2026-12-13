@@ -7,6 +7,7 @@ import '../../core/platform/platform_features.dart';
 import '../../core/widgets/app_surfaces.dart';
 import '../../core/widgets/beta_badge.dart';
 import '../../data/providers.dart';
+import '../transactions/swipe_actions_screen.dart';
 import 'top_bar_settings_screen.dart';
 
 /// Settings → Advanced Features: what still runs as a BETA — it works, but
@@ -60,6 +61,24 @@ class AdvancedFeaturesScreen extends ConsumerWidget {
                   ),
                   onTap: () => context.push('/more/settings/advanced/top-bar'),
                 ),
+                AppListTile(
+                  key: const ValueKey('advanced-swipe'),
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 4,
+                  ),
+                  leading: const AppIcon(Icons.swipe_rounded),
+                  title: Text(
+                    tr('Swipe actions'),
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                  subtitle: Text(_swipeSubtitle(ref), style: muted),
+                  trailing: AppIcon(
+                    Icons.chevron_right_rounded,
+                    color: cs.onSurfaceVariant,
+                  ),
+                  onTap: () => context.push('/more/settings/advanced/swipe'),
+                ),
                 if (PlatformFeatures.smsCapture)
                   AppListTile(
                     contentPadding: const EdgeInsets.symmetric(
@@ -99,6 +118,14 @@ class AdvancedFeaturesScreen extends ConsumerWidget {
     if (picked == null) return tr('Add a Lock button, search and more');
     if (picked.isEmpty) return tr('No buttons');
     return picked.map(TopBarSettingsScreen.label).join(' · ');
+  }
+
+  String _swipeSubtitle(WidgetRef ref) {
+    final a = ref.watch(txSwipeActionsProvider);
+    return tr('Left: {0} · Right: {1}', [
+      swipeActionLabel(a.left),
+      swipeActionLabel(a.right),
+    ]);
   }
 
   String _smsSubtitle(WidgetRef ref) {

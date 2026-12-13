@@ -1633,6 +1633,11 @@ class Settings extends Table {
   /// Review Inbox everywhere).
   TextColumn get topBarButtons => text().nullable()();
 
+  /// What swiping a transaction does each way, `left,right` (see
+  /// `tx_swipe_action.dart`) — GitHub #243. Null: Delete on a left swipe,
+  /// nothing on a right one.
+  TextColumn get txSwipeActions => text().nullable()();
+
   @override
   Set<Column> get primaryKey => {id};
 }
