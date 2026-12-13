@@ -103,6 +103,9 @@ jobs:
             bash tool/verify_apk.sh "$apk"
           done
 
+      - name: Verify the signer (XPENC's release key)
+        run: bash tool/verify_signer.sh release/*.apk
+
       - name: Checksums
         working-directory: release
         run: sha256sum *.apk > SHA256SUMS.txt && cat SHA256SUMS.txt
@@ -131,4 +134,7 @@ jobs:
             updates there on its own. The iOS files are attached a few minutes after the Android ones.
 
             Verify your download against `SHA256SUMS.txt`.
+            Signed by XPENC's release key. To check it (e.g. with AppVerifier), the signing certificate's SHA-256 is:
+            `D4:B3:38:8C:8D:1B:28:38:37:D5:6A:18:E5:C1:63:BA:D2:E4:46:B8:34:81:9F:28:5F:88:BE:91:BF:B2:97:58`
+            (Google Play and F-Droid builds are signed with their own keys.)
             Full history in [CHANGELOG.md](https://github.com/PATILYASHH/XPENC/blob/master/CHANGELOG.md).

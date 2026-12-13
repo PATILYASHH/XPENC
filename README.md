@@ -54,6 +54,13 @@ Full feature list and every decision behind it: [structure.md](structure.md) · 
 
 Or grab an APK from [Releases](https://github.com/PATILYASHH/XPENC/releases/latest) ([`arm64-v8a`](https://github.com/PATILYASHH/XPENC/releases/latest/download/xpenc-arm64-v8a.apk) for most phones since ~2017). Every release ships `SHA256SUMS.txt`.
 
+GitHub APKs are signed with XPENC's release key. To verify the signer (for example with [AppVerifier](https://github.com/soupslurpr/AppVerifier)), its certificate SHA-256 is:
+
+```
+com.yash.xpenc
+D4:B3:38:8C:8D:1B:28:38:37:D5:6A:18:E5:C1:63:BA:D2:E4:46:B8:34:81:9F:28:5F:88:BE:91:BF:B2:97:58
+```
+
 > Switching source (Google Play ↔ F-Droid ↔ direct APK)? Each is signed differently, so Android won't update across them — **Backup → export JSON**, uninstall, reinstall, restore.
 
 ## Privacy
