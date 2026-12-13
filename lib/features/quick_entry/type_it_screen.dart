@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/currency.dart';
 import '../../core/l10n/l10n.dart';
 import '../../core/money.dart';
+import '../../core/smart_tags.dart';
 import '../../core/voice/voice_parser.dart';
 import '../../core/widgets/action_sheet.dart';
 import '../../core/widgets/app_surfaces.dart';
@@ -14,10 +15,12 @@ import '../../data/database.dart';
 import '../../data/mode_providers.dart';
 import '../../data/modes_db.dart';
 import '../../data/providers.dart';
+import '../../data/tables.dart';
 import '../add_transaction/add_transaction_choice_sheet.dart'
     show confirmDeleteTemplate;
 import '../voice_add/voice_add_controller.dart';
 import '../voice_add/voice_problem.dart';
+import 'entry_memory.dart';
 import 'entry_sources.dart';
 
 /// "Type it" (GitHub #213): an amount and a word or two — "34 supermarket"
@@ -56,6 +59,18 @@ class _TypeItScreenState extends ConsumerState<TypeItScreen> {
   /// A key was pressed while the mic was on: what it heard no longer
   /// fills the field.
   bool _typedOverVoice = false;
+
+  /// The account tapped in the slider — it beats one the words named.
+  int? _pickedAccountId;
+
+  /// Paying from more than one account: the accounts, in the order tapped,
+  /// and what was typed for each but the last, which takes the rest.
+  bool _split = false;
+  final List<int> _splitIds = [];
+  final Map<int, TextEditingController> _splitAmounts = {};
+
+  /// A past entry the words matched that the person said not to use.
+  String? _ignoredMatch;
 
   @override
   void initState() {
@@ -115,7 +130,126 @@ class _TypeItScreenState extends ConsumerState<TypeItScreen> {
   @override
   void dispose() {
     _text.dispose();
+    for (final c in _splitAmounts.values) {
+      c.dispose();
+    }
     super.dispose();
+  }
+
+  /// What the words name, for matching past entries: the words left once
+  /// the parser took the amount and day out — or, when a keyword used them
+  /// all up, the words typed without their figures.
+  static String? _words(String typed, VoiceDraft draft) {
+    final left = draft.note ?? draft.payee;
+    if (left != null && left.trim().isNotEmpty) return left;
+    final bare = typed.replaceAll(RegExp(r'[0-9][0-9.,]*'), ' ').trim();
+    return bare.isEmpty ? null : bare;
+  }
+
+  /// The typed words read, with a past entry they name exactly filling in
+  /// whatever they left out — the amount, category, account and payee.
+  _Reading _read(String typed, {bool listen = true}) {
+    final draft = parseTypedEntry(ref, typed, listen: listen);
+    final memory = listen
+        ? ref.watch(pastEntriesProvider)
+        : ref.read(pastEntriesProvider);
+    final match = matchPastEntries(_words(typed, draft), memory);
+    final exact = match.exact?.key == _ignoredMatch ? null : match.exact;
+    if (exact == null) {
+      return _Reading(draft, null, match.suggestions);
+    }
+    final ownCategory = draft.categoryId != null;
+    return _Reading(
+      VoiceDraft(
+        type: ownCategory ? draft.type : exact.type,
+        amount: draft.amount ?? exact.amount,
+        categoryId: draft.categoryId ?? exact.categoryId,
+        accountId: draft.accountId ?? exact.accountId,
+        payee: draft.payee ?? exact.payee,
+        date: draft.date,
+        note: draft.note,
+      ),
+      exact,
+      match.suggestions,
+    );
+  }
+
+  /// A suggestion tapped: its name in place of the words, the typed amount
+  /// kept.
+  void _useSuggestion(PastEntry e) {
+    final figure = RegExp(r'[0-9][0-9.,]*').firstMatch(_text.text)?.group(0);
+    final text = figure == null ? e.label : '$figure ${e.label}';
+    setState(() => _ignoredMatch = null);
+    _text.value = TextEditingValue(
+      text: text,
+      selection: TextSelection.collapsed(offset: text.length),
+    );
+  }
+
+  /// A word hint tapped: it finishes the word being typed, then a space for
+  /// the next.
+  void _useHint(WordHint h) {
+    final partial = wordBeingTyped(_text.text) ?? '';
+    final head = _text.text.substring(0, _text.text.length - partial.length);
+    final text = '$head${h.word} ';
+    _text.value = TextEditingValue(
+      text: text,
+      selection: TextSelection.collapsed(offset: text.length),
+    );
+  }
+
+  /// A card tapped: the account to pay with — or, splitting, one more (or
+  /// one fewer) to pay from.
+  void _tapAccount(int id) {
+    setState(() {
+      if (!_split) {
+        _pickedAccountId = id;
+        return;
+      }
+      if (_splitIds.remove(id)) {
+        _splitAmounts.remove(id)?.dispose();
+      } else {
+        _splitIds.add(id);
+      }
+    });
+  }
+
+  void _toggleSplit(AccountRow? current) {
+    setState(() {
+      _split = !_split;
+      for (final c in _splitAmounts.values) {
+        c.dispose();
+      }
+      _splitAmounts.clear();
+      _splitIds
+        ..clear()
+        ..addAll([if (_split && current != null) current.id]);
+    });
+  }
+
+  TextEditingController _splitAmount(int id) =>
+      _splitAmounts.putIfAbsent(id, () {
+        final c = TextEditingController();
+        c.addListener(() => setState(() {}));
+        return c;
+      });
+
+  /// Each split account and what it pays — null until every account but
+  /// the last has an amount, and those leave something for the last.
+  List<({int accountId, Money amount})>? _legs(Money? total) {
+    if (!_split || total == null || _splitIds.length < 2) return null;
+    final typed = [
+      for (final id in _splitIds)
+        id == _splitIds.last
+            ? null
+            : Money.tryParseTyped(_splitAmount(id).text),
+    ];
+    final shares = shareOut(total, typed);
+    if (shares == null) return null;
+    return [
+      for (var i = 0; i < _splitIds.length; i++)
+        (accountId: _splitIds[i], amount: shares[i]),
+    ];
   }
 
   /// The account it goes to: one the words named, else the default (GitHub
@@ -131,11 +265,23 @@ class _TypeItScreenState extends ConsumerState<TypeItScreen> {
         if (allowed.contains(a.id)) a,
     ];
     AccountRow? byId(int? id) => usable.where((a) => a.id == id).firstOrNull;
-    return byId(draft.accountId) ??
+    return byId(_pickedAccountId) ??
+        byId(draft.accountId) ??
         byId(get(defaultAccountIdProvider)) ??
         byId(_lastAccountId) ??
         usable.where((a) => a.linkedAccountId == null).firstOrNull ??
         usable.firstOrNull;
+  }
+
+  /// The accounts the slider offers — what the mode that's ON allows.
+  List<AccountRow> _usable(ModeRow? mode) {
+    final allowed = {
+      for (final a in ref.watch(pickerAccountsProvider(mode?.id))) a.id,
+    };
+    return [
+      for (final a in ref.watch(entryAccountRowsProvider))
+        if (allowed.contains(a.id)) a,
+    ];
   }
 
   /// The currency [account] posts in — a debit card follows its bank.
@@ -169,10 +315,15 @@ class _TypeItScreenState extends ConsumerState<TypeItScreen> {
     await _settleVoice();
     if (!mounted) return;
     final mode = ref.read(activeModeProvider);
-    final draft = parseTypedEntry(ref, _text.text, listen: false);
+    final draft = _read(_text.text, listen: false).draft;
     final amount = draft.amount;
     final account = _account(draft, mode, listen: false);
-    if (amount == null || !amount.isPositive || account == null) {
+    final splitting = _split && draft.type == TxType.expense;
+    final legs = splitting ? _legs(amount) : null;
+    if (amount == null ||
+        !amount.isPositive ||
+        account == null ||
+        (splitting && legs == null)) {
       setState(() => _saving = false);
       return;
     }
@@ -190,17 +341,33 @@ class _TypeItScreenState extends ConsumerState<TypeItScreen> {
     final when = _when(draft);
     final int id;
     try {
-      id = await db.addTransaction(
-        type: draft.type,
-        amount: amount,
-        accountId: account.id,
-        categoryId: draft.categoryId,
-        date: when,
-        note: draft.note,
-        payee: draft.payee,
-        modeId: mode?.id,
-      );
-      await db.applyStartingTags(id, mode?.id);
+      if (legs != null) {
+        // One expense paid from several accounts (GitHub #238).
+        final ids = await db.addHybridPaymentTransaction(
+          legs: legs,
+          categoryId: draft.categoryId,
+          date: when,
+          note: draft.note,
+          payee: draft.payee,
+          modeId: mode?.id,
+        );
+        for (final leg in ids) {
+          await db.applyStartingTags(leg, mode?.id);
+        }
+        id = ids.first;
+      } else {
+        id = await db.addTransaction(
+          type: draft.type,
+          amount: amount,
+          accountId: account.id,
+          categoryId: draft.categoryId,
+          date: when,
+          note: draft.note,
+          payee: draft.payee,
+          modeId: mode?.id,
+        );
+        await db.applyStartingTags(id, mode?.id);
+      }
     } on ArgumentError catch (e) {
       if (mounted) setState(() => _saving = false);
       messenger.showSnackBar(
@@ -234,8 +401,25 @@ class _TypeItScreenState extends ConsumerState<TypeItScreen> {
   Future<void> _editFirst() async {
     await _settleVoice();
     if (!mounted) return;
-    final draft = parseTypedEntry(ref, _text.text, listen: false);
-    GoRouter.of(context).pushReplacement(voiceAddRoute(draft));
+    final draft = _read(_text.text, listen: false).draft;
+    final account = _account(
+      draft,
+      ref.read(activeModeProvider),
+      listen: false,
+    );
+    GoRouter.of(context).pushReplacement(
+      voiceAddRoute(
+        VoiceDraft(
+          type: draft.type,
+          amount: draft.amount,
+          categoryId: draft.categoryId,
+          accountId: account?.id ?? draft.accountId,
+          payee: draft.payee,
+          date: draft.date,
+          note: draft.note,
+        ),
+      ),
+    );
   }
 
   /// Add, filled in from template [t] — or editing it — in place of this
@@ -276,12 +460,27 @@ class _TypeItScreenState extends ConsumerState<TypeItScreen> {
     final cs = theme.colorScheme;
     final mode = ref.watch(activeModeProvider);
     final typed = _text.text.trim();
-    final draft = parseTypedEntry(ref, typed);
+    final reading = _read(typed);
+    final draft = reading.draft;
     final account = _account(draft, mode);
     final amount = draft.amount;
     final abroad = _modeAbroad(mode);
+    final splitting = _split && draft.type == TxType.expense;
+    final legs = splitting ? _legs(amount) : null;
     final canSave =
-        amount != null && amount.isPositive && account != null && !_saving;
+        amount != null &&
+        amount.isPositive &&
+        account != null &&
+        (!splitting || legs != null) &&
+        !_saving;
+    final usable = _usable(mode);
+    // The word being typed, finished like a contacts search (GitHub #246).
+    final categories = ref.watch(categoryMapProvider);
+    final hints = wordHints(
+      wordBeingTyped(_text.text),
+      categories: ref.watch(entryCategoriesProvider),
+      keywords: ref.watch(entryKeywordsProvider),
+    );
     final noKeywords = ref.watch(entryKeywordsProvider).isEmpty;
     // Inside a mode (a trip) only its own templates; outside, never them.
     final templates = ref.watch(shownTemplatesProvider);
@@ -330,6 +529,52 @@ class _TypeItScreenState extends ConsumerState<TypeItScreen> {
                   ? (canSave ? _editFirst() : null)
                   : (canSave ? _save() : null),
             ),
+            if (typed.isNotEmpty &&
+                (hints.isNotEmpty || reading.suggestions.isNotEmpty)) ...[
+              const SizedBox(height: 8),
+              SizedBox(
+                height: 40,
+                child: ListView.separated(
+                  key: const Key('type-it-suggestions'),
+                  scrollDirection: Axis.horizontal,
+                  itemCount: hints.length + reading.suggestions.length,
+                  separatorBuilder: (_, _) => const SizedBox(width: 8),
+                  itemBuilder: (context, i) {
+                    if (i < hints.length) {
+                      final h = hints[i];
+                      final category = categories[h.categoryId];
+                      return ActionChip(
+                        key: Key('type-it-hint-${h.word}'),
+                        avatar: category == null
+                            ? null
+                            : IconWell.forKey(
+                                category.iconKey,
+                                color: Color(category.colorValue),
+                                size: 16,
+                              ),
+                        label: Text(
+                          category == null ||
+                                  category.name.toLowerCase() == h.word
+                              ? h.word
+                              : '${h.word} · ${category.name}',
+                        ),
+                        onPressed: () => _useHint(h),
+                      );
+                    }
+                    final e = reading.suggestions[i - hints.length];
+                    return ActionChip(
+                      avatar: AppIcon(
+                        Icons.history_rounded,
+                        size: 16,
+                        color: cs.onSurfaceVariant,
+                      ),
+                      label: Text(e.label),
+                      onPressed: () => _useSuggestion(e),
+                    );
+                  },
+                ),
+              ),
+            ],
             const SizedBox(height: 8),
             if (problem != null)
               VoiceProblem(code: problem)
@@ -376,10 +621,83 @@ class _TypeItScreenState extends ConsumerState<TypeItScreen> {
             if (typed.isNotEmpty)
               _Preview(
                 draft: draft,
-                account: account,
+                account: splitting ? null : account,
+                splitCount: splitting ? _splitIds.length : 0,
                 currency: account == null ? null : _currencyOf(account),
                 when: _when(draft),
               ),
+            if (typed.isNotEmpty &&
+                startingTagsFor(ref, mode).isEmpty &&
+                idleSmartTags(ref).isNotEmpty) ...[
+              const SizedBox(height: 8),
+              _Hint(
+                key: const Key('type-it-smart-tag-hint'),
+                icon: Icons.sell_outlined,
+                text: tr(
+                  'Want {0} on every new entry? Open the tag in Categories & '
+                  'Tags and turn on "Add to new transactions".',
+                  [idleSmartTags(ref).first.name],
+                ),
+              ),
+            ],
+            if (typed.isNotEmpty && reading.exact != null) ...[
+              const SizedBox(height: 8),
+              _FilledFrom(
+                entry: reading.exact!,
+                onUndo: () =>
+                    setState(() => _ignoredMatch = reading.exact!.key),
+              ),
+            ],
+            if (typed.isNotEmpty && usable.isNotEmpty) ...[
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      (splitting
+                              ? tr('Pay from')
+                              : draft.type == TxType.income
+                              ? tr('Deposit to')
+                              : tr('Paid via'))
+                          .toUpperCase(),
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: cs.onSurfaceVariant,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 1.1,
+                      ),
+                    ),
+                  ),
+                  if (draft.type == TxType.expense && usable.length > 1)
+                    FilterChip(
+                      key: const Key('type-it-split'),
+                      avatar: const AppIcon(Icons.call_split_rounded, size: 16),
+                      label: const Tr('Split'),
+                      selected: _split,
+                      showCheckmark: false,
+                      visualDensity: VisualDensity.compact,
+                      onSelected: (_) => _toggleSplit(account),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              _AccountSlider(
+                accounts: usable,
+                selected: splitting ? _splitIds.toSet() : {?account?.id},
+                onTap: _tapAccount,
+              ),
+              if (splitting) ...[
+                const SizedBox(height: 12),
+                _SplitAmounts(
+                  accounts: [
+                    for (final id in _splitIds)
+                      usable.where((a) => a.id == id).firstOrNull,
+                  ].nonNulls.toList(),
+                  controllerFor: _splitAmount,
+                  total: amount,
+                  legs: legs,
+                ),
+              ],
+            ],
             if (typed.isNotEmpty && amount == null) ...[
               const SizedBox(height: 12),
               _Hint(text: tr('Add an amount — like "34 supermarket".')),
@@ -450,10 +768,14 @@ class _Preview extends ConsumerWidget {
     required this.account,
     required this.currency,
     required this.when,
+    this.splitCount = 0,
   });
 
   final VoiceDraft draft;
   final AccountRow? account;
+
+  /// Paid from this many accounts at once; 0 when it isn't split.
+  final int splitCount;
   final Currency? currency;
   final DateTime when;
 
@@ -466,6 +788,7 @@ class _Preview extends ConsumerWidget {
     final amount = draft.amount;
     final today = DateUtils.dateOnly(DateTime.now());
     final day = DateUtils.dateOnly(when);
+    final startingTags = startingTagsFor(ref, ref.watch(activeModeProvider));
     final muted = theme.textTheme.bodyMedium?.copyWith(
       color: cs.onSurfaceVariant,
     );
@@ -553,8 +876,14 @@ class _Preview extends ConsumerWidget {
                 color: cs.onSurfaceVariant,
               ),
               Text(
-                account?.name ?? tr('No account to post to'),
-                style: account == null ? muted : theme.textTheme.bodyLarge,
+                splitCount > 0
+                    ? (splitCount < 2
+                          ? tr('Pick the accounts to split it over')
+                          : tr('Split over {0} accounts', ['$splitCount']))
+                    : account?.name ?? tr('No account to post to'),
+                style: account == null && splitCount < 2
+                    ? muted
+                    : theme.textTheme.bodyLarge,
               ),
             ),
             if (draft.payee != null)
@@ -575,6 +904,275 @@ class _Preview extends ConsumerWidget {
                   style: theme.textTheme.bodyLarge,
                 ),
               ),
+            // The tags it starts with (GitHub #247) — shown, so whether a
+            // "{month}" tag lands on it is never a guess.
+            if (startingTags.isNotEmpty)
+              row(
+                AppIcon(Icons.sell_outlined, color: cs.onSurfaceVariant),
+                Text(
+                  startingTags
+                      .map((t) => SmartTags.label(t.name, when))
+                      .join(', '),
+                  key: const Key('type-it-tags'),
+                  style: theme.textTheme.bodyLarge,
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The tags a new entry starts with: every everyday tag switched to "Add
+/// to new transactions" (GitHub #217) and, in a mode, its auto-tags — the
+/// same ones `AppDatabase.applyStartingTags` puts on it.
+List<TagRow> startingTagsFor(WidgetRef ref, ModeRow? mode) {
+  final tags = ref.watch(tagsProvider).valueOrNull ?? const <TagRow>[];
+  final modeTags = mode == null
+      ? const <int>{}
+      : ref.watch(modeConfigProvider(mode.id)).tagIds;
+  return [
+    for (final t in tags)
+      if ((t.addToNew && t.modeId == null) || modeTags.contains(t.id)) t,
+  ];
+}
+
+/// Smart tags ("{month}", "{year}") none of which are switched on — the
+/// reason one never shows up on a typed entry (GitHub #247).
+List<TagRow> idleSmartTags(WidgetRef ref) => [
+  for (final t in ref.watch(tagsProvider).valueOrNull ?? const <TagRow>[])
+    if (t.modeId == null && SmartTags.isSmart(t.name) && !t.addToNew) t,
+];
+
+/// The words read, with a past entry they name exactly ([exact]) filling in
+/// what they left out, and others they could be heading for.
+class _Reading {
+  const _Reading(this.draft, this.exact, this.suggestions);
+  final VoiceDraft draft;
+  final PastEntry? exact;
+  final List<PastEntry> suggestions;
+}
+
+/// Says the rest came from a past entry — and lets that be undone.
+class _FilledFrom extends StatelessWidget {
+  const _FilledFrom({required this.entry, required this.onUndo});
+
+  final PastEntry entry;
+  final VoidCallback onUndo;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    return Row(
+      key: const Key('type-it-filled-from'),
+      children: [
+        AppIcon(Icons.auto_awesome_rounded, size: 16, color: cs.secondary),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            tr('Filled in from your last "{0}" · {1}', [
+              entry.label,
+              MaterialLocalizations.of(context).formatMediumDate(entry.lastUsed),
+            ]),
+            style: theme.textTheme.bodySmall?.copyWith(color: cs.secondary),
+          ),
+        ),
+        TextButton(
+          key: const Key('type-it-filled-undo'),
+          onPressed: onUndo,
+          style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
+          child: const Tr('Undo'),
+        ),
+      ],
+    );
+  }
+}
+
+/// The accounts as small cards in a row that swipes sideways: tap one to
+/// pay with it — or, splitting, to add it or take it off.
+class _AccountSlider extends StatelessWidget {
+  const _AccountSlider({
+    required this.accounts,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final List<AccountRow> accounts;
+  final Set<int> selected;
+  final ValueChanged<int> onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final height = 52 + MediaQuery.textScalerOf(context).scale(22);
+    return SizedBox(
+      height: height,
+      child: ListView.separated(
+        key: const Key('type-it-accounts'),
+        scrollDirection: Axis.horizontal,
+        itemCount: accounts.length,
+        separatorBuilder: (_, _) => const SizedBox(width: 8),
+        itemBuilder: (context, i) {
+          final a = accounts[i];
+          final on = selected.contains(a.id);
+          final color = Color(a.colorValue);
+          return Semantics(
+            selected: on,
+            button: true,
+            child: Material(
+              color: on
+                  ? color.withValues(alpha: 0.16)
+                  : cs.surfaceContainerHighest.withValues(alpha: 0.5),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+                side: BorderSide(
+                  color: on ? color : cs.outlineVariant,
+                  width: on ? 1.6 : 1,
+                ),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                key: Key('type-it-account-${a.id}'),
+                onTap: () => onTap(a.id),
+                child: SizedBox(
+                  width: 112,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Row(
+                          children: [
+                            IconWell.forKey(a.iconKey, color: color, size: 16),
+                            const Spacer(),
+                            if (on)
+                              AppIcon(
+                                Icons.check_circle_rounded,
+                                size: 16,
+                                color: color,
+                              ),
+                          ],
+                        ),
+                        Text(
+                          a.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.labelLarge?.copyWith(
+                            fontWeight: on ? FontWeight.w700 : null,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// What each split account pays: typed for each but the last, which takes
+/// whatever is left of the total.
+class _SplitAmounts extends StatelessWidget {
+  const _SplitAmounts({
+    required this.accounts,
+    required this.controllerFor,
+    required this.total,
+    required this.legs,
+  });
+
+  final List<AccountRow> accounts;
+  final TextEditingController Function(int id) controllerFor;
+  final Money? total;
+  final List<({int accountId, Money amount})>? legs;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    if (accounts.length < 2) {
+      return _Hint(
+        text: tr('Tap another account to pay part of it from there.'),
+      );
+    }
+    return AppCard(
+      key: const Key('type-it-split-amounts'),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+        child: Column(
+          children: [
+            for (var i = 0; i < accounts.length; i++)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Row(
+                  children: [
+                    IconWell.forKey(
+                      accounts[i].iconKey,
+                      color: Color(accounts[i].colorValue),
+                      size: 18,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        accounts[i].name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodyLarge,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    SizedBox(
+                      width: 120,
+                      child: i == accounts.length - 1
+                          ? Align(
+                              alignment: Alignment.centerRight,
+                              child: legs == null
+                                  ? Text(
+                                      tr('the rest'),
+                                      style: theme.textTheme.bodyMedium
+                                          ?.copyWith(
+                                            color: cs.onSurfaceVariant,
+                                          ),
+                                    )
+                                  : MoneyText(
+                                      legs!.last.amount,
+                                      style: theme.textTheme.titleMedium,
+                                    ),
+                            )
+                          : TextField(
+                              key: Key('type-it-split-${accounts[i].id}'),
+                              controller: controllerFor(accounts[i].id),
+                              textAlign: TextAlign.end,
+                              keyboardType:
+                                  const TextInputType.numberWithOptions(
+                                    decimal: true,
+                                  ),
+                              decoration: InputDecoration(
+                                isDense: true,
+                                hintText: tr('Amount'),
+                              ),
+                            ),
+                    ),
+                  ],
+                ),
+              ),
+            if (total != null && legs == null) ...[
+              const SizedBox(height: 10),
+              _Hint(
+                text: tr(
+                  'Type what each account pays — the last one takes the '
+                  'rest of {0}.',
+                  [MoneyFormat.symbol(total!)],
+                ),
+              ),
+            ],
           ],
         ),
       ),
@@ -583,7 +1181,11 @@ class _Preview extends ConsumerWidget {
 }
 
 class _Hint extends StatelessWidget {
-  const _Hint({required this.text, this.icon = Icons.info_outline_rounded});
+  const _Hint({
+    required this.text,
+    this.icon = Icons.info_outline_rounded,
+    super.key,
+  });
 
   final String text;
   final IconData icon;
