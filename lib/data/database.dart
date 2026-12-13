@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart' show visibleForTesting;
 
 import '../core/budget_cycle.dart';
 import '../core/routing/bottom_nav_layout.dart';
+import '../core/routing/top_bar_buttons.dart';
 import '../core/connector/shared/shared_merge.dart';
 import '../core/connector/shared/shared_snapshot.dart';
 import '../core/country_features.dart';
@@ -289,7 +290,7 @@ class AppDatabase extends _$AppDatabase {
       );
 
   @override
-  int get schemaVersion => 110;
+  int get schemaVersion => 111;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -1014,6 +1015,10 @@ class AppDatabase extends _$AppDatabase {
       if (from < 110) {
         // Glass: Liquid Glass or Glassmorphism, and how glassy.
         await _addColumnIfMissing(m, settings, settings.glassStyle);
+      }
+      if (from < 111) {
+        // The top bar's own buttons (GitHub #248).
+        await _addColumnIfMissing(m, settings, settings.topBarButtons);
       }
     },
     beforeOpen: (details) async {
@@ -7760,6 +7765,22 @@ class AppDatabase extends _$AppDatabase {
   Future<void> resetFailedPasscodeAttempts() => update(
     settings,
   ).write(const SettingsCompanion(failedPasscodeAttempts: Value(0)));
+
+  /// The top bar's own buttons, left to right — ids from `TopBarButton`;
+  /// null puts back the built-in set. At most [kTopBarMaxButtons], each once.
+  Future<void> setTopBarButtons(List<String>? ids) async {
+    if (ids != null) {
+      final known = {for (final b in TopBarButton.values) b.name};
+      if (ids.length > kTopBarMaxButtons ||
+          ids.toSet().length != ids.length ||
+          !ids.every(known.contains)) {
+        throw ArgumentError(tr('Unknown top bar button.'));
+      }
+    }
+    await update(settings).write(
+      SettingsCompanion(topBarButtons: Value(ids?.join(','))),
+    );
+  }
 
   Future<void> setHideAmounts(bool value) =>
       update(settings).write(SettingsCompanion(hideAmounts: Value(value)));

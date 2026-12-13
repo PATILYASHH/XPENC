@@ -7,6 +7,7 @@ import '../../core/platform/platform_features.dart';
 import '../../core/widgets/app_surfaces.dart';
 import '../../core/widgets/beta_badge.dart';
 import '../../data/providers.dart';
+import 'top_bar_settings_screen.dart';
 
 /// Settings → Advanced Features: what still runs as a BETA — it works, but
 /// may change, so it lives here instead of in the everyday settings.
@@ -41,6 +42,24 @@ class AdvancedFeaturesScreen extends ConsumerWidget {
           AppCard(
             child: Column(
               children: [
+                AppListTile(
+                  key: const ValueKey('advanced-top-bar'),
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 4,
+                  ),
+                  leading: const AppIcon(Icons.web_asset_rounded),
+                  title: Text(
+                    tr('Customize top bar'),
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                  subtitle: Text(_topBarSubtitle(ref), style: muted),
+                  trailing: AppIcon(
+                    Icons.chevron_right_rounded,
+                    color: cs.onSurfaceVariant,
+                  ),
+                  onTap: () => context.push('/more/settings/advanced/top-bar'),
+                ),
                 if (PlatformFeatures.smsCapture)
                   AppListTile(
                     contentPadding: const EdgeInsets.symmetric(
@@ -73,6 +92,13 @@ class AdvancedFeaturesScreen extends ConsumerWidget {
         ],
       ),
     );
+  }
+
+  String _topBarSubtitle(WidgetRef ref) {
+    final picked = ref.watch(topBarButtonsProvider);
+    if (picked == null) return tr('Add a Lock button, search and more');
+    if (picked.isEmpty) return tr('No buttons');
+    return picked.map(TopBarSettingsScreen.label).join(' · ');
   }
 
   String _smsSubtitle(WidgetRef ref) {

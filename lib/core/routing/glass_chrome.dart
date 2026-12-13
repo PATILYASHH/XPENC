@@ -259,20 +259,16 @@ class _GlassTopBarState extends ConsumerState<_GlassTopBar>
     // on Persons — stays put across a switch to a tab that has it too; only
     // what changes dissolves. The search field gets the inbox's room while
     // it's up.
-    final trailing = index == 2
-        ? _TonalIconButton(
-            key: const ValueKey('settled'),
-            tooltip: tr('Settled'),
-            icon: const AppIcon(Icons.task_alt_rounded),
-            onPressed: () => _pushFromTop(context, '/persons/settled'),
-          )
-        : searching
+    // The person's own buttons (GitHub #248) — Inbox, until they pick.
+    final own = ref.watch(topBarButtonsProvider);
+    final trailing = searching
         ? const SizedBox.shrink(key: ValueKey('none'))
-        : _TonalIconButton(
-            key: const ValueKey('inbox'),
-            tooltip: tr('Review Inbox'),
-            icon: const AppIcon(Icons.inbox_outlined),
-            onPressed: () => _pushFromTop(context, '/inbox'),
+        : Row(
+            key: ValueKey(
+              'own:${index == 2}:${own?.map((b) => b.name).join(',')}',
+            ),
+            mainAxisSize: MainAxisSize.min,
+            children: _TopBar.ownButtons(context, ref, index),
           );
     WidgetsBinding.instance.addPostFrameCallback((_) => _measureActions());
     final actions = Row(
@@ -434,13 +430,16 @@ class _GlassTopBarState extends ConsumerState<_GlassTopBar>
                           key: _glassTopCapsule,
                           child: _GlassCapsuleScope(
                             child: Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 5),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 5,
+                              ),
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
                                   Flexible(
                                     child: SizedBox(
-                                      width: box.maxWidth * liquid.clamp(0.0, 1.0),
+                                      width:
+                                          box.maxWidth * liquid.clamp(0.0, 1.0),
                                       // Laid out at full width and uncovered as
                                       // the capsule stretches, so it never
                                       // reflows mid-spring.
@@ -497,16 +496,17 @@ class _GlassTopBarState extends ConsumerState<_GlassTopBar>
                             duration: const Duration(milliseconds: 280),
                             switchInCurve: Curves.easeOutCubic,
                             switchOutCurve: Curves.easeInCubic,
-                            transitionBuilder: (child, animation) => FadeTransition(
-                              opacity: animation,
-                              child: SlideTransition(
-                                position: Tween<Offset>(
-                                  begin: const Offset(0, 0.18),
-                                  end: Offset.zero,
-                                ).animate(animation),
-                                child: child,
-                              ),
-                            ),
+                            transitionBuilder: (child, animation) =>
+                                FadeTransition(
+                                  opacity: animation,
+                                  child: SlideTransition(
+                                    position: Tween<Offset>(
+                                      begin: const Offset(0, 0.18),
+                                      end: Offset.zero,
+                                    ).animate(animation),
+                                    child: child,
+                                  ),
+                                ),
                             // Both titles from the same left edge: the default
                             // centres the shorter one on the longer while they
                             // cross-fade, then it jumps left.
@@ -529,7 +529,10 @@ class _GlassTopBarState extends ConsumerState<_GlassTopBar>
                                   : FittedBox(
                                       fit: BoxFit.scaleDown,
                                       alignment: Alignment.centerLeft,
-                                      child: PinnedTotalTitle(total, style: style),
+                                      child: PinnedTotalTitle(
+                                        total,
+                                        style: style,
+                                      ),
                                     ),
                             ),
                           );

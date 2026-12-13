@@ -25,6 +25,7 @@ import '../../features/calculators/calculations_screen.dart';
 import '../../features/categories/archived_categories_screen.dart';
 import '../../features/tags/tag_detail_screen.dart';
 import '../../features/settings/advanced_features_screen.dart';
+import '../../features/settings/top_bar_settings_screen.dart';
 import '../../features/settings/country_settings_screen.dart';
 import '../../features/categories/categories_screen.dart';
 import '../../features/categories/category_detail_screen.dart';
@@ -339,6 +340,11 @@ final appRouter = GoRouter(
                           path: 'sms',
                           parentNavigatorKey: _rootKey,
                           builder: (_, _) => const SmsTrackingScreen(),
+                        ),
+                        GoRoute(
+                          path: 'top-bar',
+                          parentNavigatorKey: _rootKey,
+                          builder: (_, _) => const TopBarSettingsScreen(),
                         ),
                       ],
                     ),

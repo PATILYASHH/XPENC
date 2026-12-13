@@ -9,6 +9,7 @@ import '../core/money.dart';
 import '../core/notifications/notification_service.dart';
 import '../core/platform/platform_features.dart';
 import '../core/routing/quick_actions.dart';
+import '../core/routing/top_bar_buttons.dart';
 import '../core/security/unlock_method.dart';
 import '../core/theme/font_options.dart';
 import '../core/theme/glass.dart' show GlassFeel;
@@ -1610,6 +1611,18 @@ final dashboardAccountsStyleProvider = Provider<DashboardAccountsStyle>((ref) {
   return ref.watch(settingsProvider).valueOrNull?.dashboardAccountsStyle ??
       DashboardAccountsStyle.slider;
 });
+
+/// The top bar's own buttons, left to right (GitHub #248) — null while
+/// nothing was picked, which keeps the built-in set.
+final topBarButtonsProvider = Provider<List<TopBarButton>?>((ref) {
+  return parseTopBarButtons(
+    ref.watch(settingsProvider).valueOrNull?.topBarButtons,
+  );
+});
+
+/// Bumped to lock XPENC now — the top bar's Lock button (GitHub #248).
+/// `XpencApp` listens and shows the lock screen if an app lock is set.
+final lockNowSignalProvider = StateProvider<int>((ref) => 0);
 
 /// Whether every amount app-wide is masked — the top bar's eye icon. See
 /// `AmountVisibilityScope` in `money_text.dart`.

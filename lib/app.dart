@@ -511,6 +511,16 @@ class _XpencAppState extends ConsumerState<XpencApp>
           .updateMonthSummary(next.income, next.expense);
     });
 
+    // The top bar's Lock button (GitHub #248): the lock screen now, as if
+    // the timeout had run out — only when there's a lock to open it with.
+    ref.listen(lockNowSignalProvider, (_, _) {
+      final settings = ref.read(settingsProvider).valueOrNull;
+      if (_locked || settings == null || !hasUnlockCredential(settings)) {
+        return;
+      }
+      setState(() => _locked = true);
+    });
+
     // XPENC web's built-in Connector syncs while the app is open — once the
     // user has turned it on. Listened to, not watched: its every tick
     // shouldn't rebuild the app.

@@ -21,6 +21,8 @@ import '../widgets/motion.dart';
 import 'bottom_nav_layout.dart';
 import 'hold_menu_geometry.dart';
 import 'quick_actions.dart';
+import 'top_bar_buttons.dart';
+import '../security/unlock_method.dart';
 import '../../features/add_transaction/add_transaction_choice_sheet.dart';
 import '../../features/dashboard/month_picker_sheet.dart';
 import '../../features/dashboard/pinned_total.dart';
@@ -371,9 +373,7 @@ class AppShell extends ConsumerWidget {
           // (see `NavBarInset`).
           extendBody: glass || floating,
           // The page's corner holds a PC's ➕ and a tablet's whole rail.
-          floatingActionButton: desktop
-              ? const _DesktopAddButton()
-              : rail,
+          floatingActionButton: desktop ? const _DesktopAddButton() : rail,
           bottomNavigationBar: desktop || rail != null
               ? null
               : glass
@@ -644,6 +644,7 @@ class _AddButtonState extends ConsumerState<_AddButton> {
       );
     });
   }
+
   /// How far the finger has to move from where it went down before a
   /// direction counts. Kept small: the ➕ sits at the very bottom of the
   /// screen, so the three downward slots only have a few dozen pixels of
@@ -1777,8 +1778,7 @@ class _TopBar extends ConsumerWidget implements PreferredSizeWidget {
     // that's which money you're looking at, not the page's name.
     final brisk = AppMotion.isBrisk(context);
     final named =
-        !brisk ||
-        (currentIndex == 0 && ref.watch(focusedModeProvider) != null);
+        !brisk || (currentIndex == 0 && ref.watch(focusedModeProvider) != null);
     // On the Dashboard, once Total money has scrolled away under the bar,
     // its figure takes the title's place.
     final title = ValueListenableBuilder<Money?>(
@@ -1871,20 +1871,7 @@ class _TopBar extends ConsumerWidget implements PreferredSizeWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 ..._tabActions(context, ref, currentIndex),
-                // Persons has no use for the Review Inbox — Settled takes
-                // that trailing slot there instead.
-                if (currentIndex == 2)
-                  _TonalIconButton(
-                    tooltip: tr('Settled'),
-                    icon: const AppIcon(Icons.task_alt_rounded),
-                    onPressed: () => context.push('/persons/settled'),
-                  )
-                else
-                  _TonalIconButton(
-                    tooltip: tr('Review Inbox'),
-                    icon: const AppIcon(Icons.inbox_outlined),
-                    onPressed: () => context.push('/inbox'),
-                  ),
+                ...ownButtons(context, ref, currentIndex),
               ],
             ),
           ),
@@ -1893,6 +1880,109 @@ class _TopBar extends ConsumerWidget implements PreferredSizeWidget {
         ],
       ),
     );
+  }
+
+  /// The person's own buttons, after the tab's (GitHub #248) — until they
+  /// pick any, the built-in one: Review Inbox. On Persons, Inbox's place is
+  /// Settled's, as it always was.
+  static List<Widget> ownButtons(
+    BuildContext context,
+    WidgetRef ref,
+    int index,
+  ) {
+    final picked =
+        ref.watch(topBarButtonsProvider) ?? const [TopBarButton.inbox];
+    return [
+      for (var i = 0; i < picked.length; i++) ...[
+        if (i > 0) const SizedBox(width: 4),
+        _ownButton(context, ref, picked[i], index),
+      ],
+    ];
+  }
+
+  static Widget _ownButton(
+    BuildContext context,
+    WidgetRef ref,
+    TopBarButton button,
+    int index,
+  ) {
+    final key = ValueKey('top-bar-${button.name}');
+    switch (button) {
+      case TopBarButton.lock:
+        return _TonalIconButton(
+          key: key,
+          tooltip: tr('Lock now'),
+          icon: const AppIcon(Icons.lock_outline_rounded),
+          onPressed: () => lockNow(context, ref),
+        );
+      case TopBarButton.inbox:
+        if (index == 2) {
+          return _TonalIconButton(
+            key: const ValueKey('top-bar-settled'),
+            tooltip: tr('Settled'),
+            icon: const AppIcon(Icons.task_alt_rounded),
+            onPressed: () => _pushFromTop(context, '/persons/settled'),
+          );
+        }
+        return _TonalIconButton(
+          key: key,
+          tooltip: tr('Review Inbox'),
+          icon: const AppIcon(Icons.inbox_outlined),
+          onPressed: () => _pushFromTop(context, '/inbox'),
+        );
+      case TopBarButton.privacy:
+        final hidden = ref.watch(hideAmountsProvider);
+        return _TonalIconButton(
+          key: key,
+          tooltip: hidden ? tr('Show amounts') : tr('Hide amounts'),
+          icon: AppIcon(
+            hidden ? Icons.visibility_off_rounded : Icons.visibility_rounded,
+          ),
+          onPressed: () => ref.read(dbProvider).setHideAmounts(!hidden),
+        );
+      case TopBarButton.search:
+        return _TonalIconButton(
+          key: key,
+          tooltip: tr('Search'),
+          icon: const AppIcon(Icons.search_rounded),
+          onPressed: () => _pushFromTop(context, '/search'),
+        );
+      case TopBarButton.settings:
+        return _TonalIconButton(
+          key: key,
+          tooltip: tr('Settings'),
+          icon: const AppIcon(Icons.settings_outlined),
+          onPressed: () => _pushFromTop(context, '/more/settings'),
+        );
+      case TopBarButton.about:
+        return _TonalIconButton(
+          key: key,
+          tooltip: tr('About {0}', [AppInfo.name]),
+          icon: const BrandMark(size: 22),
+          onPressed: () => _pushFromTop(context, '/more/about'),
+        );
+    }
+  }
+
+  /// Locks XPENC now — or, with no app lock set, says where to set one.
+  static void lockNow(BuildContext context, WidgetRef ref) {
+    final settings = ref.read(settingsProvider).valueOrNull;
+    if (settings != null && hasUnlockCredential(settings)) {
+      HapticFeedback.mediumImpact();
+      ref.read(lockNowSignalProvider.notifier).state++;
+      return;
+    }
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(tr('Set an app lock first, in Settings ▸ Security.')),
+          action: SnackBarAction(
+            label: tr('Set up'),
+            onPressed: () => context.push('/more/settings/security'),
+          ),
+        ),
+      );
   }
 
   /// Whatever's specific to the active tab, Review Inbox appended after by
@@ -1904,12 +1994,12 @@ class _TopBar extends ConsumerWidget implements PreferredSizeWidget {
         return [
           const _DashboardMonthButton(),
           const SizedBox(width: 4),
-          _TonalIconButton(
-            tooltip: tr('About {0}', [AppInfo.name]),
-            icon: const BrandMark(size: 22),
-            onPressed: () => _pushFromTop(context, '/more/about'),
-          ),
-          const SizedBox(width: 4),
+          // The built-in bar's About — once the person picks their own
+          // buttons, About is one they can pick (or not).
+          if (ref.watch(topBarButtonsProvider) == null) ...[
+            _ownButton(context, ref, TopBarButton.about, index),
+            const SizedBox(width: 4),
+          ],
         ];
       case 1: // Transactions
         return const [_TransactionsBarActions(), SizedBox(width: 4)];

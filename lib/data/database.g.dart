@@ -12523,6 +12523,17 @@ class $SettingsTable extends Settings
         requiredDuringInsert: false,
         defaultValue: const Constant('image'),
       ).withConverter<ShareFormat>($SettingsTable.$convertershareFormat);
+  static const VerificationMeta _topBarButtonsMeta = const VerificationMeta(
+    'topBarButtons',
+  );
+  @override
+  late final GeneratedColumn<String> topBarButtons = GeneratedColumn<String>(
+    'top_bar_buttons',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -12617,6 +12628,7 @@ class $SettingsTable extends Settings
     activeModeId,
     showRunningBalance,
     shareFormat,
+    topBarButtons,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -13314,6 +13326,15 @@ class $SettingsTable extends Settings
         ),
       );
     }
+    if (data.containsKey('top_bar_buttons')) {
+      context.handle(
+        _topBarButtonsMeta,
+        topBarButtons.isAcceptableOrUnknown(
+          data['top_bar_buttons']!,
+          _topBarButtonsMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -13713,6 +13734,10 @@ class $SettingsTable extends Settings
           DriftSqlType.string,
           data['${effectivePrefix}share_format'],
         )!,
+      ),
+      topBarButtons: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}top_bar_buttons'],
       ),
     );
   }
@@ -14202,6 +14227,12 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
   /// What Share made last — the share screen opens on it (see
   /// [ShareFormat]).
   final ShareFormat shareFormat;
+
+  /// The top bar's own buttons, comma-joined ids left to right (see
+  /// `top_bar_buttons.dart`) — Settings ▸ Advanced Features ▸ Customize top
+  /// bar (GitHub #248). Null: the built-in set (About on the Dashboard,
+  /// Review Inbox everywhere).
+  final String? topBarButtons;
   const SettingRow({
     required this.id,
     required this.currencyCode,
@@ -14295,6 +14326,7 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
     this.activeModeId,
     required this.showRunningBalance,
     required this.shareFormat,
+    this.topBarButtons,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -14501,6 +14533,9 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
         $SettingsTable.$convertershareFormat.toSql(shareFormat),
       );
     }
+    if (!nullToAbsent || topBarButtons != null) {
+      map['top_bar_buttons'] = Variable<String>(topBarButtons);
+    }
     return map;
   }
 
@@ -14650,6 +14685,9 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
           : Value(activeModeId),
       showRunningBalance: Value(showRunningBalance),
       shareFormat: Value(shareFormat),
+      topBarButtons: topBarButtons == null && nullToAbsent
+          ? const Value.absent()
+          : Value(topBarButtons),
     );
   }
 
@@ -14820,6 +14858,7 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
       shareFormat: $SettingsTable.$convertershareFormat.fromJson(
         serializer.fromJson<String>(json['shareFormat']),
       ),
+      topBarButtons: serializer.fromJson<String?>(json['topBarButtons']),
     );
   }
   @override
@@ -14964,6 +15003,7 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
       'shareFormat': serializer.toJson<String>(
         $SettingsTable.$convertershareFormat.toJson(shareFormat),
       ),
+      'topBarButtons': serializer.toJson<String?>(topBarButtons),
     };
   }
 
@@ -15060,6 +15100,7 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
     Value<int?> activeModeId = const Value.absent(),
     bool? showRunningBalance,
     ShareFormat? shareFormat,
+    Value<String?> topBarButtons = const Value.absent(),
   }) => SettingRow(
     id: id ?? this.id,
     currencyCode: currencyCode ?? this.currencyCode,
@@ -15181,6 +15222,9 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
     activeModeId: activeModeId.present ? activeModeId.value : this.activeModeId,
     showRunningBalance: showRunningBalance ?? this.showRunningBalance,
     shareFormat: shareFormat ?? this.shareFormat,
+    topBarButtons: topBarButtons.present
+        ? topBarButtons.value
+        : this.topBarButtons,
   );
   SettingRow copyWithCompanion(SettingsCompanion data) {
     return SettingRow(
@@ -15438,6 +15482,9 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
       shareFormat: data.shareFormat.present
           ? data.shareFormat.value
           : this.shareFormat,
+      topBarButtons: data.topBarButtons.present
+          ? data.topBarButtons.value
+          : this.topBarButtons,
     );
   }
 
@@ -15539,7 +15586,8 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
           ..write('glassStyle: $glassStyle, ')
           ..write('activeModeId: $activeModeId, ')
           ..write('showRunningBalance: $showRunningBalance, ')
-          ..write('shareFormat: $shareFormat')
+          ..write('shareFormat: $shareFormat, ')
+          ..write('topBarButtons: $topBarButtons')
           ..write(')'))
         .toString();
   }
@@ -15638,6 +15686,7 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
     activeModeId,
     showRunningBalance,
     shareFormat,
+    topBarButtons,
   ]);
   @override
   bool operator ==(Object other) =>
@@ -15737,7 +15786,8 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
           other.glassStyle == this.glassStyle &&
           other.activeModeId == this.activeModeId &&
           other.showRunningBalance == this.showRunningBalance &&
-          other.shareFormat == this.shareFormat);
+          other.shareFormat == this.shareFormat &&
+          other.topBarButtons == this.topBarButtons);
 }
 
 class SettingsCompanion extends UpdateCompanion<SettingRow> {
@@ -15833,6 +15883,7 @@ class SettingsCompanion extends UpdateCompanion<SettingRow> {
   final Value<int?> activeModeId;
   final Value<bool> showRunningBalance;
   final Value<ShareFormat> shareFormat;
+  final Value<String?> topBarButtons;
   const SettingsCompanion({
     this.id = const Value.absent(),
     this.currencyCode = const Value.absent(),
@@ -15926,6 +15977,7 @@ class SettingsCompanion extends UpdateCompanion<SettingRow> {
     this.activeModeId = const Value.absent(),
     this.showRunningBalance = const Value.absent(),
     this.shareFormat = const Value.absent(),
+    this.topBarButtons = const Value.absent(),
   });
   SettingsCompanion.insert({
     this.id = const Value.absent(),
@@ -16020,6 +16072,7 @@ class SettingsCompanion extends UpdateCompanion<SettingRow> {
     this.activeModeId = const Value.absent(),
     this.showRunningBalance = const Value.absent(),
     this.shareFormat = const Value.absent(),
+    this.topBarButtons = const Value.absent(),
   });
   static Insertable<SettingRow> custom({
     Expression<int>? id,
@@ -16114,6 +16167,7 @@ class SettingsCompanion extends UpdateCompanion<SettingRow> {
     Expression<int>? activeModeId,
     Expression<bool>? showRunningBalance,
     Expression<String>? shareFormat,
+    Expression<String>? topBarButtons,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -16237,6 +16291,7 @@ class SettingsCompanion extends UpdateCompanion<SettingRow> {
       if (showRunningBalance != null)
         'show_running_balance': showRunningBalance,
       if (shareFormat != null) 'share_format': shareFormat,
+      if (topBarButtons != null) 'top_bar_buttons': topBarButtons,
     });
   }
 
@@ -16333,6 +16388,7 @@ class SettingsCompanion extends UpdateCompanion<SettingRow> {
     Value<int?>? activeModeId,
     Value<bool>? showRunningBalance,
     Value<ShareFormat>? shareFormat,
+    Value<String?>? topBarButtons,
   }) {
     return SettingsCompanion(
       id: id ?? this.id,
@@ -16443,6 +16499,7 @@ class SettingsCompanion extends UpdateCompanion<SettingRow> {
       activeModeId: activeModeId ?? this.activeModeId,
       showRunningBalance: showRunningBalance ?? this.showRunningBalance,
       shareFormat: shareFormat ?? this.shareFormat,
+      topBarButtons: topBarButtons ?? this.topBarButtons,
     );
   }
 
@@ -16789,6 +16846,9 @@ class SettingsCompanion extends UpdateCompanion<SettingRow> {
         $SettingsTable.$convertershareFormat.toSql(shareFormat.value),
       );
     }
+    if (topBarButtons.present) {
+      map['top_bar_buttons'] = Variable<String>(topBarButtons.value);
+    }
     return map;
   }
 
@@ -16890,7 +16950,8 @@ class SettingsCompanion extends UpdateCompanion<SettingRow> {
           ..write('glassStyle: $glassStyle, ')
           ..write('activeModeId: $activeModeId, ')
           ..write('showRunningBalance: $showRunningBalance, ')
-          ..write('shareFormat: $shareFormat')
+          ..write('shareFormat: $shareFormat, ')
+          ..write('topBarButtons: $topBarButtons')
           ..write(')'))
         .toString();
   }
@@ -45069,6 +45130,7 @@ typedef $$SettingsTableCreateCompanionBuilder =
       Value<int?> activeModeId,
       Value<bool> showRunningBalance,
       Value<ShareFormat> shareFormat,
+      Value<String?> topBarButtons,
     });
 typedef $$SettingsTableUpdateCompanionBuilder =
     SettingsCompanion Function({
@@ -45164,6 +45226,7 @@ typedef $$SettingsTableUpdateCompanionBuilder =
       Value<int?> activeModeId,
       Value<bool> showRunningBalance,
       Value<ShareFormat> shareFormat,
+      Value<String?> topBarButtons,
     });
 
 final class $$SettingsTableReferences
@@ -45677,6 +45740,11 @@ class $$SettingsTableFilterComposer
     builder: (column) => ColumnWithTypeConverterFilters(column),
   );
 
+  ColumnFilters<String> get topBarButtons => $composableBuilder(
+    column: $table.topBarButtons,
+    builder: (column) => ColumnFilters(column),
+  );
+
   $$AccountsTableFilterComposer get quickAddAccountId {
     final $$AccountsTableFilterComposer composer = $composerBuilder(
       composer: this,
@@ -46165,6 +46233,11 @@ class $$SettingsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get topBarButtons => $composableBuilder(
+    column: $table.topBarButtons,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$AccountsTableOrderingComposer get quickAddAccountId {
     final $$AccountsTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -46640,6 +46713,11 @@ class $$SettingsTableAnnotationComposer
         builder: (column) => column,
       );
 
+  GeneratedColumn<String> get topBarButtons => $composableBuilder(
+    column: $table.topBarButtons,
+    builder: (column) => column,
+  );
+
   $$AccountsTableAnnotationComposer get quickAddAccountId {
     final $$AccountsTableAnnotationComposer composer = $composerBuilder(
       composer: this,
@@ -46788,6 +46866,7 @@ class $$SettingsTableTableManager
                 Value<int?> activeModeId = const Value.absent(),
                 Value<bool> showRunningBalance = const Value.absent(),
                 Value<ShareFormat> shareFormat = const Value.absent(),
+                Value<String?> topBarButtons = const Value.absent(),
               }) => SettingsCompanion(
                 id: id,
                 currencyCode: currencyCode,
@@ -46881,6 +46960,7 @@ class $$SettingsTableTableManager
                 activeModeId: activeModeId,
                 showRunningBalance: showRunningBalance,
                 shareFormat: shareFormat,
+                topBarButtons: topBarButtons,
               ),
           createCompanionCallback:
               ({
@@ -46980,6 +47060,7 @@ class $$SettingsTableTableManager
                 Value<int?> activeModeId = const Value.absent(),
                 Value<bool> showRunningBalance = const Value.absent(),
                 Value<ShareFormat> shareFormat = const Value.absent(),
+                Value<String?> topBarButtons = const Value.absent(),
               }) => SettingsCompanion.insert(
                 id: id,
                 currencyCode: currencyCode,
@@ -47073,6 +47154,7 @@ class $$SettingsTableTableManager
                 activeModeId: activeModeId,
                 showRunningBalance: showRunningBalance,
                 shareFormat: shareFormat,
+                topBarButtons: topBarButtons,
               ),
           withReferenceMapper: (p0) => p0
               .map(

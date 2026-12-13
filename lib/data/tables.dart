@@ -1627,6 +1627,12 @@ class Settings extends Table {
   TextColumn get shareFormat =>
       textEnum<ShareFormat>().withDefault(const Constant('image'))();
 
+  /// The top bar's own buttons, comma-joined ids left to right (see
+  /// `top_bar_buttons.dart`) — Settings ▸ Advanced Features ▸ Customize top
+  /// bar (GitHub #248). Null: the built-in set (About on the Dashboard,
+  /// Review Inbox everywhere).
+  TextColumn get topBarButtons => text().nullable()();
+
   @override
   Set<Column> get primaryKey => {id};
 }
