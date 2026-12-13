@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Hold XPENC's icon: Money out / Money in, straight to Add (GitHub #254).
+     The same intent the Quick Add widget sends — the home_widget plugin's
+     LAUNCH action with a homewidget://add URI — so it lands in
+     HomeWidgetService, which opens /add; deep links stay off. -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="add_expense"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_money_out"
+        android:shortcutShortLabel="@string/shortcut_add_expense"
+        android:shortcutLongLabel="@string/shortcut_add_expense_long">
+        <intent
+            android:action="es.antonborri.home_widget.action.LAUNCH"
+            android:targetPackage="com.yash.xpenc"
+            android:targetClass="com.yash.xpenc.MainActivity"
+            android:data="homewidget://add?type=expense" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="add_income"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_money_in"
+        android:shortcutShortLabel="@string/shortcut_add_income"
+        android:shortcutLongLabel="@string/shortcut_add_income_long">
+        <intent
+            android:action="es.antonborri.home_widget.action.LAUNCH"
+            android:targetPackage="com.yash.xpenc"
+            android:targetClass="com.yash.xpenc.MainActivity"
+            android:data="homewidget://add?type=income" />
+    </shortcut>
+</shortcuts>

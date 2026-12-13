@@ -94,6 +94,10 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
+            <!-- Hold the app icon: Money out / Money in (GitHub #254). -->
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
             <!-- Lets the home_widget plugin route a widget tap back into the
                  app — see BalanceWidgetProvider and home_widget_service.dart. -->
             <intent-filter>

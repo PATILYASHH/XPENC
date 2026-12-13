@@ -23,4 +23,10 @@
     <string name="widget_month_income_label">Money in</string>
     <string name="widget_month_expense_label">Money out</string>
     <string name="widget_month_description">This month\'s money in and out totals, at a glance.</string>
+
+    <!-- App-icon shortcuts: hold XPENC's icon (GitHub #254). -->
+    <string name="shortcut_add_expense">Money out</string>
+    <string name="shortcut_add_expense_long">Add money out</string>
+    <string name="shortcut_add_income">Money in</string>
+    <string name="shortcut_add_income_long">Add money in</string>
 </resources>
