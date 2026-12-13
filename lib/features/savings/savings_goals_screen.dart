@@ -17,17 +17,7 @@ import '../../data/tables.dart';
 import '../../core/widgets/nav_bar_inset.dart';
 import '../../core/l10n/l10n.dart';
 import 'goal_interest.dart';
-
-const _presetColors = <int>[
-  0xFF16A34A,
-  0xFF2563EB,
-  0xFFDC2626,
-  0xFFA855F7,
-  0xFFF97316,
-  0xFF0EA5E9,
-  0xFF78716C,
-  0xFFEC4899,
-];
+import '../../core/widgets/color_swatch_picker.dart';
 
 const _iconKeys = <String>[
   'savings',
@@ -637,7 +627,7 @@ class _GoalEditorSheetState extends ConsumerState<_GoalEditorSheet> {
     _notesController = TextEditingController(
       text: existing?.detail.notes ?? '',
     );
-    _colorValue = existing?.account.colorValue ?? _presetColors.first;
+    _colorValue = existing?.account.colorValue ?? kSwatchColors.first;
     _iconKey = existing?.account.iconKey ?? _iconKeys.first;
     _targetDate = existing?.detail.targetDate;
     _categoryId = existing?.detail.categoryId;
@@ -961,10 +951,9 @@ class _GoalEditorSheetState extends ConsumerState<_GoalEditorSheet> {
             const SizedBox(height: 12),
             _fieldLabel(theme, tr('Colour')),
             const SizedBox(height: 12),
-            Wrap(
-              spacing: 14,
-              runSpacing: 14,
-              children: [for (final c in _presetColors) _colorDot(theme, c)],
+            ColorSwatchPicker(
+              selected: _colorValue,
+              onChanged: (c) => setState(() => _colorValue = c),
             ),
             const SizedBox(height: 24),
             _fieldLabel(theme, tr('Icon')),
@@ -998,28 +987,6 @@ class _GoalEditorSheetState extends ConsumerState<_GoalEditorSheet> {
         color: theme.colorScheme.onSurfaceVariant,
         fontWeight: FontWeight.w700,
         letterSpacing: 1.1,
-      ),
-    );
-  }
-
-  Widget _colorDot(ThemeData theme, int value) {
-    final selected = _colorValue == value;
-    return GestureDetector(
-      onTap: () => setState(() => _colorValue = value),
-      child: Container(
-        width: 40,
-        height: 40,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: Color(value),
-          shape: BoxShape.circle,
-          border: selected
-              ? Border.all(color: theme.colorScheme.onSurface, width: 2.5)
-              : null,
-        ),
-        child: selected
-            ? const AppIcon(Icons.check_rounded, color: Colors.white, size: 20)
-            : null,
       ),
     );
   }
@@ -1232,7 +1199,7 @@ class _LoanEditorSheetState extends ConsumerState<_LoanEditorSheet> {
         existing?.detail.startDate ??
         existing?.account.createdAt ??
         DateTime.now();
-    _colorValue = existing?.account.colorValue ?? _presetColors.first;
+    _colorValue = existing?.account.colorValue ?? kSwatchColors.first;
     _iconKey = existing?.account.iconKey ?? _iconKeys.first;
     _categoryId = existing?.detail.categoryId;
     _rateController.addListener(_onProjectionInputsChanged);
@@ -1656,10 +1623,9 @@ class _LoanEditorSheetState extends ConsumerState<_LoanEditorSheet> {
             const SizedBox(height: 16),
             _fieldLabel(theme, tr('Colour')),
             const SizedBox(height: 12),
-            Wrap(
-              spacing: 14,
-              runSpacing: 14,
-              children: [for (final c in _presetColors) _colorDot(theme, c)],
+            ColorSwatchPicker(
+              selected: _colorValue,
+              onChanged: (c) => setState(() => _colorValue = c),
             ),
             const SizedBox(height: 24),
             _fieldLabel(theme, tr('Icon')),
@@ -1771,28 +1737,6 @@ class _LoanEditorSheetState extends ConsumerState<_LoanEditorSheet> {
         color: theme.colorScheme.onSurfaceVariant,
         fontWeight: FontWeight.w700,
         letterSpacing: 1.1,
-      ),
-    );
-  }
-
-  Widget _colorDot(ThemeData theme, int value) {
-    final selected = _colorValue == value;
-    return GestureDetector(
-      onTap: () => setState(() => _colorValue = value),
-      child: Container(
-        width: 40,
-        height: 40,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: Color(value),
-          shape: BoxShape.circle,
-          border: selected
-              ? Border.all(color: theme.colorScheme.onSurface, width: 2.5)
-              : null,
-        ),
-        child: selected
-            ? const AppIcon(Icons.check_rounded, color: Colors.white, size: 20)
-            : null,
       ),
     );
   }

@@ -225,6 +225,12 @@ void main() {
       await tester.ensureVisible(find.byKey(const Key('tag-add-to-new')));
       await tester.tap(find.byKey(const Key('tag-add-to-new')));
       await tester.pump();
+      // The colour row grew (GitHub #237): scroll the sheet past it.
+      await tester.drag(
+        find.byType(SingleChildScrollView).last,
+        const Offset(0, -400),
+      );
+      await tester.pump();
       await tester.tap(find.widgetWithText(FilledButton, 'Save').last);
       await settle(tester);
 

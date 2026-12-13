@@ -15,19 +15,7 @@ import '../../data/tables.dart';
 import '../../core/widgets/nav_bar_inset.dart';
 import '../../core/l10n/l10n.dart';
 import '../tags/tags_screen.dart';
-
-/// Preset colours for a category. Plain ints — this is the category's own
-/// decorative colour, not a money-direction signal.
-const _presetColors = <int>[
-  0xFF16A34A,
-  0xFF2563EB,
-  0xFFDC2626,
-  0xFFA855F7,
-  0xFFF97316,
-  0xFF0EA5E9,
-  0xFF78716C,
-  0xFFEC4899,
-];
+import '../../core/widgets/color_swatch_picker.dart';
 
 /// Categories & Tags: money-out and money-in categories, and tags, as one
 /// page's three tabs — both are how a transaction gets sorted.
@@ -513,7 +501,7 @@ class _CategoryEditorSheetState extends ConsumerState<_CategoryEditorSheet> {
     super.initState();
     final existing = widget.existing;
     _nameController = TextEditingController(text: existing?.name ?? '');
-    _colorValue = existing?.colorValue ?? _presetColors.first;
+    _colorValue = existing?.colorValue ?? kSwatchColors.first;
     _iconKey = existing?.iconKey ?? AppIcons.allKeys.first;
     _parentId = existing?.parentId ?? widget.initialParentId;
     if (existing != null) {
@@ -655,10 +643,9 @@ class _CategoryEditorSheetState extends ConsumerState<_CategoryEditorSheet> {
             const SizedBox(height: 24),
             _fieldLabel(theme, tr('Colour')),
             const SizedBox(height: 12),
-            Wrap(
-              spacing: 14,
-              runSpacing: 14,
-              children: [for (final c in _presetColors) _colorDot(theme, c)],
+            ColorSwatchPicker(
+              selected: _colorValue,
+              onChanged: (c) => setState(() => _colorValue = c),
             ),
             const SizedBox(height: 24),
             _fieldLabel(theme, tr('Icon')),
@@ -828,28 +815,6 @@ class _CategoryEditorSheetState extends ConsumerState<_CategoryEditorSheet> {
         color: theme.colorScheme.onSurfaceVariant,
         fontWeight: FontWeight.w700,
         letterSpacing: 1.1,
-      ),
-    );
-  }
-
-  Widget _colorDot(ThemeData theme, int value) {
-    final selected = _colorValue == value;
-    return GestureDetector(
-      onTap: () => setState(() => _colorValue = value),
-      child: Container(
-        width: 40,
-        height: 40,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: Color(value),
-          shape: BoxShape.circle,
-          border: selected
-              ? Border.all(color: theme.colorScheme.onSurface, width: 2.5)
-              : null,
-        ),
-        child: selected
-            ? const AppIcon(Icons.check_rounded, color: Colors.white, size: 20)
-            : null,
       ),
     );
   }

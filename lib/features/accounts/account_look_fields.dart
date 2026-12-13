@@ -2,25 +2,16 @@ import 'package:flutter/material.dart';
 
 import '../../core/app_icons.dart';
 import '../../core/widgets/app_surfaces.dart';
+import '../../core/widgets/color_swatch_picker.dart';
 import '../../core/widgets/icon_picker_sheet.dart';
 import '../../core/l10n/l10n.dart';
 
-/// Preset colours for an account. Plain ints — colour here is decorative,
-/// not a money-direction signal.
-const accountPresetColors = <int>[
-  0xFF16A34A,
-  0xFF2563EB,
-  0xFFDC2626,
-  0xFFA855F7,
-  0xFFF97316,
-  0xFF0EA5E9,
-  0xFF78716C,
-  0xFFEC4899,
-];
+/// Preset colours for an account — the shared ones (GitHub #237).
+const accountPresetColors = kSwatchColors;
 
-/// The row of colour dots shared by the Add and Edit account sheets. A
-/// [selected] colour outside the presets (an account from an older version)
-/// leads the row, so editing never silently swaps it for a preset.
+/// The colour dots shared by the Add and Edit account sheets (and a mode's
+/// wallet): the shared [ColorSwatchPicker], with ＋ for a colour of one's
+/// own.
 class AccountColorPicker extends StatelessWidget {
   const AccountColorPicker({
     required this.selected,
@@ -32,39 +23,8 @@ class AccountColorPicker extends StatelessWidget {
   final ValueChanged<int> onChanged;
 
   @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Wrap(
-      spacing: 14,
-      runSpacing: 14,
-      children: [
-        if (!accountPresetColors.contains(selected)) _dot(theme, selected),
-        for (final c in accountPresetColors) _dot(theme, c),
-      ],
-    );
-  }
-
-  Widget _dot(ThemeData theme, int value) {
-    final isSelected = selected == value;
-    return GestureDetector(
-      onTap: () => onChanged(value),
-      child: Container(
-        width: 40,
-        height: 40,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: Color(value),
-          shape: BoxShape.circle,
-          border: isSelected
-              ? Border.all(color: theme.colorScheme.onSurface, width: 2.5)
-              : null,
-        ),
-        child: isSelected
-            ? const AppIcon(Icons.check_rounded, color: Colors.white, size: 20)
-            : null,
-      ),
-    );
-  }
+  Widget build(BuildContext context) =>
+      ColorSwatchPicker(selected: selected, onChanged: onChanged);
 }
 
 /// A single tile showing the chosen icon; tapping it opens the searchable

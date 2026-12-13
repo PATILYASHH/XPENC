@@ -11,19 +11,7 @@ import '../../data/database.dart';
 import '../../data/providers.dart';
 import '../../core/widgets/nav_bar_inset.dart';
 import '../../core/l10n/l10n.dart';
-
-/// Preset colours for a tag. Plain ints — this is the tag's own decorative
-/// colour, not a money-direction signal.
-const _presetColors = <int>[
-  0xFF16A34A,
-  0xFF2563EB,
-  0xFFDC2626,
-  0xFFA855F7,
-  0xFFF97316,
-  0xFF0EA5E9,
-  0xFF78716C,
-  0xFFEC4899,
-];
+import '../../core/widgets/color_swatch_picker.dart';
 
 /// Manage tags: short labels that can be pinned to any number of
 /// transactions, cutting across category and account. Unlike a category, a
@@ -277,7 +265,7 @@ class _TagEditorSheetState extends ConsumerState<_TagEditorSheet> {
     super.initState();
     _nameController = TextEditingController(text: widget.existing?.name ?? '')
       ..addListener(() => setState(() {}));
-    _colorValue = widget.existing?.colorValue ?? _presetColors.first;
+    _colorValue = widget.existing?.colorValue ?? kSwatchColors.first;
     _addToNew = widget.existing?.addToNew ?? false;
   }
 
@@ -399,10 +387,9 @@ class _TagEditorSheetState extends ConsumerState<_TagEditorSheet> {
               ),
             ),
             const SizedBox(height: 12),
-            Wrap(
-              spacing: 14,
-              runSpacing: 14,
-              children: [for (final c in _presetColors) _colorDot(theme, c)],
+            ColorSwatchPicker(
+              selected: _colorValue,
+              onChanged: (c) => setState(() => _colorValue = c),
             ),
             if (!_isModeTag) ...[
               const SizedBox(height: 12),
@@ -496,25 +483,4 @@ class _TagEditorSheetState extends ConsumerState<_TagEditorSheet> {
     );
   }
 
-  Widget _colorDot(ThemeData theme, int value) {
-    final selected = _colorValue == value;
-    return GestureDetector(
-      onTap: () => setState(() => _colorValue = value),
-      child: Container(
-        width: 40,
-        height: 40,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: Color(value),
-          shape: BoxShape.circle,
-          border: selected
-              ? Border.all(color: theme.colorScheme.onSurface, width: 2.5)
-              : null,
-        ),
-        child: selected
-            ? const AppIcon(Icons.check_rounded, color: Colors.white, size: 20)
-            : null,
-      ),
-    );
-  }
 }

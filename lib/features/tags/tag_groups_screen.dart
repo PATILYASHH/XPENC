@@ -8,19 +8,7 @@ import '../../data/database.dart';
 import '../../data/providers.dart';
 import '../../core/widgets/nav_bar_inset.dart';
 import '../../core/l10n/l10n.dart';
-
-/// Preset colours for a group. Same palette as a plain tag's — this is
-/// decorative only, not a money-direction signal.
-const _presetColors = <int>[
-  0xFF16A34A,
-  0xFF2563EB,
-  0xFFDC2626,
-  0xFFA855F7,
-  0xFFF97316,
-  0xFF0EA5E9,
-  0xFF78716C,
-  0xFFEC4899,
-];
+import '../../core/widgets/color_swatch_picker.dart';
 
 /// Manage tag groups: named bundles of [Tags] (e.g. "Work trip" = Travel +
 /// Meals + Client) picked as one unit from [TagPickerSheet] instead of
@@ -245,7 +233,7 @@ class _GroupEditorSheetState extends ConsumerState<_GroupEditorSheet> {
   void initState() {
     super.initState();
     _nameController = TextEditingController(text: widget.existing?.name ?? '');
-    _colorValue = widget.existing?.colorValue ?? _presetColors.first;
+    _colorValue = widget.existing?.colorValue ?? kSwatchColors.first;
     if (_isEdit) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _loadTags());
     } else {
@@ -358,11 +346,10 @@ class _GroupEditorSheetState extends ConsumerState<_GroupEditorSheet> {
                 ),
               ),
               const SizedBox(height: 12),
-              Wrap(
-                spacing: 14,
-                runSpacing: 14,
-                children: [for (final c in _presetColors) _colorDot(theme, c)],
-              ),
+              ColorSwatchPicker(
+              selected: _colorValue,
+              onChanged: (c) => setState(() => _colorValue = c),
+            ),
               const SizedBox(height: 20),
               Text(
                 'TAGS',
@@ -439,25 +426,4 @@ class _GroupEditorSheetState extends ConsumerState<_GroupEditorSheet> {
     );
   }
 
-  Widget _colorDot(ThemeData theme, int value) {
-    final selected = _colorValue == value;
-    return GestureDetector(
-      onTap: () => setState(() => _colorValue = value),
-      child: Container(
-        width: 40,
-        height: 40,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: Color(value),
-          shape: BoxShape.circle,
-          border: selected
-              ? Border.all(color: theme.colorScheme.onSurface, width: 2.5)
-              : null,
-        ),
-        child: selected
-            ? const AppIcon(Icons.check_rounded, color: Colors.white, size: 20)
-            : null,
-      ),
-    );
-  }
 }
