@@ -537,7 +537,7 @@ class ModeTxRow extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final categories = ref.watch(categoryMapProvider);
-    final accounts = ref.watch(accountMapProvider);
+    final accounts = ref.watch(allAccountMapProvider);
     final persons = ref.watch(allPersonsByIdProvider);
     final category = tx.categoryId == null ? null : categories[tx.categoryId];
     final isTransfer = tx.type == TxType.transfer;

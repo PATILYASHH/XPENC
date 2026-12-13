@@ -30,7 +30,7 @@ class SavingsGoalDetailScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final progress = ref.watch(goalProgressProvider(goalId));
     final txAsync = ref.watch(accountTransactionsProvider(goalId));
-    final accountMap = ref.watch(accountMapProvider);
+    final accountMap = ref.watch(allAccountMapProvider);
     final categoryMap = ref.watch(categoryMapProvider);
 
     if (progress == null) {

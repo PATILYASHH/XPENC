@@ -210,7 +210,7 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
     final theme = Theme.of(context);
     final txAsync = ref.watch(allTransactionsProvider);
     final categoryMap = ref.watch(categoryMapProvider);
-    final accountMap = ref.watch(accountMapProvider);
+    final accountMap = ref.watch(allAccountMapProvider);
     final personMap = ref.watch(personMapProvider);
     final tagsByTx = ref.watch(transactionTagsByTxProvider);
     final splitsByTx = ref.watch(transactionSplitsByTxProvider);

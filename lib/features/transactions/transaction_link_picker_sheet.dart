@@ -44,7 +44,7 @@ class _TransactionLinkPickerSheetState
     final theme = Theme.of(context);
     final txnsAsync = ref.watch(allTransactionsProvider);
     final categoryMap = ref.watch(categoryMapProvider);
-    final accountMap = ref.watch(accountMapProvider);
+    final accountMap = ref.watch(allAccountMapProvider);
 
     return ConstrainedBox(
       constraints: BoxConstraints(

@@ -199,7 +199,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
     // A focused mode's sandbox, or everything.
     final txAsync = ref.watch(viewTransactionsProvider);
     final categoryMap = ref.watch(categoryMapProvider);
-    final accountMap = ref.watch(accountMapProvider);
+    final accountMap = ref.watch(allAccountMapProvider);
     final openReminders = ref.watch(openRemindersProvider);
     final recurringRules =
         ref.watch(recurringRulesProvider).valueOrNull ?? const [];

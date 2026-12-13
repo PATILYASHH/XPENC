@@ -88,7 +88,7 @@ class _AccountDetailView extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final accountMap = ref.watch(accountMapProvider);
+    final accountMap = ref.watch(allAccountMapProvider);
     final categoryMap = ref.watch(categoryMapProvider);
     final txAsync = ref.watch(accountTransactionsProvider(account.id));
 

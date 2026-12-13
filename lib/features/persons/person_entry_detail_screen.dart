@@ -156,7 +156,7 @@ class _EntryView extends ConsumerWidget {
 
     final account = entry.accountId == null
         ? null
-        : ref.watch(accountMapProvider)[entry.accountId]?.name;
+        : ref.watch(allAccountMapProvider)[entry.accountId]?.name;
     final category = isRepayment
         ? ref.watch(categoryMapProvider)[entry.categoryId]?.name
         : null;

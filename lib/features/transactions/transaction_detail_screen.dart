@@ -163,7 +163,7 @@ class _TransactionView extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final categoryMap = ref.watch(categoryMapProvider);
-    final accountMap = ref.watch(accountMapProvider);
+    final accountMap = ref.watch(allAccountMapProvider);
     final recurringRuleMap = ref.watch(recurringRuleMapProvider);
     final tags =
         ref.watch(transactionTagsByTxProvider)[transaction.id] ?? const [];
@@ -466,7 +466,7 @@ class _PaymentGroupBanner extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final legsAsync = ref.watch(paymentGroupLegsProvider(transaction.id));
-    final accountMap = ref.watch(accountMapProvider);
+    final accountMap = ref.watch(allAccountMapProvider);
 
     return legsAsync.when(
       loading: () => const SizedBox.shrink(),

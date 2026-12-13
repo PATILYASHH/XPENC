@@ -2568,7 +2568,7 @@ class _RecentSection extends ConsumerWidget {
         ? ref.watch(allTransactionsProvider)
         : ref.watch(recentTransactionsProvider);
     final cats = ref.watch(categoryMapProvider);
-    final accounts = ref.watch(accountMapProvider);
+    final accounts = ref.watch(allAccountMapProvider);
     final persons = ref.watch(personMapProvider);
     final splitsByTx = ref.watch(transactionSplitsByTxProvider);
 

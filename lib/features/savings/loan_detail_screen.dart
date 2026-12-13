@@ -31,7 +31,7 @@ class LoanDetailScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final loan = ref.watch(loanProgressProvider(accountId));
     final txAsync = ref.watch(accountTransactionsProvider(accountId));
-    final accountMap = ref.watch(accountMapProvider);
+    final accountMap = ref.watch(allAccountMapProvider);
     final categoryMap = ref.watch(categoryMapProvider);
 
     if (loan == null) {

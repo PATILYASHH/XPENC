@@ -53,7 +53,7 @@ class _TagDetailScreenState extends ConsumerState<TagDetailScreen>
         if (tagsByTx[t.id]?.any((g) => g.id == tag.id) ?? false) t,
     ]..sort((a, b) => b.date.compareTo(a.date));
     final categories = ref.watch(categoryMapProvider);
-    final accounts = ref.watch(accountMapProvider);
+    final accounts = ref.watch(allAccountMapProvider);
 
     var moneyIn = const Money.zero();
     var moneyOut = const Money.zero();

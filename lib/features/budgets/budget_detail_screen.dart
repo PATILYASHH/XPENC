@@ -49,7 +49,7 @@ class BudgetDetailScreen extends ConsumerWidget {
         ? ref.watch(categoryFundingStateProvider(categoryId))
         : null;
     final txs = ref.watch(categoryTransactionsProvider(categoryId));
-    final accounts = ref.watch(accountMapProvider);
+    final accounts = ref.watch(allAccountMapProvider);
 
     return Scaffold(
       appBar: AppTopBar(

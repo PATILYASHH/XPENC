@@ -154,6 +154,19 @@ final accountMapProvider = Provider<Map<int, AccountRow>>((ref) {
   return {for (final a in accounts) a.id: a};
 });
 
+/// Every account by id, archived ones included — for showing transactions
+/// already logged (GitHub #252: archiving an account must not blank its name
+/// on past entries). Pickers, totals and lists of live accounts keep using
+/// [accountMapProvider], which leaves archived accounts out on purpose.
+final allAccountMapProvider = Provider<Map<int, AccountRow>>((ref) {
+  final archived = ref.watch(archivedAccountsProvider).valueOrNull ?? const [];
+  final active = ref.watch(accountsProvider).valueOrNull ?? const [];
+  return {
+    for (final a in archived) a.id: a,
+    for (final a in active) a.id: a,
+  };
+});
+
 // ── Transactions ────────────────────────────────────────────────────────────
 
 final recentTransactionsProvider = StreamProvider<List<TransactionRow>>(

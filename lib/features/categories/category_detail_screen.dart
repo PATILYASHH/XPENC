@@ -84,7 +84,7 @@ class _CategoryDetailScreenState extends ConsumerState<CategoryDetailScreen>
     final lines = (_range == CategoryRange.thisMonth && month != null)
         ? ref.watch(categoryMonthLinesProvider((widget.categoryId, month)))
         : ref.watch(categoryLinesProvider((widget.categoryId, _range)));
-    final accounts = ref.watch(accountMapProvider);
+    final accounts = ref.watch(allAccountMapProvider);
     final isIncome = category.kind == CategoryKind.income;
     var total = const Money.zero();
     final bySub = <int, Money>{};

@@ -86,7 +86,7 @@ class PersonDetailScreen extends ConsumerWidget {
                     if (e.modeId == mode.id) e,
                 ],
               );
-    final accountMap = ref.watch(accountMapProvider);
+    final accountMap = ref.watch(allAccountMapProvider);
 
     return Scaffold(
       body: CustomScrollView(

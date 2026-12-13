@@ -75,6 +75,8 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen> {
   Widget _results(BuildContext context, List<String> terms) {
     final categoryMap = ref.watch(categoryMapProvider);
     final accountMap = ref.watch(accountMapProvider);
+    // Archived accounts still name the transactions logged to them (#252).
+    final allAccounts = ref.watch(allAccountMapProvider);
     final txns = ref.watch(allTransactionsProvider).valueOrNull ?? const [];
 
     final pages = searchPages(
@@ -84,7 +86,7 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen> {
       _query,
       txns,
       categories: categoryMap,
-      accounts: accountMap,
+      accounts: allAccounts,
     );
     final accounts = rankByName(
       accountMap.values.where((a) => matchesAll(terms, [a.name, a.bankName])),
@@ -150,7 +152,7 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen> {
         (t) => _TxTile(
           tx: t,
           category: t.categoryId == null ? null : categoryMap[t.categoryId],
-          account: accountMap[t.accountId],
+          account: allAccounts[t.accountId],
         ),
       ),
     ];
