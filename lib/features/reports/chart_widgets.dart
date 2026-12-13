@@ -33,8 +33,9 @@ class _NoData extends StatelessWidget {
       child: Center(
         child: Tr(
           'No data yet',
-          style: theme.textTheme.bodyMedium
-              ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+          style: theme.textTheme.bodyMedium?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
         ),
       ),
     );
@@ -68,8 +69,10 @@ class CategoryPieChart extends StatefulWidget {
   final List<({String label, Money value, Color color, int? id})> slices;
   final bool showLegend;
 
-  /// Tapping a legend chip whose slice carries a non-null id calls this with
-  /// that id. Left null (the default) makes the legend non-interactive.
+  /// Opening a slice that carries a non-null id calls this with that id:
+  /// its legend chip, or the wedge itself — the first tap names it in the
+  /// centre, a second tap on it (or on that centre label) opens it
+  /// (GitHub #255). Left null (the default), nothing opens.
   final ValueChanged<int>? onSliceTap;
 
   @override
@@ -151,6 +154,23 @@ class _CategoryPieChartState extends State<CategoryPieChart> {
     if (index != _touchedIndex) setState(() => _touchedIndex = index);
   }
 
+  /// A tap at [index] (-1: the hole or outside): the picked wedge again, or
+  /// the hole while one is picked, opens it; anything else picks.
+  void _tap(int index, Offset local, Size size, List<int?> ids) {
+    final open = widget.onSliceTap;
+    final picked = _touchedIndex >= 0 && _touchedIndex < ids.length
+        ? ids[_touchedIndex]
+        : null;
+    final inHole = (local - size.center(Offset.zero)).distance < _holeRadius;
+    if (open != null &&
+        picked != null &&
+        (index == _touchedIndex || (index == -1 && inHole))) {
+      open(picked);
+      return;
+    }
+    _touch(index);
+  }
+
   @override
   Widget build(BuildContext context) {
     final positive = widget.slices.where((s) => s.value.isPositive).toList()
@@ -171,6 +191,7 @@ class _CategoryPieChartState extends State<CategoryPieChart> {
     }
     final total = data.fold<int>(0, (sum, d) => sum + d.value.paise);
     final paise = [for (final d in data) d.value.paise];
+    final ids = [for (final d in data) d.id];
 
     final touched = _touchedIndex >= 0 && _touchedIndex < data.length
         ? data[_touchedIndex]
@@ -205,8 +226,12 @@ class _CategoryPieChartState extends State<CategoryPieChart> {
                   // where the finger actually lifted.
                   child: GestureDetector(
                     behavior: HitTestBehavior.opaque,
-                    onTapUp: (d) =>
-                        _touch(_indexAt(d.localPosition, size, paise)),
+                    onTapUp: (d) => _tap(
+                      _indexAt(d.localPosition, size, paise),
+                      d.localPosition,
+                      size,
+                      ids,
+                    ),
                     child: Stack(
                       alignment: Alignment.center,
                       children: [
@@ -233,7 +258,14 @@ class _CategoryPieChartState extends State<CategoryPieChart> {
                           ),
                         ),
                         if (touched != null)
-                          IgnorePointer(child: _CenterLabel(slice: touched)),
+                          IgnorePointer(
+                            child: _CenterLabel(
+                              slice: touched,
+                              opens:
+                                  widget.onSliceTap != null &&
+                                  touched.id != null,
+                            ),
+                          ),
                       ],
                     ),
                   ),
@@ -251,7 +283,9 @@ class _CategoryPieChartState extends State<CategoryPieChart> {
                 for (final s in data)
                   _LegendChip(
                     slice: s,
-                    percentOfTotal: total == 0 ? null : s.value.paise / total * 100,
+                    percentOfTotal: total == 0
+                        ? null
+                        : s.value.paise / total * 100,
                     onTap: (widget.onSliceTap == null || s.id == null)
                         ? null
                         : () => widget.onSliceTap!(s.id!),
@@ -267,9 +301,12 @@ class _CategoryPieChartState extends State<CategoryPieChart> {
 
 /// The touched/hovered wedge's name and amount, centred in the donut hole.
 class _CenterLabel extends StatelessWidget {
-  const _CenterLabel({required this.slice});
+  const _CenterLabel({required this.slice, this.opens = false});
 
   final ({String label, Money value, Color color, int? id}) slice;
+
+  /// Says a tap opens it (GitHub #255).
+  final bool opens;
 
   @override
   Widget build(BuildContext context) {
@@ -298,6 +335,18 @@ class _CenterLabel extends StatelessWidget {
               fontFeatures: kTabularFigures,
             ),
           ),
+          if (opens)
+            Text(
+              tr('Tap to open'),
+              key: const ValueKey('pie-open-hint'),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: theme.colorScheme.primary,
+                fontSize: 10,
+              ),
+            ),
         ],
       ),
     );
@@ -329,7 +378,10 @@ class _LegendChip extends StatelessWidget {
             child: Container(
               width: 10,
               height: 10,
-              decoration: BoxDecoration(color: slice.color, shape: BoxShape.circle),
+              decoration: BoxDecoration(
+                color: slice.color,
+                shape: BoxShape.circle,
+              ),
             ),
           ),
           const SizedBox(width: 6),
@@ -365,7 +417,11 @@ class _LegendChip extends StatelessWidget {
     );
 
     if (onTap == null) return chip;
-    return InkWell(borderRadius: BorderRadius.circular(8), onTap: onTap, child: chip);
+    return InkWell(
+      borderRadius: BorderRadius.circular(8),
+      onTap: onTap,
+      child: chip,
+    );
   }
 }
 
@@ -389,7 +445,13 @@ class BudgetRadialChart extends StatefulWidget {
   /// funded/underfunded. The overspent hazard-stripe + red ring stays
   /// keyed off [spent]/[budget] regardless, so it still overlays either way.
   final List<
-    ({String label, Money budget, Money spent, Color color, Color? fundingColor})
+    ({
+      String label,
+      Money budget,
+      Money spent,
+      Color color,
+      Color? fundingColor,
+    })
   >
   slices;
 
@@ -618,7 +680,8 @@ class _BudgetSectorPainter extends CustomPainter {
     ..close();
 
   @override
-  bool shouldRepaint(_BudgetSectorPainter old) => !identical(old.slices, slices);
+  bool shouldRepaint(_BudgetSectorPainter old) =>
+      !identical(old.slices, slices);
 }
 
 /// The touched/hovered wedge's name and spent/budget, centred on the chart.
@@ -734,8 +797,9 @@ class IncomeExpenseBarChart extends StatelessWidget {
                     meta: meta,
                     child: Text(
                       DateFormat('MMM').format(months[i].month),
-                      style: theme.textTheme.bodySmall
-                          ?.copyWith(color: cs.onSurfaceVariant),
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: cs.onSurfaceVariant,
+                      ),
                     ),
                   );
                 },
@@ -785,15 +849,17 @@ class IncomeExpenseBarChart extends StatelessWidget {
                     toY: months[i].income.paise / 100,
                     color: AppColors.income,
                     width: 8,
-                    borderRadius:
-                        const BorderRadius.vertical(top: Radius.circular(4)),
+                    borderRadius: const BorderRadius.vertical(
+                      top: Radius.circular(4),
+                    ),
                   ),
                   BarChartRodData(
                     toY: months[i].expense.paise / 100,
                     color: AppColors.expense,
                     width: 8,
-                    borderRadius:
-                        const BorderRadius.vertical(top: Radius.circular(4)),
+                    borderRadius: const BorderRadius.vertical(
+                      top: Radius.circular(4),
+                    ),
                   ),
                 ],
               ),
@@ -867,8 +933,9 @@ class NetWorthLineChart extends StatelessWidget {
                     meta: meta,
                     child: Text(
                       DateFormat('MMM').format(points[i].month),
-                      style: theme.textTheme.bodySmall
-                          ?.copyWith(color: cs.onSurfaceVariant),
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: cs.onSurfaceVariant,
+                      ),
                     ),
                   );
                 },
@@ -965,8 +1032,9 @@ class StatTile extends StatelessWidget {
                 sub!,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.bodySmall
-                    ?.copyWith(color: cs.onSurfaceVariant),
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: cs.onSurfaceVariant,
+                ),
               ),
             ],
           ],

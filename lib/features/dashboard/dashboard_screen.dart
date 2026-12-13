@@ -1834,7 +1834,10 @@ class _DuesOwesRow extends StatelessWidget {
               Icons.south_west_rounded,
             ),
           ),
-          const SizedBox(height: 40, child: VerticalDivider(width: 1, thickness: 1)),
+          const SizedBox(
+            height: 40,
+            child: VerticalDivider(width: 1, thickness: 1),
+          ),
           Expanded(
             child: _column(
               theme,
@@ -2396,6 +2399,15 @@ class _SpendByCategorySection extends ConsumerWidget {
                             showLegend: false,
                             foldTail: false,
                             slices: slices,
+                            // Same place its row opens (GitHub #255).
+                            onSliceTap: (id) => context.push(
+                              id < 0
+                                  ? '/mode/${-id}'
+                                  : categoryRoute(
+                                      id,
+                                      month: ref.read(selectedMonthProvider),
+                                    ),
+                            ),
                           ),
                         ),
                       // Every category's exact total for the month, not just
@@ -2404,11 +2416,7 @@ class _SpendByCategorySection extends ConsumerWidget {
                           in (show == 'chart' ? const <_SpendRow>[] : listed)
                               .indexed) ...[
                         if (i > 0 || show != 'list')
-                          Divider(
-                            height: 1,
-                            indent: 64,
-                            endIndent: 16,
-                          ),
+                          Divider(height: 1, indent: 64, endIndent: 16),
                         _SpendCategoryTile(
                           row: r,
                           total: total,
@@ -2894,12 +2902,7 @@ class _CardSection extends StatelessWidget {
               child: Column(
                 children: [
                   for (var i = 0; i < children.length; i++) ...[
-                    if (i > 0)
-                      Divider(
-                        height: 1,
-                        indent: 16,
-                        endIndent: 16,
-                      ),
+                    if (i > 0) Divider(height: 1, indent: 16, endIndent: 16),
                     children[i],
                   ],
                 ],

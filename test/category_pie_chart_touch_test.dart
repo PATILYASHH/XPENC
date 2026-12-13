@@ -15,20 +15,24 @@ const _slices = <({String label, Money value, Color color, int? id})>[
   (label: 'Bus', value: Money(40000), color: Colors.green, id: 4),
 ];
 
-Future<void> _pump(WidgetTester tester) async {
+Future<void> _pump(WidgetTester tester, {ValueChanged<int>? onOpen}) async {
   await tester.pumpWidget(
     MaterialApp(
       home: Scaffold(
         // The Dashboard puts the donut inside a vertical scroll view, whose
         // drag recognizer competes for every touch on the chart.
         body: ListView(
-          children: const [
-            SizedBox(height: 120),
+          children: [
+            const SizedBox(height: 120),
             Padding(
-              padding: EdgeInsets.symmetric(horizontal: 20),
-              child: CategoryPieChart(showLegend: false, slices: _slices),
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: CategoryPieChart(
+                showLegend: false,
+                slices: _slices,
+                onSliceTap: onOpen,
+              ),
             ),
-            SizedBox(height: 1200),
+            const SizedBox(height: 1200),
           ],
         ),
       ),
@@ -154,5 +158,42 @@ void main() {
     await tester.dragFrom(_pointIn(tester, 0), const Offset(0, -200));
     await tester.pumpAndSettle();
     expect(find.text('Rent'), findsNothing);
+  });
+
+  // GitHub #255: a wedge opens its category — on a second tap, so the first
+  // still just names it (#192), or on a tap on its name in the centre.
+  testWidgets('a picked wedge opens on a second tap, or from the centre', (
+    tester,
+  ) async {
+    final opened = <int>[];
+    await _pump(tester, onOpen: opened.add);
+
+    await tester.tapAt(_pointIn(tester, 1));
+    await tester.pumpAndSettle();
+    expect(find.text('Food'), findsOneWidget);
+    expect(find.text('Tap to open'), findsOneWidget);
+    expect(opened, isEmpty);
+
+    await tester.tapAt(_pointIn(tester, 1));
+    await tester.pumpAndSettle();
+    expect(opened, [2]);
+
+    // Another wedge is picked first, not opened.
+    await tester.tapAt(_pointIn(tester, 0));
+    await tester.pumpAndSettle();
+    expect(find.text('Rent'), findsOneWidget);
+    expect(opened, [2]);
+
+    await tester.tapAt(_pointIn(tester, 0, radius: 10));
+    await tester.pumpAndSettle();
+    expect(opened, [2, 1]);
+  });
+
+  testWidgets('with nothing to open, no hint', (tester) async {
+    await _pump(tester);
+    await tester.tapAt(_pointIn(tester, 0));
+    await tester.pumpAndSettle();
+    expect(find.text('Rent'), findsOneWidget);
+    expect(find.text('Tap to open'), findsNothing);
   });
 }
