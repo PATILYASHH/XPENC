@@ -53,6 +53,35 @@ void main() {
     );
   });
 
+  test('backups go to EXOBACKUPS, in the Connector app\'s XPENC folder '
+      '(GitHub #240)', () {
+    expect(connectorRepo, 'EXOBACKUPS');
+    expect(connectorFile, 'XPENC BACKUP/xpenc_backup.json');
+  });
+
+  test('the latest backup in the old XPENC-BACKUP repo is carried over, '
+      'once, and not overwritten', () async {
+    final legacyBytes = utf8.encode(jsonEncode({'formatVersion': 1}));
+    github.legacy = _Commit(
+      'old1',
+      BackupMeta(
+        deviceId: 'phone-1',
+        deviceName: 'Pixel 8',
+        backupModifiedAt: DateTime.utc(2026, 10, 24, 9),
+        sourceFileName: '241026XPENCEBACKUP.json',
+      ).toCommitMessage(),
+      Uint8List.fromList(legacyBytes),
+    );
+
+    await engine.sync();
+
+    expect(github.commits, isNotEmpty);
+    final first = github.commits.first;
+    expect(first.message, github.legacy!.message);
+    expect(first.bytes, legacyBytes);
+    expect(BackupMeta.parse(first.message)!.deviceName, 'Pixel 8');
+  });
+
   test('nothing changed: nothing uploaded', () async {
     await engine.sync();
     expect(await engine.sync(), isA<UpToDate>());
@@ -372,6 +401,9 @@ class _FakeGithub implements HttpTransport {
   static const owner = 'yash';
   final commits = <_Commit>[];
   bool repoCreated = false;
+
+  /// The latest backup in the old `XPENC-BACKUP` repo, if any.
+  _Commit? legacy;
   String? lastPutSha;
   void Function()? beforePut;
 
@@ -415,7 +447,29 @@ class _FakeGithub implements HttpTransport {
   }) async {
     expect(url.host, 'api.github.com');
     expect(headers['Authorization'], 'Bearer gho_test');
-    final path = url.path;
+    final path = Uri.decodeFull(url.path);
+    const legacyPath = '/repos/$owner/$legacyConnectorRepo';
+    if (method == 'GET' && path == '$legacyPath/commits') {
+      final c = legacy;
+      if (c == null) return _json(404, {'message': 'Not Found'});
+      return _json(200, [
+        {
+          'sha': c.sha,
+          'commit': {
+            'message': c.message,
+            'committer': {'date': '2026-10-24T09:00:00Z'},
+          },
+        },
+      ]);
+    }
+    if (method == 'GET' &&
+        path == '$legacyPath/contents/$legacyConnectorFile') {
+      final c = legacy;
+      if (c == null || url.queryParameters['ref'] != c.sha) {
+        return _json(404, {'message': 'Not Found'});
+      }
+      return HttpReply(200, c.bytes);
+    }
     if (method == 'GET' && path == '/user') {
       return _json(200, {'login': owner});
     }

@@ -1,6 +1,6 @@
 import 'backup_meta.dart';
 
-/// The rule every device on one XPENC-BACKUP repo follows — the Connector
+/// The rule every device on one EXOBACKUPS repo follows — the Connector
 /// app on each phone (`CONECTR/lib/core/backup/sync_rules.dart`) and XPENC
 /// web alike. Like `git push`, a device may only replace the backup on
 /// GitHub if that backup is one it already has: its own upload, or one it

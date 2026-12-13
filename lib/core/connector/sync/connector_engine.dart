@@ -9,9 +9,17 @@ import 'ledger_summary.dart';
 import 'sync_rules.dart';
 
 /// The repo and file every Connector device shares — the same names the
-/// Connector app uses (`CONECTR/lib/core/config/app_config.dart`).
-const connectorRepo = 'XPENC-BACKUP';
-const connectorFile = connectorPulledFileName;
+/// Connector app uses (`CONECTR/lib/core/config/app_config.dart`,
+/// `SyncApp.xpenc`): one private `EXOBACKUPS` repo with a folder per app
+/// (GitHub #240 — XPENC web still wrote the old `XPENC-BACKUP` repo, so it
+/// and the phone never saw each other's backups).
+const connectorRepo = 'EXOBACKUPS';
+const connectorFile = 'XPENC BACKUP/$connectorPulledFileName';
+
+/// Where XPENC's backups went before [connectorRepo]. Read once, to carry
+/// the latest one across; never written again.
+const legacyConnectorRepo = 'XPENC-BACKUP';
+const legacyConnectorFile = connectorPulledFileName;
 
 /// The ledger, as Connector sees it: a backup dump to upload, and a way to
 /// replace everything with one that came down. Backup files may be locked
@@ -332,18 +340,58 @@ class ConnectorEngine {
   }
 
   Future<RemoteBackup?> _latestRemote(String token, String owner) async {
-    final commit = await api.latestCommit(
-      token,
-      owner,
-      connectorRepo,
-      connectorFile,
-    );
+    final commit =
+        await api.latestCommit(token, owner, connectorRepo, connectorFile) ??
+        await _carryOverLegacy(token, owner);
     if (commit == null) return null;
     return RemoteBackup(
       commitSha: commit.sha,
       committedAt: commit.date,
       meta: BackupMeta.parse(commit.message),
     );
+  }
+
+  /// The old repo was looked at this run; see [_carryOverLegacy].
+  bool _legacyChecked = false;
+
+  /// The first time [connectorRepo] has no XPENC backup, the old
+  /// [legacyConnectorRepo]'s latest is copied in — same bytes, same commit
+  /// message — exactly as the Connector app does, so nothing is lost and
+  /// devices that were in step stay in step. The old repo is left as it was.
+  Future<RemoteCommit?> _carryOverLegacy(String token, String owner) async {
+    if (_legacyChecked) return null;
+    _legacyChecked = true;
+    final legacy = await api.latestCommit(
+      token,
+      owner,
+      legacyConnectorRepo,
+      legacyConnectorFile,
+    );
+    if (legacy == null) return null;
+    final bytes = await api.fileBytes(
+      token,
+      owner,
+      legacyConnectorRepo,
+      legacyConnectorFile,
+      ref: legacy.sha,
+    );
+    if (bytes == null) return null;
+    if (!await api.repoExists(token, owner, connectorRepo)) {
+      await api.createPrivateRepo(token, connectorRepo);
+    }
+    try {
+      await api.putFile(
+        token,
+        owner,
+        connectorRepo,
+        connectorFile,
+        bytes: bytes,
+        message: legacy.message,
+      );
+    } on GithubConflict {
+      // Another device carried it over first: that copy is the one.
+    }
+    return api.latestCommit(token, owner, connectorRepo, connectorFile);
   }
 
   static String _token(ConnectorState state) {
