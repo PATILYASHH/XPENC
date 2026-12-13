@@ -1981,6 +1981,7 @@ class _TopBar extends ConsumerWidget implements PreferredSizeWidget {
             label: tr('Set up'),
             onPressed: () => context.push('/more/settings/security'),
           ),
+          persist: snackBarWithActionPersists,
         ),
       );
   }
