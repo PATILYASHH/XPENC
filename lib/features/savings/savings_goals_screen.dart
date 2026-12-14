@@ -207,10 +207,7 @@ class _GoalCard extends StatelessWidget {
                         color: color.withValues(alpha: 0.14),
                         shape: BoxShape.circle,
                       ),
-                      child: IconWell(
-                        AppIcons.resolve(account.iconKey),
-                        color: color,
-                      ),
+                      child: IconWell.forKey(account.iconKey, color: color),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
@@ -425,10 +422,7 @@ class _LoanCard extends StatelessWidget {
                         color: color.withValues(alpha: 0.14),
                         shape: BoxShape.circle,
                       ),
-                      child: IconWell(
-                        AppIcons.resolve(account.iconKey),
-                        color: color,
-                      ),
+                      child: IconWell.forKey(account.iconKey, color: color),
                     ),
                     const SizedBox(width: 12),
                     Expanded(

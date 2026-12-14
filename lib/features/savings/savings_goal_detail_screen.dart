@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
-import '../../core/app_icons.dart';
 import '../../core/money.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/widgets/amount_keypad_field.dart';
@@ -91,11 +90,7 @@ class SavingsGoalDetailScreen extends ConsumerWidget {
                   Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      AppIcon(
-                        AppIcons.resolve(account.iconKey),
-                        color: color,
-                        size: 28,
-                      ),
+                      KeyIcon(account.iconKey, color: color, size: 28),
                       const SizedBox(height: 6),
                       Text(
                         '${(progress.fraction * 100).round()}%',

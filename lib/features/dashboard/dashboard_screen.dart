@@ -1543,11 +1543,7 @@ class _AccountRow extends StatelessWidget {
           shape: BoxShape.circle,
           color: color.withValues(alpha: 0.14),
         ),
-        child: IconWell(
-          AppIcons.resolve(account.iconKey),
-          size: 18,
-          color: color,
-        ),
+        child: IconWell.forKey(account.iconKey, size: 18, color: color),
       ),
       title: Text(
         account.name,
@@ -1619,8 +1615,8 @@ class _AccountCard extends StatelessWidget {
                       shape: BoxShape.circle,
                       color: color.withValues(alpha: 0.14),
                     ),
-                    child: IconWell(
-                      AppIcons.resolve(account.iconKey),
+                    child: IconWell.forKey(
+                      account.iconKey,
                       size: 20,
                       color: color,
                     ),
@@ -2726,7 +2722,7 @@ class _TxRow extends StatelessWidget {
           child: transactionRowIcon(
             customIcon:
                 tx.customIcon ??
-                (hasCategory ? AppIcons.emojiOf(category!.iconKey) : null),
+                (hasCategory ? AppIcons.badgeOf(category!.iconKey) : null),
             fallback: icon,
             size: 20,
             color: iconColor,

@@ -203,7 +203,7 @@ class _TxTile extends StatelessWidget {
           child: transactionRowIcon(
             customIcon:
                 tx.customIcon ??
-                (isTransfer ? null : AppIcons.emojiOf(category?.iconKey)),
+                (isTransfer ? null : AppIcons.badgeOf(category?.iconKey)),
             fallback: icon,
             size: 20,
             color: accent,

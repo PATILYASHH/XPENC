@@ -1302,6 +1302,7 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
         selected: _customIcon == null
             ? null
             : CustomIconBadge.iconKeyOf(_customIcon!),
+        allowLogos: true,
       );
       if (key == null || !mounted) return;
       setState(() => _customIcon = CustomIconBadge.encodeIconKey(key));
@@ -1805,8 +1806,8 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                AppIcon(
-                  AppIcons.resolve(account?.iconKey ?? 'cash'),
+                KeyIcon(
+                  account?.iconKey ?? 'cash',
                   size: 18,
                   color: account != null
                       ? Color(account.colorValue)
@@ -2084,8 +2085,8 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    AppIcon(
-                      AppIcons.resolve(account?.iconKey ?? 'cash'),
+                    KeyIcon(
+                      account?.iconKey ?? 'cash',
                       size: 18,
                       color: account != null
                           ? Color(account.colorValue)

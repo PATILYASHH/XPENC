@@ -12,6 +12,9 @@
     { "source": "/template", "destination": "/templates", "permanent": true },
     { "source": "/language", "destination": "/languages", "permanent": true },
     { "source": "/lang", "destination": "/languages", "permanent": true },
+    { "source": "/icon", "destination": "/icons", "permanent": true },
+    { "source": "/logos", "destination": "/icons", "permanent": true },
+    { "source": "/logo", "destination": "/icons", "permanent": true },
     { "source": "/local-ai", "destination": "/", "permanent": false },
     { "source": "/LOCAL-AI", "destination": "/", "permanent": false },
     { "source": "/Local-AI", "destination": "/", "permanent": false },
@@ -53,6 +56,20 @@
         { "key": "Content-Type", "value": "application/json; charset=utf-8" },
         { "key": "Content-Disposition", "value": "attachment" },
         { "key": "Cache-Control", "value": "public, max-age=3600" }
+      ]
+    },
+    {
+      "source": "/icons/packs/(.*)",
+      "headers": [
+        { "key": "Content-Type", "value": "application/json; charset=utf-8" },
+        { "key": "Content-Disposition", "value": "attachment" },
+        { "key": "Cache-Control", "value": "public, max-age=3600" }
+      ]
+    },
+    {
+      "source": "/icons/index.json",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=300" }
       ]
     },
     {

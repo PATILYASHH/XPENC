@@ -830,6 +830,7 @@ class _CategoryEditorSheetState extends ConsumerState<_CategoryEditorSheet> {
           selected: _iconKey,
           accentColor: color,
           allowEmoji: true,
+          allowLogos: true,
         );
         if (picked != null) setState(() => _iconKey = picked);
       },

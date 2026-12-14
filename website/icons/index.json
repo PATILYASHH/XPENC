@@ -1,0 +1,114 @@
+{
+ "format": "xpenc-icon-index",
+ "version": 1,
+ "minAppVersion": "1.6.8",
+ "credits": "Logos are trademarks of their owners and are shown only to tell your accounts apart. Marks from Simple Icons (CC0 1.0, simpleicons.org); letter badges drawn by XPENC.",
+ "packs": [
+  {
+   "id": "in",
+   "name": "India",
+   "nativeName": "भारत",
+   "flag": "🇮🇳",
+   "countries": [
+    "IN"
+   ],
+   "file": "packs/xpenc-icons-in.json",
+   "bytes": 22102,
+   "count": 65,
+   "updated": "2026-12-14"
+  },
+  {
+   "id": "us",
+   "name": "United States",
+   "flag": "🇺🇸",
+   "countries": [
+    "US"
+   ],
+   "file": "packs/xpenc-icons-us.json",
+   "bytes": 34137,
+   "count": 37,
+   "updated": "2026-12-14"
+  },
+  {
+   "id": "gb",
+   "name": "United Kingdom",
+   "flag": "🇬🇧",
+   "countries": [
+    "GB"
+   ],
+   "file": "packs/xpenc-icons-gb.json",
+   "bytes": 12912,
+   "count": 22,
+   "updated": "2026-12-14"
+  },
+  {
+   "id": "eu",
+   "name": "Europe",
+   "flag": "🇪🇺",
+   "countries": [
+    "DE",
+    "FR",
+    "ES",
+    "IT",
+    "NL",
+    "BE",
+    "AT",
+    "IE",
+    "PT",
+    "FI",
+    "SE",
+    "DK",
+    "NO",
+    "PL",
+    "CH",
+    "LU",
+    "GR",
+    "CZ"
+   ],
+   "file": "packs/xpenc-icons-eu.json",
+   "bytes": 18476,
+   "count": 28,
+   "updated": "2026-12-14"
+  },
+  {
+   "id": "br",
+   "name": "Brazil",
+   "nativeName": "Brasil",
+   "flag": "🇧🇷",
+   "countries": [
+    "BR"
+   ],
+   "file": "packs/xpenc-icons-br.json",
+   "bytes": 8922,
+   "count": 15,
+   "updated": "2026-12-14"
+  },
+  {
+   "id": "sea",
+   "name": "Southeast Asia",
+   "flag": "🌏",
+   "countries": [
+    "SG",
+    "MY",
+    "ID",
+    "PH",
+    "TH",
+    "VN"
+   ],
+   "file": "packs/xpenc-icons-sea.json",
+   "bytes": 6242,
+   "count": 17,
+   "updated": "2026-12-14"
+  },
+  {
+   "id": "global",
+   "name": "Worldwide",
+   "flag": "🌐",
+   "countries": [],
+   "file": "packs/xpenc-icons-global.json",
+   "bytes": 58826,
+   "count": 55,
+   "updated": "2026-12-14"
+  }
+ ]
+}

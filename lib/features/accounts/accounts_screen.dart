@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../core/app_icons.dart';
 import '../../core/currency.dart';
 import '../../core/layout/desktop.dart';
 import '../../core/money.dart';
@@ -506,7 +505,7 @@ class _AccountTile extends ConsumerWidget {
         color: color.withValues(alpha: 0.14),
         shape: BoxShape.circle,
       ),
-      child: IconWell(AppIcons.resolve(account.iconKey), color: color, size: 22),
+      child: IconWell.forKey(account.iconKey, color: color, size: 22),
     );
   }
 

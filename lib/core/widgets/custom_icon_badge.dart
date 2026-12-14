@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../app_icons.dart';
+import '../icon_packs/logo_glyph.dart';
 import '../theme/glass.dart';
 import 'app_surfaces.dart';
 
@@ -42,9 +43,14 @@ class CustomIconBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final key = iconKeyOf(value);
+    // A pack logo comes either picked for this transaction
+    // (`icon:logo:…`) or as its category's own icon (`logo:…`).
+    final key = iconKeyOf(value) ?? (AppIcons.isLogo(value) ? value : null);
     final iconSize = scaled ? size * 0.55 : size;
     final emojiSize = scaled ? size * 0.6 : size;
+    if (key != null && AppIcons.isLogo(key)) {
+      return LogoGlyph(key, size: scaled ? size * 0.7 : size);
+    }
     if (key != null) {
       return AppIcon(AppIcons.resolve(key), size: iconSize, color: color);
     }
@@ -110,17 +116,23 @@ Widget _plainRowIcon(
 /// `AppIcon(icon, size: size, color: color)`; under Glass it fills the well
 /// with a glossy [GlassIconTile] of [color] and a white glyph.
 class IconWell extends StatelessWidget {
-  const IconWell(this.icon, {this.size, this.color, super.key}) : emoji = null;
+  const IconWell(this.icon, {this.size, this.color, super.key})
+    : emoji = null,
+      logo = null;
 
   /// The well for an icon key that may be a user's own emoji (see
   /// [AppIcons.emojiOf]) — a category's. The emoji fills the well in place
   /// of an icon.
   IconWell.forKey(String iconKey, {this.size, this.color, super.key})
     : icon = AppIcons.resolve(iconKey),
-      emoji = AppIcons.emojiOf(iconKey);
+      emoji = AppIcons.emojiOf(iconKey),
+      logo = AppIcons.isLogo(iconKey) ? iconKey : null;
 
   final IconData? icon;
   final String? emoji;
+
+  /// A pack logo's key (GitHub #244) — it keeps its own colours.
+  final String? logo;
   final double? size;
   final Color? color;
 
@@ -128,6 +140,17 @@ class IconWell extends StatelessWidget {
   Widget build(BuildContext context) {
     final surface = AppSurface.of(context);
     final glyph = size ?? 24;
+    if (logo != null) {
+      if (!surface.isGlass) return LogoGlyph(logo!, size: glyph);
+      return LayoutBuilder(
+        builder: (context, box) => LogoTile(
+          logo!,
+          extent: box.hasBoundedWidth && box.hasBoundedHeight
+              ? (box.maxWidth < box.maxHeight ? box.maxWidth : box.maxHeight)
+              : glyph * 2,
+        ),
+      );
+    }
     if (!surface.isGlass) {
       return emoji == null
           ? AppIcon(icon, size: size, color: color)

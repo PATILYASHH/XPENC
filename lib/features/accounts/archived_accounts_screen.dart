@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../core/app_icons.dart';
 import '../../core/widgets/app_surfaces.dart';
 import '../../core/widgets/custom_icon_badge.dart';
 import '../../data/database.dart';
@@ -88,7 +87,7 @@ class _ArchivedAccountTile extends ConsumerWidget {
           color: color.withValues(alpha: 0.14),
           shape: BoxShape.circle,
         ),
-        child: IconWell(AppIcons.resolve(account.iconKey), color: color, size: 22),
+        child: IconWell.forKey(account.iconKey, color: color, size: 22),
       ),
       title: Text(
         account.name,

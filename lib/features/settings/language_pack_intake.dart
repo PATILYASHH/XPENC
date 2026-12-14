@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import '../../core/icon_packs/icon_pack.dart';
 import '../../core/l10n/l10n.dart';
 import '../../core/l10n/language_pack.dart';
 import '../../data/category_template_file.dart';
@@ -15,6 +16,12 @@ sealed class OpenedFile {
 class OpenedLanguagePack extends OpenedFile {
   const OpenedLanguagePack(this.pack);
   final LanguagePack pack;
+}
+
+/// A logo pack from xpenc.in/icons (GitHub #244).
+class OpenedIconPack extends OpenedFile {
+  const OpenedIconPack(this.pack);
+  final IconPack pack;
 }
 
 class OpenedOtherFile extends OpenedFile {
@@ -58,6 +65,13 @@ Future<OpenedFile> readOpenedFile(String path) async {
 
 /// [text] is the file's contents — only its start when [truncated].
 OpenedFile classifyOpenedFile(String text, {bool truncated = false}) {
+  if (!truncated && IconPack.looksLikeOne(text)) {
+    try {
+      return OpenedIconPack(IconPack.decode(text));
+    } on FormatException catch (e) {
+      return OpenedOtherFile(e.message);
+    }
+  }
   if (!truncated) {
     try {
       return OpenedLanguagePack(LanguagePack.decode(text));

@@ -3,9 +3,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/providers.dart';
 import '../app_icons.dart';
+import '../branding/app_info.dart';
+import '../icon_packs/icon_pack.dart';
+import '../icon_packs/icon_pack_import.dart';
+import '../icon_packs/icon_pack_store.dart';
+import '../icon_packs/logo_library.dart';
 import 'app_surfaces.dart';
 import 'custom_icon_badge.dart';
 import 'nav_bar_inset.dart';
+import 'open_link.dart';
 import '../../core/l10n/l10n.dart';
 
 /// Opens the Exo icons picker — Exo's own library in sections, an iOS-style
@@ -19,11 +25,17 @@ import '../../core/l10n/l10n.dart';
 /// with their keyboard, resolved as an `AppIcons.encodeEmoji` key. Only pass
 /// it where every place that draws the key handles one (`KeyIcon`,
 /// `IconWell.forKey`) — categories do; accounts and goals don't.
+///
+/// [allowLogos] adds a "Logos" tab: the logo packs from xpenc.in/icons
+/// installed on this phone (GitHub #244), resolved as a `logo:` key. Same
+/// rule — only where the key is drawn with `KeyIcon` / `IconWell.forKey` /
+/// `CustomIconBadge`.
 Future<String?> showIconPickerSheet(
   BuildContext context, {
   required String? selected,
   Color? accentColor,
   bool allowEmoji = false,
+  bool allowLogos = false,
 }) {
   return showAppSheet<String>(
     context: context,
@@ -37,9 +49,13 @@ Future<String?> showIconPickerSheet(
       selected: selected,
       accentColor: accentColor,
       allowEmoji: allowEmoji,
+      allowLogos: allowLogos,
     ),
   );
 }
+
+/// The picker's tabs: the three built-in libraries, then the logo packs.
+enum _Shelf { exo, ios, brands, logos }
 
 /// A small sheet with one text field that brings up the user's own keyboard,
 /// emoji key included — rather than a bundled emoji browser, which would need
@@ -116,11 +132,13 @@ class _IconPickerSheet extends ConsumerStatefulWidget {
     required this.selected,
     required this.accentColor,
     required this.allowEmoji,
+    required this.allowLogos,
   });
 
   final String? selected;
   final Color? accentColor;
   final bool allowEmoji;
+  final bool allowLogos;
 
   @override
   ConsumerState<_IconPickerSheet> createState() => _IconPickerSheetState();
@@ -130,10 +148,16 @@ class _IconPickerSheetState extends ConsumerState<_IconPickerSheet> {
   final _controller = TextEditingController();
   String _query = '';
 
-  /// The library being browsed — the one the current icon is from.
-  late IconLibrary _library = widget.selected == null
-      ? IconLibrary.exo
-      : AppIcons.libraryOf(widget.selected!);
+  /// The tab being browsed — the one the current icon is from.
+  late _Shelf _shelf = widget.selected == null
+      ? _Shelf.exo
+      : AppIcons.isLogo(widget.selected)
+      ? (widget.allowLogos ? _Shelf.logos : _Shelf.exo)
+      : switch (AppIcons.libraryOf(widget.selected!)) {
+          IconLibrary.exo => _Shelf.exo,
+          IconLibrary.ios => _Shelf.ios,
+          IconLibrary.brands => _Shelf.brands,
+        };
 
   @override
   void dispose() {
@@ -147,6 +171,7 @@ class _IconPickerSheetState extends ConsumerState<_IconPickerSheet> {
     final q = _query.trim().toLowerCase();
     if (q.isEmpty) return keys;
     return keys.where((k) {
+      if (AppIcons.isLogo(k)) return LogoLibrary.matches(k, q);
       if (AppIcons.labelOf(k).toLowerCase().contains(q)) return true;
       final section = AppIcons.sectionOf(k);
       return section != null &&
@@ -196,9 +221,19 @@ class _IconPickerSheetState extends ConsumerState<_IconPickerSheet> {
     // AppIcons — drop anything that no longer resolves rather than showing a
     // fallback circle for a key that isn't pickable any more.
     final frequent = _filter(
-      ref.watch(frequentIconKeysProvider).where(AppIcons.isKnown).toList(),
+      ref
+          .watch(frequentIconKeysProvider)
+          .where((k) => widget.allowLogos || !AppIcons.isLogo(k))
+          .where(AppIcons.isKnown)
+          .toList(),
     );
-    final results = searching ? _filter(AppIcons.allKeys) : const <String>[];
+    final results = searching
+        ? _filter([
+            // A bank's logo is what someone typing its name wants first.
+            if (widget.allowLogos) ...LogoLibrary.allKeys,
+            ...AppIcons.allKeys,
+          ])
+        : const <String>[];
     final showEmoji = widget.allowEmoji && !searching;
     final emoji = showEmoji ? _knownEmojiKeys() : const <String>[];
 
@@ -229,18 +264,19 @@ class _IconPickerSheetState extends ConsumerState<_IconPickerSheet> {
         else
           _grid(results, accent, theme),
       ] else
-        ...switch (_library) {
-          IconLibrary.exo => [
+        ...switch (_shelf) {
+          _Shelf.logos => _logoSlivers(theme, accent),
+          _Shelf.exo => [
             for (final (section, keys) in AppIcons.exoSections) ...[
               _label(theme, exoSectionLabel(section)),
               _grid(keys, accent, theme),
             ],
           ],
-          IconLibrary.ios => [
+          _Shelf.ios => [
             _label(theme, tr('iOS style')),
             _grid(AppIcons.keysOf(IconLibrary.ios), accent, theme),
           ],
-          IconLibrary.brands => [
+          _Shelf.brands => [
             _label(theme, tr('Apps, services & cards')),
             _grid(AppIcons.keysOf(IconLibrary.brands), accent, theme),
             SliverToBoxAdapter(
@@ -306,25 +342,30 @@ class _IconPickerSheetState extends ConsumerState<_IconPickerSheet> {
                       padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
                       child: SizedBox(
                         width: double.infinity,
-                        child: SegmentedButton<IconLibrary>(
-                          segments: const [
-                            ButtonSegment(
-                              value: IconLibrary.exo,
+                        child: SegmentedButton<_Shelf>(
+                          segments: [
+                            const ButtonSegment(
+                              value: _Shelf.exo,
                               label: Tr('Exo'),
                             ),
-                            ButtonSegment(
-                              value: IconLibrary.ios,
+                            const ButtonSegment(
+                              value: _Shelf.ios,
                               label: Tr('iOS'),
                             ),
-                            ButtonSegment(
-                              value: IconLibrary.brands,
+                            const ButtonSegment(
+                              value: _Shelf.brands,
                               label: Tr('Brands'),
                             ),
+                            if (widget.allowLogos)
+                              const ButtonSegment(
+                                value: _Shelf.logos,
+                                label: Tr('Logos'),
+                              ),
                           ],
-                          selected: {_library},
+                          selected: {_shelf},
                           showSelectedIcon: false,
                           onSelectionChanged: (s) =>
-                              setState(() => _library = s.first),
+                              setState(() => _shelf = s.first),
                         ),
                       ),
                     ),
@@ -349,6 +390,123 @@ class _IconPickerSheetState extends ConsumerState<_IconPickerSheet> {
         ),
       ),
     );
+  }
+
+  /// The Logos tab: each installed pack — the one for the user's country
+  /// first — by group, or how to get one.
+  List<Widget> _logoSlivers(ThemeData theme, Color accent) {
+    final muted = theme.textTheme.bodySmall?.copyWith(
+      color: theme.colorScheme.onSurfaceVariant,
+    );
+    final home = LogoLibrary.forCountry(ref.watch(homeCountryProvider));
+    final packs = [
+      ?home,
+      for (final p in LogoLibrary.packs)
+        if (p != home) p,
+    ];
+    final actions = SliverToBoxAdapter(
+      child: Padding(
+        padding: const EdgeInsets.only(top: 16),
+        child: Wrap(
+          alignment: WrapAlignment.center,
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            OutlinedButton.icon(
+              key: const Key('iconPickerGetLogos'),
+              icon: const AppIcon(Icons.public_rounded, size: 18),
+              label: Tr(packs.isEmpty ? 'Get logo packs' : 'More logo packs'),
+              onPressed: () => openLink(context, AppInfo.iconsUrl),
+            ),
+            if (IconPackStore.supported)
+              OutlinedButton.icon(
+                key: const Key('iconPickerImportLogos'),
+                icon: const AppIcon(Icons.file_open_outlined, size: 18),
+                label: const Tr('Import a pack file'),
+                onPressed: _importLogos,
+              ),
+          ],
+        ),
+      ),
+    );
+    if (packs.isEmpty) {
+      return [
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(8, 24, 8, 0),
+            child: Column(
+              children: [
+                AppIcon(
+                  Icons.account_balance_rounded,
+                  size: 40,
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+                const SizedBox(height: 12),
+                Tr(
+                  'Your bank, wallet and the apps you pay — with their real '
+                  'logos. Download the pack for your country from xpenc.in, '
+                  'open it with XPENC, and its logos show up here.',
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        actions,
+      ];
+    }
+    return [
+      for (final pack in packs)
+        for (final group in LogoGroup.values)
+          if (pack.logos.any((l) => l.group == group)) ...[
+            _label(
+              theme,
+              group ==
+                      LogoGroup.values.firstWhere(
+                        (g) => pack.logos.any((l) => l.group == g),
+                      )
+                  ? '${pack.flag.isEmpty ? '' : '${pack.flag}  '}${pack.name} · ${logoGroupLabel(group)}'
+                  : logoGroupLabel(group),
+            ),
+            _grid(
+              [
+                for (final l in pack.logos)
+                  if (l.group == group) IconPack.keyFor(pack.id, l.id),
+              ],
+              accent,
+              theme,
+            ),
+          ],
+      actions,
+      SliverToBoxAdapter(
+        child: Padding(
+          padding: const EdgeInsets.only(top: 14),
+          child: Text(
+            tr(
+              'Logos belong to their owners and are shown only to tell your '
+              'accounts apart.',
+            ),
+            textAlign: TextAlign.center,
+            style: muted,
+          ),
+        ),
+      ),
+    ];
+  }
+
+  Future<void> _importLogos() async {
+    final messenger = ScaffoldMessenger.of(context);
+    final result = await importIconPackFile();
+    if (!mounted) return;
+    if (result.pack != null) setState(() => _shelf = _Shelf.logos);
+    if (result.message != null) {
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(result.message!)));
+    }
   }
 
   Widget _label(ThemeData theme, String text) => SliverToBoxAdapter(
@@ -456,4 +614,17 @@ String exoSectionLabel(ExoIconSection s) => switch (s) {
   ExoIconSection.finance => tr('Finance'),
   ExoIconSection.nature => tr('Nature'),
   ExoIconSection.symbols => tr('Symbols'),
+};
+
+/// A logo group's name, as the Logos tab heads it.
+String logoGroupLabel(LogoGroup g) => switch (g) {
+  LogoGroup.bank => tr('Banks'),
+  LogoGroup.pay => tr('Payments & wallets'),
+  LogoGroup.invest => tr('Investing'),
+  LogoGroup.shop => tr('Shopping'),
+  LogoGroup.food => tr('Food & groceries'),
+  LogoGroup.travel => tr('Travel & fuel'),
+  LogoGroup.bills => tr('Phone, internet & bills'),
+  LogoGroup.fun => tr('Streaming & apps'),
+  LogoGroup.other => tr('Other'),
 };

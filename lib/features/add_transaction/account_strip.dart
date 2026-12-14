@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../core/app_icons.dart';
 import '../../core/theme/glass.dart' show AppSurface;
 import '../../core/widgets/app_surfaces.dart';
 import '../../core/widgets/custom_icon_badge.dart';
@@ -552,11 +551,7 @@ class _AccountCardState extends State<_AccountCard>
               shape: BoxShape.circle,
               color: color.withValues(alpha: 0.14),
             ),
-            child: IconWell(
-              AppIcons.resolve(a.iconKey),
-              size: 18,
-              color: color,
-            ),
+            child: IconWell.forKey(a.iconKey, size: 18, color: color),
           ),
           Flexible(
             child: Column(

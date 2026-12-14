@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'core/icon_packs/icon_pack_import.dart';
+import 'core/icon_packs/icon_pack_store.dart';
 import 'core/branding/app_info.dart';
 import 'core/branding/brand_mark.dart';
 import 'core/layout/desktop.dart';
@@ -404,6 +406,12 @@ class _XpencAppState extends ConsumerState<XpencApp>
     switch (await readOpenedFile(path)) {
       case OpenedLanguagePack(:final pack):
         await _useLanguagePack(pack);
+      case OpenedIconPack(:final pack):
+        // A logo pack (xpenc.in/icons, GitHub #244): its logos are in every
+        // icon picker from now on.
+        if (!IconPackStore.supported) return;
+        final result = await installIconPack(pack);
+        if (result.message != null) showAppSnackBar(result.message!);
       case OpenedOtherFile(:final message):
         showAppSnackBar(message);
     }

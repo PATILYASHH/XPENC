@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
-import '../../core/app_icons.dart';
 import '../../core/currency.dart';
 import '../../core/money.dart';
 import '../../core/theme/app_colors.dart';
@@ -1304,7 +1303,7 @@ class _AccountIcon extends StatelessWidget {
       color: color.withValues(alpha: 0.14),
       shape: BoxShape.circle,
     ),
-    child: IconWell(AppIcons.resolve(account.iconKey), color: color, size: 20),
+    child: IconWell.forKey(account.iconKey, color: color, size: 20),
   );
 }
 

@@ -59,6 +59,10 @@ class AppInfo {
   /// Language packs to import from Settings → Language (GitHub #191).
   static const languagesUrl = '$websiteUrl/languages';
 
+  /// Logo packs — banks, wallets and apps, by country — to import from
+  /// Settings → Appearance → Logos (GitHub #244).
+  static const iconsUrl = '$websiteUrl/icons';
+
   /// New issue with a template picker (bug / feature / bank support).
   static const issuesUrl = '$repoUrl/issues/new/choose';
 

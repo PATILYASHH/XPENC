@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'app.dart';
 import 'core/connector/connector_platform.dart';
+import 'core/icon_packs/icon_pack_store.dart';
 import 'core/l10n/pack_store.dart';
 import 'core/theme/glass.dart';
 import 'features/connector/connector_controller.dart';
@@ -32,6 +33,12 @@ Future<void> main() async {
   // Imported language packs, so a pack's language can be the one the app
   // opens in (GitHub #191).
   await LanguagePackStore.loadAll().timeout(
+    const Duration(seconds: 2),
+    onTimeout: () {},
+  );
+  // Imported logo packs, so an account's bank logo is there on the first
+  // frame (GitHub #244).
+  await IconPackStore.loadAll().timeout(
     const Duration(seconds: 2),
     onTimeout: () {},
   );

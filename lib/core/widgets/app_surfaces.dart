@@ -6,6 +6,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../app_icons.dart';
+import '../icon_packs/logo_glyph.dart';
+import '../icon_packs/logo_library.dart';
 import '../layout/desktop.dart';
 import '../theme/app_motion.dart';
 import '../theme/glass.dart';
@@ -138,6 +140,9 @@ class KeyIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (AppIcons.isLogo(iconKey)) {
+      return LogoGlyph(iconKey, size: size ?? IconTheme.of(context).size ?? 24);
+    }
     final emoji = AppIcons.emojiOf(iconKey);
     if (emoji == null) {
       return AppIcon(AppIcons.resolve(iconKey), size: size, color: color);
@@ -275,6 +280,9 @@ class AppSwitchListTile extends StatelessWidget {
 /// (a grey "muted" icon colour would make a column of grey tiles).
 Widget? glassLeadingTile(BuildContext context, Widget? leading) {
   if (leading is KeyIcon && AppSurface.of(context).isGlass) {
+    if (AppIcons.isLogo(leading.iconKey)) {
+      return LogoTile(leading.iconKey, extent: 30);
+    }
     final emoji = AppIcons.emojiOf(leading.iconKey);
     if (emoji == null) {
       leading = AppIcon(
@@ -1198,4 +1206,32 @@ class _GlassTabbedBodyState extends State<GlassTabbedBody> {
       ],
     );
   }
+}
+
+/// Under Glass, a pack logo on a glossy tile of its own brand colour — the
+/// way Glass draws every icon well, but the logo's colour, not the row's.
+class LogoTile extends StatelessWidget {
+  const LogoTile(this.logoKey, {required this.extent, super.key});
+
+  final String logoKey;
+  final double extent;
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder<int>(
+    valueListenable: LogoLibrary.changes,
+    builder: (context, _, _) {
+      final logo = LogoLibrary.lookup(logoKey);
+      if (logo == null) return LogoGlyph(logoKey, size: extent);
+      final colour = Color(logo.color);
+      return GlassIconTile(
+        color: colour,
+        extent: extent,
+        child: LogoMark(
+          logo,
+          size: extent * 0.55,
+          color: LogoGlyph.inkOn(colour),
+        ),
+      );
+    },
+  );
 }

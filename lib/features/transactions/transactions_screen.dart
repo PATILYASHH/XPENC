@@ -1772,7 +1772,7 @@ class _TxCard extends StatelessWidget {
                             customIcon:
                                 tx.customIcon ??
                                 (hasCategory
-                                    ? AppIcons.emojiOf(category!.iconKey)
+                                    ? AppIcons.badgeOf(category!.iconKey)
                                     : null),
                             fallback: icon,
                             size: 21,
@@ -1948,7 +1948,7 @@ extension on _TxCard {
                         customIcon:
                             tx.customIcon ??
                             (hasCategory
-                                ? AppIcons.emojiOf(category!.iconKey)
+                                ? AppIcons.badgeOf(category!.iconKey)
                                 : null),
                         fallback: icon,
                         size: 18,
@@ -2019,8 +2019,8 @@ extension on _TxCard {
                     flex: 3,
                     child: Row(
                       children: [
-                        AppIcon(
-                          AppIcons.resolve(account?.iconKey ?? 'wallet'),
+                        KeyIcon(
+                          account?.iconKey ?? 'wallet',
                           size: 15,
                           color: cs.onSurfaceVariant,
                         ),
@@ -2163,8 +2163,8 @@ class _Meta extends StatelessWidget {
       children: [
         Row(
           children: [
-            AppIcon(
-              AppIcons.resolve(account?.iconKey ?? 'wallet'),
+            KeyIcon(
+              account?.iconKey ?? 'wallet',
               size: 13,
               color: cs.onSurfaceVariant,
             ),

@@ -934,7 +934,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
             child: transactionRowIcon(
               customIcon:
                   tx.customIcon ??
-                  (isTransfer ? null : AppIcons.emojiOf(category?.iconKey)),
+                  (isTransfer ? null : AppIcons.badgeOf(category?.iconKey)),
               fallback: icon,
               size: 22,
               color: accent,

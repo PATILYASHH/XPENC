@@ -81,6 +81,24 @@ class GeneralSettingsScreen extends ConsumerWidget {
                 ),
                 Divider(height: 1, indent: 60),
                 AppListTile(
+                  key: const Key('appearance-logos'),
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+                  leading: const AppIcon(Icons.account_balance_rounded),
+                  title: const Tr('Logos'),
+                  subtitle: Tr(
+                    'Bank and app logos for your accounts',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: cs.onSurfaceVariant,
+                    ),
+                  ),
+                  trailing: AppIcon(
+                    Icons.chevron_right_rounded,
+                    color: cs.onSurfaceVariant,
+                  ),
+                  onTap: () => context.push('/more/settings/logos'),
+                ),
+                Divider(height: 1, indent: 60),
+                AppListTile(
                   contentPadding: const EdgeInsets.symmetric(horizontal: 16),
                   leading: const AppIcon(Icons.palette_outlined),
                   title: const Tr('Colours'),

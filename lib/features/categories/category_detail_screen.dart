@@ -616,7 +616,7 @@ class _LineRow extends StatelessWidget {
                 backgroundColor: color.withValues(alpha: 0.14),
                 child: transactionRowIcon(
                   customIcon:
-                      tx.customIcon ?? AppIcons.emojiOf(category.iconKey),
+                      tx.customIcon ?? AppIcons.badgeOf(category.iconKey),
                   fallback: AppIcons.resolve(category.iconKey),
                   size: 20,
                   color: color,

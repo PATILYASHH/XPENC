@@ -76,6 +76,7 @@ import '../../features/security/totp_verify_screen.dart';
 import '../../features/settings/bottom_nav_settings_screen.dart';
 import '../../features/settings/currency_settings_screen.dart';
 import '../../features/settings/language_settings_screen.dart';
+import '../../features/settings/logo_packs_screen.dart';
 import '../../features/settings/dashboard_settings_screen.dart';
 import '../../features/settings/data_settings_screen.dart';
 import '../../features/settings/colors_settings_screen.dart';
@@ -321,6 +322,12 @@ final appRouter = GoRouter(
                       path: 'font',
                       parentNavigatorKey: _rootKey,
                       builder: (_, _) => const FontSettingsScreen(),
+                    ),
+                    // Logo packs from xpenc.in/icons (GitHub #244).
+                    GoRoute(
+                      path: 'logos',
+                      parentNavigatorKey: _rootKey,
+                      builder: (_, _) => const LogoPacksScreen(),
                     ),
                     GoRoute(
                       path: 'language',

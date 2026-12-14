@@ -2,6 +2,9 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 
+import 'icon_packs/icon_pack.dart';
+import 'icon_packs/logo_library.dart';
+
 /// The sections the Exo icon library is browsed by in the picker.
 enum ExoIconSection {
   money,
@@ -540,14 +543,26 @@ class AppIcons {
 
   static const fallback = Icons.circle_outlined;
 
+  /// A pack logo ([isLogo]) resolves to its group's plain icon — draw one
+  /// with `KeyIcon` / `IconWell.forKey` to show the logo itself.
   static IconData resolve(String key) =>
-      _exo[key] ?? _ios[key] ?? _brands[key]?.data ?? fallback;
+      _exo[key] ??
+      _ios[key] ??
+      _brands[key]?.data ??
+      (isLogo(key) ? LogoLibrary.iconFor(key) : fallback);
 
-  /// Whether [key] names an icon this build has.
+  /// Whether [key] names an icon this build has — or a logo from a pack
+  /// installed on this phone.
   static bool isKnown(String key) =>
       _exo.containsKey(key) ||
       _ios.containsKey(key) ||
-      _brands.containsKey(key);
+      _brands.containsKey(key) ||
+      LogoLibrary.lookup(key) != null;
+
+  /// Whether [key] is a logo from a logo pack (xpenc.in/icons, GitHub
+  /// #244): `logo:<pack>.<logo>`. Drawn by `KeyIcon`, `IconWell.forKey` and
+  /// `CustomIconBadge`; a missing pack draws a letter badge.
+  static bool isLogo(String? key) => IconPack.parseKey(key) != null;
 
   /// Every key, Exo's first — `allKeys.first` (`cash`) is the default a new
   /// category starts with.
@@ -587,6 +602,7 @@ class AppIcons {
   /// the keys are already short, descriptive slugs, so a plain swap reads
   /// fine for search without a label table to keep in sync.
   static String labelOf(String key) {
+    if (isLogo(key)) return LogoLibrary.labelOf(key);
     final dot = key.indexOf('.');
     final slug = (dot < 0 ? key : key.substring(dot + 1)).replaceAll('_', ' ');
     return slug.isEmpty ? key : slug[0].toUpperCase() + slug.substring(1);
@@ -607,4 +623,10 @@ class AppIcons {
       : null;
 
   static String encodeEmoji(String emoji) => '$_emojiPrefix$emoji';
+
+  /// What a row draws in its custom-icon slot for an entity's [key]: its
+  /// emoji, or its pack logo (`CustomIconBadge` draws both); null for a
+  /// plain icon, which the row draws itself.
+  static String? badgeOf(String? key) =>
+      emojiOf(key) ?? (isLogo(key) ? key : null);
 }

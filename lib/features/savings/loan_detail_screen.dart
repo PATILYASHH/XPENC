@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
-import '../../core/app_icons.dart';
 import '../../core/loan_amortization.dart';
 import '../../core/money.dart';
 import '../../core/theme/app_colors.dart';
@@ -87,11 +86,7 @@ class LoanDetailScreen extends ConsumerWidget {
                   Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      AppIcon(
-                        AppIcons.resolve(account.iconKey),
-                        color: color,
-                        size: 28,
-                      ),
+                      KeyIcon(account.iconKey, color: color, size: 28),
                       const SizedBox(height: 6),
                       Text(
                         '${(loan.fraction * 100).round()}%',

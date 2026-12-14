@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../core/app_icons.dart';
 import '../../core/widgets/app_surfaces.dart';
 import '../../core/widgets/custom_icon_badge.dart';
 import '../../core/widgets/money_text.dart';
@@ -124,8 +123,8 @@ class _ArrangeAccountsState extends ConsumerState<_ArrangeAccounts> {
                       shape: BoxShape.circle,
                       color: color.withValues(alpha: 0.14),
                     ),
-                    child: IconWell(
-                      AppIcons.resolve(account.iconKey),
+                    child: IconWell.forKey(
+                      account.iconKey,
                       size: 18,
                       color: color,
                     ),

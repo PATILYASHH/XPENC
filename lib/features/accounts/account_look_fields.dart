@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../../core/app_icons.dart';
 import '../../core/widgets/app_surfaces.dart';
 import '../../core/widgets/color_swatch_picker.dart';
 import '../../core/widgets/icon_picker_sheet.dart';
@@ -51,6 +50,7 @@ class AccountIconField extends StatelessWidget {
           context,
           selected: iconKey,
           accentColor: color,
+          allowLogos: true,
         );
         if (picked != null) onChanged(picked);
       },
@@ -70,7 +70,7 @@ class AccountIconField extends StatelessWidget {
                 color: color.withValues(alpha: 0.15),
                 shape: BoxShape.circle,
               ),
-              child: AppIcon(AppIcons.resolve(iconKey), color: color),
+              child: KeyIcon(iconKey, color: color),
             ),
             const SizedBox(width: 14),
             Expanded(

@@ -43,6 +43,12 @@
     <priority>0.7</priority>
   </url>
   <url>
+    <loc>https://xpenc.in/icons</loc>
+    <lastmod>2026-12-14</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
     <loc>https://xpenc.in/privacy</loc>
     <lastmod>2026-11-27</lastmod>
     <changefreq>monthly</changefreq>

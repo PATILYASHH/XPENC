@@ -338,7 +338,7 @@ class _TxRow extends StatelessWidget {
             : CircleAvatar(
                 backgroundColor: color.withValues(alpha: 0.14),
                 child: transactionRowIcon(
-                  customIcon: tx.customIcon ?? AppIcons.emojiOf(cat?.iconKey),
+                  customIcon: tx.customIcon ?? AppIcons.badgeOf(cat?.iconKey),
                   fallback: cat == null
                       ? Icons.swap_horiz_rounded
                       : AppIcons.resolve(cat.iconKey),

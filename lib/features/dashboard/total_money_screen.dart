@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
-import '../../core/app_icons.dart';
 import '../../core/budget_cycle.dart';
 import '../../core/currency.dart';
 import '../../core/l10n/l10n.dart';
@@ -522,7 +521,7 @@ class _AccountRow extends StatelessWidget {
           color: color.withValues(alpha: 0.14),
           shape: BoxShape.circle,
         ),
-        child: IconWell(AppIcons.resolve(a.iconKey), color: color, size: 22),
+        child: IconWell.forKey(a.iconKey, color: color, size: 22),
       ),
       title: Text(
         a.name,

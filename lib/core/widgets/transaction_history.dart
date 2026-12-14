@@ -281,7 +281,7 @@ class HistoryRow extends StatelessWidget {
                 tx.customIcon ??
                 (isTransfer || isCorrection
                     ? null
-                    : AppIcons.emojiOf(category?.iconKey)),
+                    : AppIcons.badgeOf(category?.iconKey)),
             fallback: icon,
             size: 22,
             color: accent,

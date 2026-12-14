@@ -271,7 +271,7 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen> {
     leading: CircleAvatar(
       backgroundColor: Color(c.colorValue).withValues(alpha: 0.15),
       child: transactionRowIcon(
-        customIcon: AppIcons.emojiOf(c.iconKey),
+        customIcon: AppIcons.badgeOf(c.iconKey),
         fallback: AppIcons.resolve(c.iconKey),
         size: 20,
         color: Color(c.colorValue),
@@ -422,7 +422,7 @@ class _TxTile extends StatelessWidget {
           child: transactionRowIcon(
             customIcon:
                 tx.customIcon ??
-                (isTransfer ? null : AppIcons.emojiOf(category?.iconKey)),
+                (isTransfer ? null : AppIcons.badgeOf(category?.iconKey)),
             fallback: isTransfer
                 ? Icons.swap_horiz_rounded
                 : AppIcons.resolve(category?.iconKey ?? 'other'),

@@ -719,7 +719,7 @@ class TransactionShareCard extends StatelessWidget {
     // The transaction's own icon, else its category's emoji if it has one.
     final badge =
         t.customIcon ??
-        (showCategoryIcon ? AppIcons.emojiOf(data.categoryIconKey) : null);
+        (showCategoryIcon ? AppIcons.badgeOf(data.categoryIconKey) : null);
     final date = data.hasTime
         ? DateFormat('EEE, d MMM yyyy · h:mm a').format(t.date)
         : DateFormat('EEE, d MMM yyyy').format(t.date);
@@ -788,7 +788,7 @@ class TransactionShareCard extends StatelessWidget {
                     value: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        if (AppIcons.emojiOf(data.categoryIconKey)
+                        if (AppIcons.badgeOf(data.categoryIconKey)
                             case final emoji?)
                           CustomIconBadge(value: emoji, size: 15, scaled: false)
                         else

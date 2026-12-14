@@ -589,7 +589,7 @@ class ModeTxRow extends ConsumerWidget {
           child: transactionRowIcon(
             customIcon:
                 tx.customIcon ??
-                (isTransfer ? null : AppIcons.emojiOf(category?.iconKey)),
+                (isTransfer ? null : AppIcons.badgeOf(category?.iconKey)),
             fallback: icon,
             size: 20,
             color: accent,
@@ -978,8 +978,8 @@ class ModeAccountsCard extends ConsumerWidget {
                 backgroundColor: Color(
                   accounts[e.key]?.colorValue ?? cs.primary.toARGB32(),
                 ).withValues(alpha: 0.15),
-                child: AppIcon(
-                  AppIcons.resolve(accounts[e.key]?.iconKey ?? 'bank'),
+                child: KeyIcon(
+                  accounts[e.key]?.iconKey ?? 'bank',
                   size: 18,
                   color: Color(
                     accounts[e.key]?.colorValue ?? cs.primary.toARGB32(),
