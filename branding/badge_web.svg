@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="646" height="250" viewBox="0 0 646 250" role="img" aria-label="Use it in your browser XPENC Web">
+  <rect x="42" y="42" width="562" height="166" rx="20" fill="#000" stroke="#a6a6a6" stroke-width="3"/>
+  <g fill="none" stroke="#fff" stroke-width="7"><circle cx="122" cy="125" r="47"/><ellipse cx="122" cy="125" rx="20" ry="47"/><path d="M75 125h94M82 101h80M82 149h80"/></g>
+  <g fill="#fff" font-family="-apple-system, 'Helvetica Neue', Roboto, Arial, sans-serif">
+    <text x="196" y="101" font-size="31" textLength="310" lengthAdjust="spacingAndGlyphs">Use it in your browser</text>
+    <text x="194" y="168" font-size="68" font-weight="600" textLength="360" lengthAdjust="spacingAndGlyphs">XPENC Web</text>
+  </g>
+</svg>

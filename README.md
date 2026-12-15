@@ -10,20 +10,22 @@
 [![Downloads](https://img.shields.io/github/downloads/PATILYASHH/XPENC/total?color=white&labelColor=black)](https://github.com/PATILYASHH/XPENC/releases)
 [![Powered by ExoSynk Labs](https://img.shields.io/badge/powered%20by-ExoSynk%20Labs-white?labelColor=black)](https://github.com/ExoSynkLabs)
 
-### Offline-first personal finance for Android.
+### Offline-first personal finance for Android, iPhone and web.
 Income, expenses, transfers, budgets and dues — all on-device. Nothing is ever uploaded.
 
 [<img src="https://play.google.com/intl/en_us/badges/static/images/badges/en_badge_web_generic.png" alt="Get it on Google Play" height="62">](https://play.google.com/store/apps/details?id=com.yash.xpenc)
 [<img src="https://fdroid.gitlab.io/artwork/badge/get-it-on.png" alt="Get it on F-Droid" height="62">](https://f-droid.org/packages/com.yash.xpenc/)
+[<img src="branding/badge_sidestore.svg" alt="Install on iPhone with SideStore" height="62">](https://xpenc.in/ios)
+[<img src="branding/badge_web.svg" alt="Use XPENC Web in your browser" height="62">](https://xpenc.in/web)
 
-[🌐 Website](https://xpenc.in) · [⬇️ Download APK](https://github.com/PATILYASHH/XPENC/releases/latest) · [🐛 Report a bug](../../issues/new?template=bug_report.yml) · [✨ Request a feature](../../issues/new?template=feature_request.yml) · [🏦 Add your bank](../../issues/new?template=bank_support.yml)
+[🌐 Website](https://xpenc.in) · [⬇️ Download APK](https://github.com/PATILYASHH/XPENC/releases/latest) · [💬 Discuss on Signal](https://exostore.exosynk.com/exostore/xpenc#discuss) · [🐛 Report a bug](../../issues/new?template=bug_report.yml) · [✨ Request a feature](../../issues/new?template=feature_request.yml) · [🏦 Add your bank](../../issues/new?template=bank_support.yml)
 
 <a href="https://www.instagram.com/xpenc.in/"><img src="https://cdn.simpleicons.org/instagram/E4405F" width="30" height="30" alt="Instagram"></a>&nbsp;&nbsp;
 <a href="https://discord.gg/cCajrhHez"><img src="https://cdn.simpleicons.org/discord/5865F2" width="30" height="30" alt="Discord"></a>&nbsp;&nbsp;
+<a href="https://whatsapp.com/channel/0029VbDHdIx60eBiQTTW4L1y"><img src="https://cdn.simpleicons.org/whatsapp/25D366" width="30" height="30" alt="WhatsApp channel"></a>&nbsp;&nbsp;
+<a href="https://www.youtube.com/@Exosynk"><img src="https://cdn.simpleicons.org/youtube/FF0000" width="30" height="30" alt="YouTube"></a>&nbsp;&nbsp;
 <a href="mailto:feedback.yashpatil@gmail.com?subject=XPENC%20feedback"><img src="https://cdn.simpleicons.org/gmail/D14836" width="30" height="30" alt="Email"></a>&nbsp;&nbsp;
-<a href="https://github.com/PATILYASHH/XPENC/discussions"><img src="https://cdn.simpleicons.org/github/181717" width="30" height="30" alt="GitHub Discussions"></a>&nbsp;&nbsp;
-<a href="https://www.reddit.com/user/XPENC/"><img src="https://cdn.simpleicons.org/reddit/FF4500" width="30" height="30" alt="Reddit"></a>&nbsp;&nbsp;
-<a href="https://testimonial.to/xpenc/"><img src="https://cdn.simpleicons.org/trustpilot/00B67A" width="30" height="30" alt="Feedback"></a>
+<a href="https://www.reddit.com/user/XPENC/"><img src="https://cdn.simpleicons.org/reddit/FF4500" width="30" height="30" alt="Reddit"></a>
 
 </div>
 
@@ -51,6 +53,10 @@ Full feature list and every decision behind it: [structure.md](structure.md) · 
 **[Google Play](https://play.google.com/store/apps/details?id=com.yash.xpenc)** — the easiest install, with automatic updates.
 
 **[F-Droid](https://f-droid.org/packages/com.yash.xpenc/)** — auto-updates too, and the app is built **from this source** by F-Droid itself.
+
+**[iPhone, with SideStore](https://xpenc.in/ios)** — iOS 15 or later. Add the source `https://xpenc.in/ios/source.json` in SideStore (or AltStore) and new versions arrive there.
+
+**[Web](https://xpenc.in/web)** — use it in your browser, nothing to install.
 
 Or grab an APK from [Releases](https://github.com/PATILYASHH/XPENC/releases/latest) ([`arm64-v8a`](https://github.com/PATILYASHH/XPENC/releases/latest/download/xpenc-arm64-v8a.apk) for most phones since ~2017). Every release ships `SHA256SUMS.txt`.
 
@@ -86,6 +92,16 @@ XPENC is free, open source, and has no ads, trackers or paid tier.
 [![Sponsor XPENC](https://img.shields.io/badge/♥%20Sponsor-PATILYASHH-ea4aaa?style=for-the-badge&logo=githubsponsors&logoColor=white&labelColor=black)](https://github.com/sponsors/PATILYASHH)
 
 Can't sponsor? A ⭐, a bug report, or [a bank SMS template](../../issues/new?template=bank_support.yml) helps just as much.
+
+### 💚 Special thanks to our sponsors
+
+Thank you for keeping XPENC free and independent:
+
+- [@DeliciousShallot](https://github.com/DeliciousShallot)
+- [@Ped1er](https://github.com/Ped1er)
+- [@exosynk](https://github.com/exosynk)
+
+And thank you to everyone who chose to sponsor privately.
 
 ---
 
