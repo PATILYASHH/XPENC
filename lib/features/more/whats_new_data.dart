@@ -262,13 +262,13 @@ const _whatsNewEntries = <WhatsNewEntry>[
         'would.',
   ),
   WhatsNewEntry(
-    icon: Icons.blur_on_rounded,
-    title: 'A more finished Glass',
-    location: 'Settings → General → Theme → Glass',
+    icon: Icons.ac_unit_rounded,
+    title: 'Ice, in place of Glass',
+    location: 'Settings → Appearance → Theme → Ice',
     description:
-        'Buttons and tabs answer your touch instantly, sheets stretch and '
-        'spring back, the month picker frosts over, and lists fade softly '
-        'under the top bar. On a tablet the tab bar sits centred.',
+        'Slabs of ice with frost and fractures, on a frozen lake. Pick clear '
+        'or frosted ice and how much frost grows. If you used Glass, you '
+        'have Ice now.',
   ),
   WhatsNewEntry(
     icon: Icons.calendar_month_rounded,

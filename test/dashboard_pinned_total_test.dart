@@ -4,8 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:xpenc/core/money.dart';
 import 'package:xpenc/core/routing/app_router.dart';
+import 'package:xpenc/core/theme/app_colors.dart';
 import 'package:xpenc/core/theme/app_theme.dart';
-import 'package:xpenc/core/theme/theme_preset.dart';
+import 'package:xpenc/core/theme/theme_shape.dart';
 import 'package:xpenc/core/widgets/money_text.dart';
 import 'package:xpenc/data/database.dart';
 import 'package:xpenc/data/providers.dart';
@@ -65,11 +66,7 @@ void main() {
       ProviderScope(
         overrides: [dbProvider.overrideWithValue(db)],
         child: MaterialApp.router(
-          theme: AppTheme.of(
-            GlassBackdrop.black.palette,
-            ThemeStyle.glass.shape,
-            backdrop: GlassBackdrop.black,
-          ),
+          theme: AppTheme.of(AppPalettes.noirLight, ThemeShape.noir),
           routerConfig: appRouter,
         ),
       ),

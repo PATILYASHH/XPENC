@@ -1,13 +1,12 @@
 part of 'app_shell.dart';
 
-// The Glass theme's shell chrome: the floating top bar whose large title
-// flies into it, and the floating tab bar that can grow into the month
-// picker. Everything here runs only under Glass; the classic bars live in
+// The Ice theme's shell chrome: the top bar's floating buttons, and the
+// floating tab bar that can grow into the month picker. Everything here runs only under Glass; the classic bars live in
 // app_shell.dart.
 
-/// The visible tab's scroll offset, for the collapsing title. One shell, one
-/// notifier; per-tab offsets are kept so switching tabs restores each tab's
-/// own title state.
+/// The visible tab's scroll offset: the top of the screen hazes over once
+/// something has scrolled under it. One shell, one notifier; per-tab offsets
+/// are kept for switching tabs.
 final _glassScroll = ValueNotifier<double>(0);
 final _glassBranchScroll = <int, double>{};
 int? _glassBranch;
@@ -15,32 +14,6 @@ int? _glassBranch;
 /// Whether the tab bar is open as the month picker (Dashboard's month
 /// button opens it; a pick, a tap outside, or Back closes it).
 final _glassMonthPicker = ValueNotifier<bool>(false);
-
-/// The top bar's capsule, which the pages its buttons open grow out of.
-final _glassTopCapsule = GlobalKey(debugLabel: 'glassTopCapsule');
-
-/// Opens [location] from a top-bar button: under Glass the capsule grows
-/// down into the page ([pushFromTopBar]); elsewhere a plain push.
-void _pushFromTop(BuildContext context, String location) {
-  final capsule = _glassTopCapsule.currentContext;
-  if (capsule != null && capsule.mounted) {
-    pushFromTopBar<void>(capsule, location);
-  } else {
-    context.push(location);
-  }
-}
-
-/// Marks the actions inside the top capsule, which draw flat — the capsule
-/// is the glass; a disc per button inside it would be glass on glass.
-class _GlassCapsuleScope extends InheritedWidget {
-  const _GlassCapsuleScope({required super.child});
-
-  static bool of(BuildContext context) =>
-      context.dependOnInheritedWidgetOfExactType<_GlassCapsuleScope>() != null;
-
-  @override
-  bool updateShouldNotify(_GlassCapsuleScope old) => false;
-}
 
 /// A damped spring, integrated per frame: the glass's "liquid" lag. A little
 /// under critical damping, so it settles with one soft overshoot.
@@ -67,19 +40,13 @@ class _Spring {
   }
 }
 
-/// Glass's top bar. The tab's actions float in a Liquid Glass capsule, the
-/// large title sits below, and the tab scrolls under both to the top of the
-/// screen. Scrolling carries the title *into* the bar: one title, riding up
-/// with the content while it shrinks from 34 to 18 pt, landing inside the
-/// capsule and staying there. The capsule follows on a spring — stretching
-/// across a beat behind the title, as though the title pulled the glass
-/// with it, and squashing a touch with its own speed — so it moves like
-/// liquid rather than a panel on rails. Pulling down past the top swells
-/// the large title a little.
+/// Ice's top bar: each of the tab's actions is a ball of ice of its own,
+/// floating at the top right, and the tab scrolls under them to the top of
+/// the screen. They stay as they are while it does. No title: the tab bar
+/// below already says where you are (a screen reader still hears it).
 ///
-/// Searching Transactions turns the capsule into the search field: the
-/// capsule stretches to the full bar on the same spring and the field takes
-/// the title's place inside it.
+/// Searching Transactions stretches a capsule for the search field out from
+/// the buttons, on a spring.
 class _GlassTopBar extends ConsumerStatefulWidget
     implements PreferredSizeWidget {
   const _GlassTopBar({required this.currentIndex});
@@ -87,13 +54,9 @@ class _GlassTopBar extends ConsumerStatefulWidget
   final int currentIndex;
 
   static const double _bar = 64;
-  static const double _capsule = 52;
-  static const double _largeSize = 34;
-  static const double _smallSize = 18;
-  static const double _lineHeight = 1.15;
 
   @override
-  Size get preferredSize => const Size.fromHeight(_bar + glassLargeTitleExtent);
+  Size get preferredSize => const Size.fromHeight(_bar);
 
   @override
   ConsumerState<_GlassTopBar> createState() => _GlassTopBarState();
@@ -105,72 +68,16 @@ class _GlassTopBarState extends ConsumerState<_GlassTopBar>
   // dispose() looks up TickerMode on a deactivated element.
   late final Ticker _ticker;
   Duration _last = Duration.zero;
-  late final _Spring _liquid = _Spring(_targetFor(_glassScroll.value));
 
-  static double _targetFor(double offset) =>
-      (offset / glassLargeTitleExtent).clamp(0.0, 1.0);
-
-  /// How far the title has flown into the capsule at scroll [offset], eased
-  /// the way the title itself moves — for what makes room for it.
-  static double titleFlight(double offset) =>
-      Curves.easeInOutCubic.transform(_targetFor(offset));
-
-  /// The capsule's buttons, measured after each layout: the landed title
-  /// fades out before it can run under them.
-  final _actionsKey = GlobalKey(debugLabel: 'glassTopActions');
-  double? _actionsWidth;
-
-  void _measureActions() {
-    if (!mounted) return;
-    final box = _actionsKey.currentContext?.findRenderObject();
-    if (box is! RenderBox || !box.hasSize) return;
-    final width = box.size.width;
-    final old = _actionsWidth;
-    if (old != null && (old - width).abs() < 0.5) return;
-    setState(() => _actionsWidth = width);
-  }
-
-  /// Whether the capsule is the search field (Transactions, searching).
+  /// How far the search field is out: 0 put away, 1 across the bar.
+  final _Spring _field = _Spring(0);
   bool _searching = false;
-
-  /// Where the capsule's width is heading: the full bar while searching.
-  double get _target => _searching ? 1 : _targetFor(_glassScroll.value);
-
-  /// The title's progress into the capsule. It tracks the finger exactly —
-  /// except across a tab switch, when it glides on a spring from where the
-  /// old tab had it to where the new tab has it, instead of jumping.
-  late final _Spring _title = _Spring(_targetFor(_glassScroll.value));
-  bool _switching = false;
-
-  double get _titleProgress =>
-      _switching ? _title.value : _targetFor(_glassScroll.value);
 
   @override
   void initState() {
     super.initState();
     _ticker = createTicker(_tick);
-    _glassScroll.addListener(_onScroll);
     GlassBarMorph.top.progress.addListener(_onHandover);
-  }
-
-  @override
-  void didUpdateWidget(_GlassTopBar old) {
-    super.didUpdateWidget(old);
-    if (old.currentIndex != widget.currentIndex) {
-      // The new tab's offset lands just after this frame (see AppShell);
-      // the title starts from where it is now.
-      _title
-        ..value = _titleProgress
-        ..velocity = 0;
-      _switching = true;
-      _wake();
-    }
-  }
-
-  void _onScroll() {
-    if (!mounted) return;
-    setState(() {});
-    _wake();
   }
 
   void _onHandover() {
@@ -178,30 +85,21 @@ class _GlassTopBarState extends ConsumerState<_GlassTopBar>
   }
 
   void _wake() {
-    if (!_ticker.isActive) {
-      _last = Duration.zero;
-      _ticker.start();
-    }
+    if (!mounted || _ticker.isActive) return;
+    _last = Duration.zero;
+    _ticker.start();
   }
 
   void _tick(Duration elapsed) {
     final dt = ((elapsed - _last).inMicroseconds / 1e6).clamp(0.0, 1 / 30);
     _last = elapsed;
-    var settled = _liquid.step(_target, dt);
-    if (_switching) {
-      if (_title.step(_targetFor(_glassScroll.value), dt)) {
-        _switching = false;
-      } else {
-        settled = false;
-      }
-    }
+    final settled = _field.step(_searching ? 1 : 0, dt);
     setState(() {});
     if (settled) _ticker.stop();
   }
 
   @override
   void dispose() {
-    _glassScroll.removeListener(_onScroll);
     GlassBarMorph.top.progress.removeListener(_onHandover);
     _ticker.dispose();
     super.dispose();
@@ -209,22 +107,17 @@ class _GlassTopBarState extends ConsumerState<_GlassTopBar>
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final cs = theme.colorScheme;
     final tone = AppSurface.of(context).tone;
     final top = MediaQuery.paddingOf(context).top;
     final index = widget.currentIndex;
-    final title = _TopBar.titleFor(ref, index);
     final classic = _TopBar(currentIndex: index);
     final searching = index == 1 && ref.watch(txSearchActiveProvider);
     if (searching != _searching) {
       _searching = searching;
-      // The capsule's spring heads for its new width from the next frame.
-      WidgetsBinding.instance.addPostFrameCallback((_) => _onScroll());
+      WidgetsBinding.instance.addPostFrameCallback((_) => _wake());
     }
-    // A tab switch resizes the capsule to the new tab's buttons on the bar's
-    // spring, the old buttons dissolving inside it as it goes and the new
-    // ones swelling in — rather than the capsule jumping to its new width.
+    // A tab switch melts the old tab's buttons away as the new ones form;
+    // what stays slides over on the bar's spring.
     Widget swap(Widget child) => AnimatedSize(
       duration: const Duration(milliseconds: 500),
       curve: const GlassBarSpring(),
@@ -241,8 +134,8 @@ class _GlassTopBarState extends ConsumerState<_GlassTopBar>
             child: child,
           ),
         ),
-        // Only the new buttons size the capsule; the old ones fade out over
-        // it, pinned to its right end.
+        // Only the new buttons take up room; the old ones fade out over
+        // them, pinned to the right end.
         layoutBuilder: (current, previous) => Stack(
           alignment: Alignment.centerRight,
           clipBehavior: Clip.none,
@@ -255,11 +148,9 @@ class _GlassTopBarState extends ConsumerState<_GlassTopBar>
         child: child,
       ),
     );
-    // The button at the capsule's end — the Inbox most tabs share, Settled
-    // on Persons — stays put across a switch to a tab that has it too; only
-    // what changes dissolves. The search field gets the inbox's room while
-    // it's up.
-    // The person's own buttons (GitHub #248) — Inbox, until they pick.
+    // The person's own buttons (GitHub #248) — Inbox, until they pick —
+    // stay put across a switch to a tab that has them too. The search field
+    // gets their room while it's out.
     final own = ref.watch(topBarButtonsProvider);
     final trailing = searching
         ? const SizedBox.shrink(key: ValueKey('none'))
@@ -270,9 +161,7 @@ class _GlassTopBarState extends ConsumerState<_GlassTopBar>
             mainAxisSize: MainAxisSize.min,
             children: _TopBar.ownButtons(context, ref, index),
           );
-    WidgetsBinding.instance.addPostFrameCallback((_) => _measureActions());
     final actions = Row(
-      key: _actionsKey,
       mainAxisSize: MainAxisSize.min,
       children: [
         swap(
@@ -288,15 +177,8 @@ class _GlassTopBarState extends ConsumerState<_GlassTopBar>
     );
 
     const bar = _GlassTopBar._bar;
-    const capsule = _GlassTopBar._capsule;
-    final offset = _glassScroll.value;
-    final pull = offset < 0 ? -offset : 0.0;
-    // The title's own progress tracks the finger exactly; the capsule's
-    // ([_liquid]) chases it on a spring.
-    final c = Curves.easeInOutCubic.transform(_titleProgress.clamp(0.0, 1.0));
-    final liquid = _liquid.value;
-    final squash = (_liquid.velocity.abs() * 0.03).clamp(0.0, 0.06);
-    // A page growing out of the capsule takes its glass over.
+    const ball = _TonalIconButton.ball;
+    // A page growing out of a button takes its ice over.
     final handover = GlassBarMorph.top.progress.value;
     final ownGlass = handover == null
         ? 1.0
@@ -304,248 +186,124 @@ class _GlassTopBarState extends ConsumerState<_GlassTopBar>
               Curves.easeIn.transform(
                 (handover.clamp(0.0, 1.0) / 0.3).clamp(0.0, 1.0),
               );
+    final out = _field.value.clamp(0.0, 1.0);
+    final veil = tone.isDark ? AppPalettes.ice.bg : const Color(0xFFF4F5FA);
 
-    // Where the one title sits: under the bar at rest, inside the capsule
-    // when collapsed.
-    const lineLarge = _GlassTopBar._largeSize * _GlassTopBar._lineHeight;
-    const shrink = _GlassTopBar._smallSize / _GlassTopBar._largeSize;
-    final restTop = top + bar + (glassLargeTitleExtent - lineLarge) + pull;
-    final landTop =
-        top + (bar - capsule) / 2 + capsule / 2 - lineLarge * shrink / 2;
-    final titleTop = restTop + (landTop - restTop) * c;
-    // The mode that's ON (a trip) floats in its own circle at the bar's
-    // left end; the capsule — and the title once it lands in it — make room.
-    final orb = ref.watch(activeModeProvider) != null;
-    // A tablet's ☰ takes the bar's left end in a disc of its own, the orb
-    // after it.
-    final menu = DesktopLayout.isTablet(context);
-    final menuInset = menu ? capsule + 8 : 0.0;
-    final orbInset = menuInset + (orb ? capsule + 8 : 0.0);
-    final titleScale =
-        (1 + (shrink - 1) * c) * (1 + (pull / 600).clamp(0.0, 0.08));
-    final screenWidth = MediaQuery.sizeOf(context).width;
-    // A tablet's tab sits clear of the rail, a list tab as a centred column
-    // (see `TabletColumn`): the large title at rest starts where the page
-    // does, easing with it as tabs switch.
-    final columnInset = menu
-        ? tabletColumnInsets(screenWidth, index)
-        : EdgeInsets.zero;
-
-    final veil = tone.isDark
-        ? const Color(0xFF000000)
-        : const Color(0xFFF4F5FA);
-
-    return TweenAnimationBuilder<EdgeInsets>(
-      tween: EdgeInsetsTween(end: columnInset),
-      duration: const Duration(milliseconds: 260),
-      curve: Curves.easeOutCubic,
-      builder: (context, inset, _) {
-        final restLeft = 20 + inset.left;
-        final titleLeft = restLeft + (12 + orbInset + 5 + 12 - restLeft) * c;
-        // Room for the title: the column at rest; once landed, the capsule
-        // left of its buttons (in the title's own, unscaled units).
-        final restRoom = screenWidth - inset.right - titleLeft - 20;
-        final buttons = _actionsWidth;
-        final landedRoom = buttons == null
-            ? restRoom
-            : screenWidth - 12 - 5 - buttons - 8 - titleLeft;
-        final titleRoom =
-            math.max(0.0, restRoom + (landedRoom - restRoom) * c) / titleScale;
-
-        return AnnotatedRegion<SystemUiOverlayStyle>(
-          value: tone.isDark
-              ? SystemUiOverlayStyle.light
-              : SystemUiOverlayStyle.dark,
-          child: Stack(
-            clipBehavior: Clip.none,
-            children: [
-              // The scroll edge: content softens into the top of the screen
-              // once there's content under the bar to soften.
-              Positioned(
-                top: 0,
-                left: 0,
-                right: 0,
-                height: top + bar + 18,
-                child: IgnorePointer(
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: tone.isDark
+          ? SystemUiOverlayStyle.light
+          : SystemUiOverlayStyle.dark,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          // The scroll edge: content softens into the top of the screen once
+          // there's content up there to soften.
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            height: top + bar + 18,
+            child: IgnorePointer(
+              child: ValueListenableBuilder<double>(
+                valueListenable: _glassScroll,
+                builder: (context, offset, child) => Opacity(
+                  opacity: (offset / 32).clamp(0.0, 1.0),
+                  child: child,
+                ),
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      // Near-solid behind the status bar, where nothing
+                      // should read through the clock.
+                      colors: [
+                        veil.withValues(alpha: 0.94),
+                        veil.withValues(alpha: 0.7),
+                        veil.withValues(alpha: 0),
+                      ],
+                      stops: const [0, 0.5, 1],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          Positioned(
+            top: top,
+            left: 12,
+            right: 12,
+            height: bar,
+            child: Row(
+              children: [
+                // A tablet's ☰, then the mode that's ON (a trip), at the
+                // bar's left end.
+                if (DesktopLayout.isTablet(context)) ...[
+                  const SizedBox.square(
+                    dimension: ball,
+                    child: NavMenuButton(glassExtent: ball),
+                  ),
+                  const SizedBox(width: 8),
+                ],
+                if (ref.watch(activeModeProvider) != null) ...[
+                  const SizedBox.square(
+                    dimension: ball,
+                    child: LiquidGlass(child: Center(child: ModeOrb(size: 34))),
+                  ),
+                  const SizedBox(width: 8),
+                ],
+                Semantics(
+                  header: true,
+                  label: tr(_TopBar.titleFor(ref, index)),
+                  child: const SizedBox(width: 1, height: ball),
+                ),
+                Expanded(
                   child: Opacity(
-                    opacity: c,
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                          // Near-solid behind the status bar, where nothing
-                          // should read through the clock; easing off down the
-                          // capsule.
-                          colors: [
-                            veil.withValues(alpha: 0.94),
-                            veil.withValues(alpha: 0.7),
-                            veil.withValues(alpha: 0),
-                          ],
-                          stops: const [0, 0.5, 1],
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-              // The capsule: the actions at rest; the whole bar once the title
-              // has landed. Width follows the spring; speed squashes it.
-              if (menu)
-                Positioned(
-                  top: top + (bar - capsule) / 2,
-                  left: 12,
-                  width: capsule,
-                  height: capsule,
-                  child: const NavMenuButton(glassExtent: capsule),
-                ),
-              if (orb)
-                Positioned(
-                  top: top + (bar - capsule) / 2,
-                  left: 12 + menuInset,
-                  width: capsule,
-                  height: capsule,
-                  child: const LiquidGlass(
-                    child: Center(child: ModeOrb(size: 40)),
-                  ),
-                ),
-              Positioned(
-                top: top + (bar - capsule) / 2,
-                left: 12 + orbInset,
-                right: 12,
-                height: capsule,
-                child: LayoutBuilder(
-                  builder: (context, box) => Align(
-                    alignment: Alignment.centerRight,
-                    child: Opacity(
-                      opacity: ownGlass,
-                      child: Transform(
-                        alignment: Alignment.centerRight,
-                        transform: Matrix4.diagonal3Values(
-                          1 + squash * 0.35,
-                          1 - squash,
-                          1,
-                        ),
-                        child: LiquidGlass(
-                          key: _glassTopCapsule,
-                          child: _GlassCapsuleScope(
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 5,
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Flexible(
+                    opacity: ownGlass,
+                    child: LayoutBuilder(
+                      builder: (context, box) => Row(
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        children: [
+                          if (searching || out > 0.05)
+                            Expanded(
+                              child: Align(
+                                alignment: Alignment.centerRight,
+                                child: FractionallySizedBox(
+                                  widthFactor: math.max(out, 0.05),
+                                  child: Padding(
+                                    padding: const EdgeInsets.only(right: 8),
                                     child: SizedBox(
-                                      width:
-                                          box.maxWidth * liquid.clamp(0.0, 1.0),
-                                      // Laid out at full width and uncovered as
-                                      // the capsule stretches, so it never
-                                      // reflows mid-spring.
-                                      child: searching
-                                          ? ClipRect(
-                                              child: OverflowBox(
-                                                alignment: Alignment.centerLeft,
-                                                minWidth: 0,
-                                                maxWidth: box.maxWidth,
-                                                child: const _GlassTxSearch(),
-                                              ),
-                                            )
-                                          : null,
-                                    ),
-                                  ),
-                                  actions,
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-              // The one title, on top: riding the content, then flying into
-              // the capsule and staying there.
-              Positioned(
-                left: titleLeft,
-                top: titleTop,
-                child: IgnorePointer(
-                  child: AnimatedOpacity(
-                    // The search field takes the title's place.
-                    opacity: searching ? 0 : 1,
-                    duration: const Duration(milliseconds: 180),
-                    child: Transform.scale(
-                      scale: titleScale,
-                      alignment: Alignment.topLeft,
-                      child: ValueListenableBuilder<Money?>(
-                        // On the Dashboard, once Total money has scrolled away
-                        // under the bar, its figure takes the title's place.
-                        valueListenable: dashboardPinnedTotal,
-                        builder: (context, pinned, _) {
-                          final total = index == 0 ? pinned : null;
-                          final style = theme.textTheme.headlineLarge?.copyWith(
-                            fontSize: _GlassTopBar._largeSize,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: -1.2 + 0.8 * c,
-                            height: _GlassTopBar._lineHeight,
-                            color: cs.onSurface,
-                          );
-                          return AnimatedSwitcher(
-                            duration: const Duration(milliseconds: 280),
-                            switchInCurve: Curves.easeOutCubic,
-                            switchOutCurve: Curves.easeInCubic,
-                            transitionBuilder: (child, animation) =>
-                                FadeTransition(
-                                  opacity: animation,
-                                  child: SlideTransition(
-                                    position: Tween<Offset>(
-                                      begin: const Offset(0, 0.18),
-                                      end: Offset.zero,
-                                    ).animate(animation),
-                                    child: child,
-                                  ),
-                                ),
-                            // Both titles from the same left edge: the default
-                            // centres the shorter one on the longer while they
-                            // cross-fade, then it jumps left.
-                            layoutBuilder: (current, previous) => Stack(
-                              alignment: Alignment.topLeft,
-                              clipBehavior: Clip.none,
-                              children: [...previous, ?current],
-                            ),
-                            child: ConstrainedBox(
-                              key: ValueKey(total == null ? index : 'total'),
-                              constraints: BoxConstraints(maxWidth: titleRoom),
-                              child: total == null
-                                  ? Text(
-                                      title,
-                                      maxLines: 1,
-                                      softWrap: false,
-                                      overflow: TextOverflow.fade,
-                                      style: style,
-                                    )
-                                  : FittedBox(
-                                      fit: BoxFit.scaleDown,
-                                      alignment: Alignment.centerLeft,
-                                      child: PinnedTotalTitle(
-                                        total,
-                                        style: style,
+                                      height: ball,
+                                      child: LiquidGlass(
+                                        child: searching
+                                            ? const _GlassTxSearch()
+                                            : const SizedBox.expand(),
                                       ),
                                     ),
+                                  ),
+                                ),
+                              ),
                             ),
-                          );
-                        },
+                          // A long row of picked buttons on a narrow phone
+                          // shrinks to fit.
+                          ConstrainedBox(
+                            constraints: BoxConstraints(maxWidth: box.maxWidth),
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.centerRight,
+                              child: actions,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
-        );
-      },
+        ],
+      ),
     );
   }
 }
@@ -637,6 +395,19 @@ class _LiquidTabBar extends StatefulWidget {
   State<_LiquidTabBar> createState() => _LiquidTabBarState();
 }
 
+/// Cuts the ➕ off beside the capsule as it slides away, but not the snow on
+/// it, nor whoever is holding it.
+class _SnowRoomClipper extends CustomClipper<Rect> {
+  const _SnowRoomClipper();
+
+  @override
+  Rect getClip(Size size) =>
+      Rect.fromLTRB(-6, -80, size.width + kGlassBarSide, size.height + 12);
+
+  @override
+  bool shouldReclip(_SnowRoomClipper old) => false;
+}
+
 class _LiquidTabBarState extends State<_LiquidTabBar>
     with SingleTickerProviderStateMixin {
   // Unbounded: the spring may carry it a hair past 0 or 1.
@@ -705,7 +476,19 @@ class _LiquidTabBarState extends State<_LiquidTabBar>
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: kGlassBarMaxWidth),
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: kGlassBarSide),
+              // Room for whoever holds the ➕, so a page's last row and its own
+              // buttons end clear of them.
+              padding: EdgeInsets.fromLTRB(
+                kGlassBarSide,
+                math.max(
+                  0,
+                  (ThemeEffects.of(context)?.holder?.above ?? 0) -
+                      _LiquidTabBar.height / 2 -
+                      8,
+                ),
+                kGlassBarSide,
+                0,
+              ),
               child: AnimatedBuilder(
                 animation: Listenable.merge([_morph, GlassBarMorph.progress]),
                 builder: (context, _) {
@@ -813,23 +596,30 @@ class _LiquidTabBarState extends State<_LiquidTabBar>
                                     // the bar thickens into a sheet's frost — the
                                     // month grid is something to read, and through
                                     // clear glass the page behind read through it.
-                                    child: LiquidGlass(
-                                      borderRadius: BorderRadius.circular(
-                                        32 - 4 * open,
+                                    child: SnowyCard(
+                                      radius: 32 - 4 * open,
+                                      fixed: true,
+                                      child: LiquidGlass(
+                                        borderRadius: BorderRadius.circular(
+                                          32 - 4 * open,
+                                        ),
+                                        frost: Color.lerp(
+                                          tone.barFrost,
+                                          tone.sheetFrost,
+                                          open,
+                                        ),
+                                        blur:
+                                            GlassStyle.barBlur +
+                                            (24 - GlassStyle.barBlur) * open,
+                                        refraction: open > 0.95
+                                            ? 0
+                                            : 18 * (1 - open),
+                                        light: (1 - open / 0.85).clamp(
+                                          0.0,
+                                          1.0,
+                                        ),
+                                        child: body,
                                       ),
-                                      frost: Color.lerp(
-                                        tone.barFrost,
-                                        tone.sheetFrost,
-                                        open,
-                                      ),
-                                      blur:
-                                          GlassStyle.barBlur +
-                                          (24 - GlassStyle.barBlur) * open,
-                                      refraction: open > 0.95
-                                          ? 0
-                                          : 18 * (1 - open),
-                                      light: (1 - open / 0.85).clamp(0.0, 1.0),
-                                      child: body,
                                     ),
                                   ),
                           ),
@@ -837,6 +627,7 @@ class _LiquidTabBarState extends State<_LiquidTabBar>
                       ),
                       // The ➕ slides away while the bar is the picker or a sheet.
                       ClipRect(
+                        clipper: const _SnowRoomClipper(),
                         child: SizedBox(
                           width: addExtent * (1 - away),
                           height: _LiquidTabBar.height,
@@ -865,7 +656,13 @@ class _LiquidTabBarState extends State<_LiquidTabBar>
                                                 Curves.easeOutBack.transform(
                                                   (1 - away).clamp(0.0, 1.0),
                                                 ),
-                                        child: widget.add,
+                                        child: AddHolder(
+                                          child: SnowyCard(
+                                            radius: _LiquidTabBar.height / 2,
+                                            fixed: true,
+                                            child: widget.add,
+                                          ),
+                                        ),
                                       ),
                                     ),
                                   ),

@@ -1,7 +1,6 @@
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
 import 'package:flutter/rendering.dart';
@@ -9,10 +8,14 @@ import 'package:flutter/scheduler.dart';
 
 import 'app_colors.dart';
 import 'app_motion.dart';
+import 'ice.dart';
 import 'theme_shape.dart';
 import '../../core/l10n/l10n.dart';
 
-/// The Glass theme's building blocks, modelled on iOS's Liquid Glass.
+/// The Ice theme's building blocks. Ice took over the Glass theme's place —
+/// its floating bars, lens and motion — so the code still says "glass" for a
+/// see-through surface, and `glass` is what is stored. What makes it ice is
+/// in `ice.dart`.
 ///
 /// Two materials, two layers — the same split Apple draws:
 ///  * **Content** ([GlassPane]): cards and grouped lists. A thin, mostly
@@ -204,6 +207,34 @@ class GlassTone {
   );
 
   /// Dark glass over pure black — iOS's dark grouped look, in glass.
+  static const ice = GlassTone(
+    brightness: Brightness.dark,
+    // Deep, not bright: green and red amounts have to read on it.
+    frostHigh: Color(0xA80D3245),
+    frostLow: Color(0xC2061B28),
+    controlFrost: Color(0x5272B4D2),
+    selected: Color(0x4DBDEBFF),
+    sheetFrost: Color(0xDB0C2433),
+    floating: Color(0xF2123245),
+    solidFrost: Color(0xF50F2B3C),
+    fill: Color(0x2EA6DFF7),
+    separator: Color(0x3DBDEBFF),
+    rimStrength: 0.95,
+    shadowOpacity: 0.5,
+    barrier: Color(0x99020C14),
+    quiet: Color(0xFF6E93A6),
+    grabber: Color(0x80BDEBFF),
+    switchOff: Color(0x5278A0B4),
+    track: Color(0x3D78A0B4),
+    thumb: Color(0x59BDEBFF),
+    ambient: 0.16,
+    ambientBlur: 12,
+    edge: Color(0x4DBDEBFF),
+    // Thick ice: what slides beneath the tabs is only a cold shape.
+    barFrost: Color(0xB3153A4F),
+  );
+
+  /// Dark glass over pure black. No longer worn; see [GlassBackdrop].
   static const ink = GlassTone(
     brightness: Brightness.dark,
     frostHigh: Color(0x29FFFFFF),
@@ -234,7 +265,7 @@ class GlassTone {
   );
 }
 
-/// The kind of glass the Glass theme is made of — Settings → Theme → Glass.
+/// The kind of ice the Ice theme is made of — Settings → Theme → Ice.
 ///
 /// The name is what gets stored, so **never rename a value**. Add new ones
 /// (Deep Glass is planned) at the end.
@@ -242,17 +273,17 @@ enum GlassMaterial {
   /// iOS's Liquid Glass: near-clear, lensed at the rim, lit by what's
   /// beneath it. Presses make it swell and glow under the finger.
   liquid(
-    label: 'Liquid Glass',
-    description: 'Clear glass that bends and catches the light beneath it',
-    icon: Icons.water_drop_rounded,
+    label: 'Clear ice',
+    description: 'See-through ice that bends light and cracks where you press',
+    icon: Icons.diamond_outlined,
   ),
 
   /// Classic glassmorphism: soft, evenly frosted panes behind a crisp
   /// light edge, no lens. Presses dip and settle.
   glassmorphism(
-    label: 'Glassmorphism',
-    description: 'Soft frosted panes with a crisp, even edge',
-    icon: Icons.blur_on_rounded,
+    label: 'Frosted ice',
+    description: 'Cloudy slabs, white with frost, with an even edge',
+    icon: Icons.ac_unit_rounded,
   );
 
   const GlassMaterial({
@@ -404,8 +435,9 @@ extension GlassToneTuning on GlassTone {
     );
     return GlassTone(
       brightness: brightness,
-      frostHigh: veil(0.1, 0.22),
-      frostLow: veil(0.05, 0.14),
+      // Ice clouds over, but stays dark enough to read amounts on.
+      frostHigh: Color.alphaBlend(veil(0.04, 0.09), frostHigh),
+      frostLow: Color.alphaBlend(veil(0.02, 0.06), frostLow),
       controlFrost: veil(0.09, 0.2),
       selected: veil(0.14, 0.26),
       sheetFrost: _alpha(sheetFrost, t, floor: 0.8, ceiling: 0.95),
@@ -499,6 +531,21 @@ enum GlassBackdrop {
       Color(0xFF0F7F8A),
       Color(0xFF7A2BB0),
     ],
+  ),
+
+  /// The Ice theme's page: a frozen lake at night. The only one worn now —
+  /// the others are kept so that what an older build stored still parses.
+  ice(
+    label: 'Ice',
+    tone: GlassTone.ice,
+    base: Color(0xFF03111B),
+    pools: [
+      Color(0xFF14587A),
+      Color(0xFF0B3C5A),
+      Color(0xFF0F4D66),
+      Color(0xFF16647E),
+      Color(0xFF093250),
+    ],
   );
 
   const GlassBackdrop({
@@ -521,7 +568,11 @@ enum GlassBackdrop {
   bool get isDark => tone.isDark;
 
   /// The colours text and controls take on this background.
-  Palette get palette => isDark ? AppPalettes.glassDark : AppPalettes.glass;
+  Palette get palette => this == ice
+      ? AppPalettes.ice
+      : isDark
+      ? AppPalettes.glassDark
+      : AppPalettes.glass;
 
   static GlassBackdrop? byName(String name) {
     for (final b in values) {
@@ -589,6 +640,7 @@ enum GlassBackdrop {
       );
     }
     if (pools.isEmpty) return;
+    if (this == GlassBackdrop.ice) paintFrozenLake(canvas, screen);
     // Dark wallpapers sit a step back, so text and amounts printed straight
     // on them (section headers, day totals) stay readable over the colour.
     if (isDark) canvas.drawRect(rect, Paint()..color = const Color(0x40000000));
@@ -826,6 +878,8 @@ class GlassPane extends StatelessWidget {
     final surface = AppSurface.of(context);
     final tone = surface.tone;
 
+    // Marks in the ice go over its colour and under what it holds.
+    final held = IceSlab(frost: surface.feel.intensity, child: child);
     Widget pane = DecoratedBox(
       decoration: BoxDecoration(
         color: frost,
@@ -840,12 +894,12 @@ class GlassPane extends StatelessWidget {
               ),
       ),
       child: tint == null
-          ? child
+          ? held
           : DecoratedBox(
               decoration: BoxDecoration(
                 color: tint!.withValues(alpha: (tint!.a * 0.35).clamp(0, 0.3)),
               ),
-              child: child,
+              child: held,
             ),
     );
     pane = CustomPaint(
@@ -1471,7 +1525,7 @@ class _GlassButtonState extends State<GlassButton>
           Positioned.fill(
             child: IgnorePointer(
               child: RepaintBoundary(
-                child: CustomPaint(painter: _TouchLightPainter(_glow, _touch)),
+                child: CustomPaint(painter: IceTouchPainter(_glow, _touch)),
               ),
             ),
           ),
@@ -1525,43 +1579,6 @@ class _GlassButtonState extends State<GlassButton>
     }
     return result;
   }
-}
-
-/// The light a finger leaves in Liquid Glass: a soft white bloom centred on
-/// the touch, fading in fast and out slowly after the finger lifts.
-class _TouchLightPainter extends CustomPainter {
-  _TouchLightPainter(this.glow, this.touch)
-    : super(repaint: Listenable.merge([glow, touch]));
-
-  final Animation<double> glow;
-  final ValueListenable<Offset?> touch;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final g = Curves.easeOut.transform(glow.value);
-    if (g <= 0.001 || size.isEmpty) return;
-    final rect = Offset.zero & size;
-    final centre = touch.value ?? rect.center;
-    final radius = size.longestSide * 0.9;
-    canvas.drawRect(
-      rect,
-      Paint()
-        ..shader = ui.Gradient.radial(
-          centre,
-          radius,
-          [
-            Colors.white.withValues(alpha: 0.32 * g),
-            Colors.white.withValues(alpha: 0.08 * g),
-            Colors.white.withValues(alpha: 0),
-          ],
-          const [0, 0.45, 1],
-        ),
-    );
-  }
-
-  @override
-  bool shouldRepaint(_TouchLightPainter old) =>
-      old.glow != glow || old.touch != touch;
 }
 
 /// The glyph inside a Glass back/close button: a small glass disc. Used by
@@ -1628,9 +1645,9 @@ class GlassRimPainter extends CustomPainter {
         rect.topLeft,
         rect.bottomRight,
         [
-          Colors.white.withValues(alpha: 0.55 * strength),
-          Colors.white.withValues(alpha: 0.16 * strength),
-          Colors.white.withValues(alpha: 0.3 * strength),
+          iceLight.withValues(alpha: 0.55 * strength),
+          iceLight.withValues(alpha: 0.16 * strength),
+          iceLight.withValues(alpha: 0.3 * strength),
         ],
         const [0, 0.55, 1],
       );
@@ -1642,10 +1659,10 @@ class GlassRimPainter extends CustomPainter {
         rect.topCenter,
         rect.bottomCenter,
         [
-          Colors.white.withValues(alpha: 0.85 * strength),
-          Colors.white.withValues(alpha: 0.16 * strength),
-          Colors.white.withValues(alpha: 0.08 * strength),
-          Colors.white.withValues(alpha: 0.14 * strength),
+          iceLight.withValues(alpha: 0.85 * strength),
+          iceLight.withValues(alpha: 0.16 * strength),
+          iceLight.withValues(alpha: 0.08 * strength),
+          iceLight.withValues(alpha: 0.14 * strength),
         ],
         [0, lit, 1 - lit * 0.5, 1],
       );
@@ -1668,7 +1685,7 @@ class GlassRimPainter extends CustomPainter {
             0.08, // top-right
             0.22, // right again
           ])
-            Colors.white.withValues(alpha: a * strength),
+            iceLight.withValues(alpha: a * strength),
         ],
         const [0, 0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 0.875, 1],
       );
@@ -1678,6 +1695,26 @@ class GlassRimPainter extends CustomPainter {
       ..strokeWidth = 1
       ..shader = shader;
     final r = _resolve(radius, size);
+    if (topLit && size.height >= 40) {
+      // The cut edge of the slab: a second, fainter line just inside shows
+      // how thick the ice is.
+      canvas.drawRSuperellipse(
+        (r - BorderRadius.circular(3)).toRSuperellipse(rect.deflate(3.5)),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 0.8
+          ..shader = ui.Gradient.linear(
+            rect.topLeft,
+            rect.bottomRight,
+            [
+              iceLight.withValues(alpha: 0.34 * strength),
+              iceLight.withValues(alpha: 0.03 * strength),
+              iceLight.withValues(alpha: 0.16 * strength),
+            ],
+            const [0, 0.5, 1],
+          ),
+      );
+    }
     if (continuous) {
       canvas.drawRSuperellipse(r.toRSuperellipse(inner), paint);
     } else {

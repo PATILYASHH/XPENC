@@ -215,6 +215,22 @@ class AppPalettes {
     onPrimary: Color(0xFFFFFFFF),
   );
 
+  /// Ice: pale blue on deep water. [accent] sits under white icons and
+  /// labels, [primary] is what links and figures are written in.
+  static const ice = Palette(
+    brightness: Brightness.dark,
+    bg: Color(0xFF03111B),
+    surface: Color(0x33A6DFF7),
+    surfaceHigh: Color(0x1FA6DFF7),
+    track: Color(0x33A6DFF7),
+    border: Color(0x47BDEBFF),
+    text: Color(0xFFF1FAFF),
+    textMuted: Color(0xFFA5C3D1),
+    accent: Color(0xFF1B83BB),
+    primary: Color(0xFF9BE4FA),
+    onPrimary: Color(0xFF04202E),
+  );
+
   /// Glass on a dark background (Black, Ocean, Nebula): iOS's dark-mode
   /// label colours and system blue, over clear dark glass.
   static const glassDark = Palette(

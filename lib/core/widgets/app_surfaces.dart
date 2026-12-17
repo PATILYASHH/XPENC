@@ -11,6 +11,7 @@ import '../icon_packs/logo_library.dart';
 import '../layout/desktop.dart';
 import '../theme/app_motion.dart';
 import '../theme/glass.dart';
+import '../theme/snowy_card.dart';
 import '../theme/theme_shape.dart';
 import '../theme/zoom_origin.dart';
 import 'glass_sheet.dart';
@@ -66,13 +67,17 @@ class AppCard extends StatelessWidget {
         : BorderRadius.circular(AppSurface.of(context).isGlass ? 26 : 12);
 
     if (!AppSurface.of(context).isGlass) {
-      return Card(
-        margin: margin,
-        clipBehavior: clipBehavior,
-        shape: shape,
-        color: color,
-        // Inside the card's margin, so a page zooms out of the card itself.
-        child: ZoomSource(radius: radius.topLeft.x, child: child),
+      return SnowyCard(
+        radius: radius.topLeft.x,
+        margin: margin ?? cardTheme.margin ?? const EdgeInsets.all(4),
+        child: Card(
+          margin: margin,
+          clipBehavior: clipBehavior,
+          shape: shape,
+          color: color,
+          // Inside the card's margin, so a page zooms out of the card itself.
+          child: ZoomSource(radius: radius.topLeft.x, child: child),
+        ),
       );
     }
 
@@ -80,14 +85,17 @@ class AppCard extends StatelessWidget {
       container: true,
       child: Padding(
         padding: margin ?? cardTheme.margin ?? EdgeInsets.zero,
-        child: ZoomSource(
+        child: SnowyCard(
           radius: radius.topLeft.x,
-          child: GlassPane(
-            borderRadius: radius,
-            tint: color,
-            // A transparent Material so ink splashes from the card's
-            // InkWells/ListTiles still have somewhere to draw, as on a Card.
-            child: Material(type: MaterialType.transparency, child: child),
+          child: ZoomSource(
+            radius: radius.topLeft.x,
+            child: GlassPane(
+              borderRadius: radius,
+              tint: color,
+              // A transparent Material so ink splashes from the card's
+              // InkWells/ListTiles still have somewhere to draw, as on a Card.
+              child: Material(type: MaterialType.transparency, child: child),
+            ),
           ),
         ),
       ),
@@ -1150,7 +1158,7 @@ class _GlassTabbedBodyState extends State<GlassTabbedBody> {
     final i = v.floor();
     final a = _offsets[i] ?? 0;
     final b = _offsets[math.min(i + 1, last)] ?? 0;
-    final pixels = glassLargeTitleExtent + math.max(0.0, a + (b - a) * (v - i));
+    final pixels = math.max(0.0, a + (b - a) * (v - i));
     if (pixels == _reported) return;
     _reported = pixels;
     TopBarScrollNotification(pixels).dispatch(context);
@@ -1159,10 +1167,7 @@ class _GlassTabbedBodyState extends State<GlassTabbedBody> {
   @override
   Widget build(BuildContext context) {
     final mq = MediaQuery.of(context);
-    // The bar's bottom edge: the large-title row is given back.
-    final barBottom = widget.underShellBar
-        ? math.max(0.0, mq.padding.top - glassLargeTitleExtent)
-        : mq.padding.top;
+    final barBottom = mq.padding.top;
     final switchTop = barBottom + 2;
     return Stack(
       children: [

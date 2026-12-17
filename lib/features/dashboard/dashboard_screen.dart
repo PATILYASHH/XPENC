@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -14,8 +12,9 @@ import '../../core/layout/masonry.dart';
 import '../../core/money.dart';
 import '../../core/security/nct.dart';
 import '../../core/theme/app_colors.dart';
-import '../../core/theme/bar_page_transition.dart';
 import '../../core/theme/glass.dart';
+import '../../core/theme/bar_page_transition.dart';
+import '../../core/theme/theme_effects.dart';
 import '../../core/theme/theme_motifs.dart';
 import '../../core/theme/theme_pack.dart';
 import '../../core/theme/theme_preset.dart';
@@ -517,14 +516,10 @@ class _NetWorthCardState extends ConsumerState<_NetWorthCard>
         viewport is RenderBox &&
         viewport.attached) {
       // The bar's bottom edge: the top of the scroll view, plus — under
-      // Glass, where the page runs under the bar — the bar itself, less
-      // the large title's room that collapses away.
+      // Glass, where the page runs under the bar — the bar itself.
       final barBottom =
           viewport.localToGlobal(Offset.zero).dy +
-          math.max(
-            0.0,
-            MediaQuery.paddingOf(context).top - glassLargeTitleExtent,
-          );
+          MediaQuery.paddingOf(context).top;
       final figureBottom = box.localToGlobal(Offset(0, box.size.height)).dy;
       under = figureBottom <= barBottom;
     }
@@ -863,6 +858,26 @@ class _NetWorthCardState extends ConsumerState<_NetWorthCard>
                           background:
                               theme.cardTheme.color ??
                               theme.colorScheme.surface,
+                          snow: switch (ThemeEffects.of(
+                            context,
+                          )?.capOn(theme.brightness)) {
+                            null => null,
+                            // Green is good news: spending and debt going up
+                            // aren't.
+                            final white
+                                when metric == _MoneyMetric.expense ||
+                                    metric == _MoneyMetric.loan =>
+                              (
+                                white: white,
+                                rising: AppColors.expense,
+                                falling: AppColors.income,
+                              ),
+                            final white => (
+                              white: white,
+                              rising: AppColors.income,
+                              falling: AppColors.expense,
+                            ),
+                          },
                         )
                       else
                         const SizedBox(height: 22),

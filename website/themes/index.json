@@ -10,6 +10,14 @@
    "file": "packs/xpenc-theme-summer27.json",
    "bytes": 2301,
    "updated": "2026-12-17"
+  },
+  {
+   "id": "xmas26",
+   "name": "Christmas 2026",
+   "description": "Ice, snow and bells, with Santa passing over",
+   "file": "packs/xpenc-theme-xmas26.json",
+   "bytes": 17362,
+   "updated": "2026-12-17"
   }
  ]
 }

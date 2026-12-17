@@ -36,9 +36,14 @@ import '../branding/app_info.dart';
 import '../branding/brand_mark.dart';
 import '../budget_cycle.dart';
 import '../layout/desktop.dart';
+import '../theme/add_holder.dart';
+import '../theme/app_colors.dart';
 import '../theme/app_motion.dart';
 import '../theme/bar_page_transition.dart';
 import '../theme/glass.dart';
+import '../theme/snow_motion.dart';
+import '../theme/snowy_card.dart';
+import '../theme/theme_effects.dart';
 import '../theme/theme_shape.dart';
 import '../widgets/nav_bar_inset.dart';
 import '../../core/l10n/l10n.dart';
@@ -359,7 +364,7 @@ class AppShell extends ConsumerWidget {
                   },
                   child: Stack(
                     children: [
-                      _TabSwitchFade(index: index, child: tabBody),
+                      tabBody,
                       // Under the bars: dims the page while the tab bar is the
                       // month picker, and folds it back on a tap.
                       const Positioned.fill(child: _GlassMonthScrim()),
@@ -947,6 +952,29 @@ class _GlassQuickActionsState extends State<_GlassQuickActions>
   );
   int? _selected;
 
+  @override
+  void initState() {
+    super.initState();
+    for (final moves in [_open, _pick, widget.hovered]) {
+      moves.addListener(_strikeSnow);
+    }
+    // The kick of it all springing out.
+    SnowMotion.instance.push(const Offset(40, 14));
+  }
+
+  /// Under a theme with snow, the bubbles knock off what they fly through.
+  void _strikeSnow() => SnowMotion.instance.strikers = [
+    for (var i = 0; i < widget.centres.length; i++)
+      if (_pose(i) case (final centre, final scale))
+        (
+          centre,
+          _bubble /
+              2 *
+              scale *
+              (widget.hovered.value == i && _selected != i ? 1.22 : 1),
+        ),
+  ];
+
   /// Animates the fan away: on a pick the chosen bubble flies back into the
   /// ➕ and merges with it (the ➕ then swells into the page — see
   /// [GlassRevealTransition]) while the rest retract; on a cancel everything
@@ -975,6 +1003,8 @@ class _GlassQuickActionsState extends State<_GlassQuickActions>
 
   @override
   void dispose() {
+    widget.hovered.removeListener(_strikeSnow);
+    SnowMotion.instance.strikers = const [];
     _open.dispose();
     _pick.dispose();
     super.dispose();
@@ -1048,9 +1078,8 @@ class _GlassQuickActionsState extends State<_GlassQuickActions>
     );
   }
 
-  Widget _bubbleAt(BuildContext context, int i, bool hovered) {
-    final cs = Theme.of(context).colorScheme;
-    final tone = AppSurface.of(context).tone;
+  /// Where bubble [i]'s centre is just now, and its size.
+  (Offset, double) _pose(int i) {
     final p = _progress(i);
     final picked = _selected == i;
     // The picked bubble rides its own flight home instead: back down into
@@ -1063,6 +1092,15 @@ class _GlassQuickActionsState extends State<_GlassQuickActions>
     // would trail behind the bubble and smear its pop-out.
     const landed = _LiquidTabBar.height / _bubble;
     final scale = picked ? 1.22 + (landed - 1.22) * home : 0.35 + 0.65 * p;
+    return (centre, scale);
+  }
+
+  Widget _bubbleAt(BuildContext context, int i, bool hovered) {
+    final cs = Theme.of(context).colorScheme;
+    final tone = AppSurface.of(context).tone;
+    final picked = _selected == i;
+    final (centre, scale) = _pose(i);
+    final p = _progress(i);
     final opacity = picked ? 1.0 : p.clamp(0.0, 1.0);
     final glyph = hovered || picked ? Colors.white : cs.secondary;
     return Positioned(
@@ -1397,55 +1435,6 @@ const bottomNavCatalogLabels = <String, String>{
 /// budgets, no net worth. Excluded from [AppShell._slotIds]'s resolution and
 /// from the "Customize bottom nav" picker while Basic is active.
 const basicModeHiddenCatalogIds = {'budgets', 'accounts'};
-
-/// Glass's tab change: the new tab fades up out of a slight depth instead
-/// of cutting in. Animates the one, never-remounted [child] (the
-/// navigation shell), so every tab keeps its state and scroll position.
-class _TabSwitchFade extends StatefulWidget {
-  const _TabSwitchFade({required this.index, required this.child});
-
-  final int index;
-  final Widget child;
-
-  @override
-  State<_TabSwitchFade> createState() => _TabSwitchFadeState();
-}
-
-class _TabSwitchFadeState extends State<_TabSwitchFade>
-    with SingleTickerProviderStateMixin {
-  late final _controller = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 240),
-    value: 1,
-  );
-  late final _curve = CurvedAnimation(
-    parent: _controller,
-    curve: Curves.easeOutCubic,
-  );
-  late final _opacity = Tween<double>(begin: 0.55, end: 1).animate(_curve);
-  late final _scale = Tween<double>(begin: 0.992, end: 1).animate(_curve);
-
-  @override
-  void didUpdateWidget(_TabSwitchFade old) {
-    super.didUpdateWidget(old);
-    if (old.index != widget.index) _controller.forward(from: 0);
-  }
-
-  @override
-  void dispose() {
-    _curve.dispose();
-    _controller.dispose();
-    super.dispose();
-  }
-
-  // Transitions, not a builder: the fade and scale run on the compositor
-  // without rebuilding the tab underneath on every frame.
-  @override
-  Widget build(BuildContext context) => FadeTransition(
-    opacity: _opacity,
-    child: ScaleTransition(scale: _scale, child: widget.child),
-  );
-}
 
 /// Glass's SF-Symbols-style glyphs per branch (outline, filled), keyed by
 /// the same branch numbers as `_catalog`.
@@ -1894,7 +1883,7 @@ class _TopBar extends ConsumerWidget implements PreferredSizeWidget {
         ref.watch(topBarButtonsProvider) ?? const [TopBarButton.inbox];
     return [
       for (var i = 0; i < picked.length; i++) ...[
-        if (i > 0) const SizedBox(width: 4),
+        if (i > 0) const _BarGap(),
         _ownButton(context, ref, picked[i], index),
       ],
     ];
@@ -1921,14 +1910,14 @@ class _TopBar extends ConsumerWidget implements PreferredSizeWidget {
             key: const ValueKey('top-bar-settled'),
             tooltip: tr('Settled'),
             icon: const AppIcon(Icons.task_alt_rounded),
-            onPressed: () => _pushFromTop(context, '/persons/settled'),
+            opens: '/persons/settled',
           );
         }
         return _TonalIconButton(
           key: key,
           tooltip: tr('Review Inbox'),
           icon: const AppIcon(Icons.inbox_outlined),
-          onPressed: () => _pushFromTop(context, '/inbox'),
+          opens: '/inbox',
         );
       case TopBarButton.privacy:
         final hidden = ref.watch(hideAmountsProvider);
@@ -1945,21 +1934,21 @@ class _TopBar extends ConsumerWidget implements PreferredSizeWidget {
           key: key,
           tooltip: tr('Search'),
           icon: const AppIcon(Icons.search_rounded),
-          onPressed: () => _pushFromTop(context, '/search'),
+          opens: '/search',
         );
       case TopBarButton.settings:
         return _TonalIconButton(
           key: key,
           tooltip: tr('Settings'),
           icon: const AppIcon(Icons.settings_outlined),
-          onPressed: () => _pushFromTop(context, '/more/settings'),
+          opens: '/more/settings',
         );
       case TopBarButton.about:
         return _TonalIconButton(
           key: key,
           tooltip: tr('About {0}', [AppInfo.name]),
           icon: const BrandMark(size: 22),
-          onPressed: () => _pushFromTop(context, '/more/about'),
+          opens: '/more/about',
         );
     }
   }
@@ -1994,30 +1983,30 @@ class _TopBar extends ConsumerWidget implements PreferredSizeWidget {
       case 0: // Dashboard
         return [
           const _DashboardMonthButton(),
-          const SizedBox(width: 4),
+          const _BarGap(),
           // The built-in bar's About — once the person picks their own
           // buttons, About is one they can pick (or not).
           if (ref.watch(topBarButtonsProvider) == null) ...[
             _ownButton(context, ref, TopBarButton.about, index),
-            const SizedBox(width: 4),
+            const _BarGap(),
           ],
         ];
       case 1: // Transactions
-        return const [_TransactionsBarActions(), SizedBox(width: 4)];
+        return const [_TransactionsBarActions(), _BarGap()];
       case 2: // Persons
         return [
           _TonalIconButton(
             tooltip: tr('Archived'),
             icon: const AppIcon(Icons.inventory_2_outlined),
-            onPressed: () => _pushFromTop(context, '/persons/archived'),
+            opens: '/persons/archived',
           ),
-          const SizedBox(width: 4),
+          const _BarGap(),
           _TonalIconButton(
             tooltip: tr('Add person'),
             icon: const AppIcon(Icons.person_add_alt_1_outlined),
             onPressed: () => showAddPersonDialog(context, ref),
           ),
-          const SizedBox(width: 4),
+          const _BarGap(),
         ];
       case 4: // Calendar
         return [
@@ -2028,7 +2017,7 @@ class _TopBar extends ConsumerWidget implements PreferredSizeWidget {
               onPressed: () =>
                   ref.read(calendarGoToTodaySignalProvider.notifier).state++,
             ),
-            const SizedBox(width: 4),
+            const _BarGap(),
           ],
           _TonalIconButton(
             tooltip: tr('Add'),
@@ -2036,7 +2025,7 @@ class _TopBar extends ConsumerWidget implements PreferredSizeWidget {
             onPressed: () =>
                 ref.read(calendarAddSignalProvider.notifier).state++,
           ),
-          const SizedBox(width: 4),
+          const _BarGap(),
         ];
       default: // More, Budgets, Accounts, Stats, Payees — no tab-specific
         // action yet (Budgets/Stats keep their PDF-download action reachable
@@ -2058,48 +2047,61 @@ class _TonalIconButton extends StatelessWidget {
   const _TonalIconButton({
     required this.icon,
     required this.tooltip,
-    required this.onPressed,
+    this.onPressed,
+    this.opens,
     super.key,
-  });
+  }) : assert((onPressed == null) != (opens == null));
+
+  /// Across, as a ball of ice.
+  static const double ball = 44;
 
   final Widget icon;
   final String tooltip;
-  final VoidCallback onPressed;
+  final VoidCallback? onPressed;
+
+  /// The page this opens, which under Ice grows out of the button.
+  final String? opens;
 
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    if (_GlassCapsuleScope.of(context)) {
-      return IconButton(
-        tooltip: tooltip,
-        onPressed: onPressed,
-        style: IconButton.styleFrom(
-          minimumSize: const Size(42, 42),
-          padding: const EdgeInsets.all(9),
-          iconSize: 22,
-          foregroundColor: cs.onSurface,
-        ),
-        icon: icon,
-      );
-    }
     if (AppSurface.of(context).isGlass) {
+      // Inside the ball, for [pushFromTopBar] to find which one it was.
+      late BuildContext inside;
       return GlassButton(
-        size: 42,
-        backdrop: false,
+        size: ball,
         tooltip: tooltip,
-        onPressed: onPressed,
-        child: IconTheme.merge(
-          data: IconThemeData(size: 21, color: cs.onSurface),
-          child: icon,
+        onPressed: onPressed ?? () => pushFromTopBar<void>(inside, opens!),
+        child: Builder(
+          builder: (context) {
+            inside = context;
+            return IconTheme.merge(
+              data: IconThemeData(size: 21, color: cs.onSurface),
+              child: icon,
+            );
+          },
         ),
       );
     }
     return Material(
       color: cs.secondary.withValues(alpha: 0.08),
       shape: const CircleBorder(),
-      child: IconButton(tooltip: tooltip, icon: icon, onPressed: onPressed),
+      child: IconButton(
+        tooltip: tooltip,
+        icon: icon,
+        onPressed: onPressed ?? () => context.push(opens!),
+      ),
     );
   }
+}
+
+/// Between two top-bar buttons: balls of ice need air around them.
+class _BarGap extends StatelessWidget {
+  const _BarGap();
+
+  @override
+  Widget build(BuildContext context) =>
+      SizedBox(width: AppSurface.of(context).isGlass ? 8 : 4);
 }
 
 /// The Dashboard's month switcher: a tonal pill naming the month being
@@ -2115,7 +2117,6 @@ class _DashboardMonthButton extends ConsumerWidget {
     final cs = theme.colorScheme;
     final month = ref.watch(selectedMonthProvider);
     final startDay = ref.watch(budgetStartDayProvider);
-    final glass = AppSurface.of(context).isGlass;
 
     Future<void> pick() async {
       final picked = await showMonthPickerSheet(
@@ -2129,59 +2130,25 @@ class _DashboardMonthButton extends ConsumerWidget {
       }
     }
 
-    /// [fold] 0: icon and month. 1: the icon alone — a round button like
-    /// its neighbours, once the title has flown into the capsule and needs
-    /// the room (the two overlapped).
-    Widget labelFor(double fold) {
-      final style = theme.textTheme.labelLarge?.copyWith(
-        fontWeight: FontWeight.w600,
-      );
-      final ink = style?.color ?? cs.onSurface;
-      return Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            AppIcon(
-              glass ? CupertinoIcons.calendar : Icons.calendar_month_rounded,
-              size: 18,
-              color: glass ? cs.secondary : cs.primary,
-            ),
-            if (fold < 1) ...[
-              SizedBox(width: 6 * (1 - fold)),
-              ClipRect(
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  widthFactor: 1 - fold,
-                  child: Text(
-                    DateFormat('MMM yyyy').format(month),
-                    maxLines: 1,
-                    softWrap: false,
-                    // Gone before it's half folded, so it never reads as
-                    // text being cut.
-                    style: style?.copyWith(
-                      color: ink.withValues(
-                        alpha: ink.a * (1 - fold * 2).clamp(0.0, 1.0),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ],
-        ),
-      );
-    }
-
-    if (_GlassCapsuleScope.of(context)) {
-      return Material(
-        type: MaterialType.transparency,
-        child: InkWell(
-          customBorder: const StadiumBorder(),
-          // Under Glass the tab bar itself grows into the month picker — on
+    if (AppSurface.of(context).isGlass) {
+      // The month itself is the icon: a ball of ice like its neighbours.
+      TextStyle? line(double size, Color color) =>
+          theme.textTheme.labelLarge?.copyWith(
+            fontSize: size,
+            height: 1.1,
+            letterSpacing: 0,
+            fontWeight: FontWeight.w700,
+            color: color,
+          );
+      return Semantics(
+        value: DateFormat('MMMM yyyy').format(month),
+        child: GlassButton(
+          size: _TonalIconButton.ball,
+          tooltip: tr('Change month'),
+          // Under Ice the tab bar itself grows into the month picker — on
           // a phone. A tablet's rail is a column with no room to grow into
           // a year of months: there it's a sheet.
-          onTap: () {
+          onPressed: () {
             HapticFeedback.selectionClick();
             if (DesktopLayout.isTablet(context)) {
               pick();
@@ -2189,31 +2156,46 @@ class _DashboardMonthButton extends ConsumerWidget {
               _glassMonthPicker.value = !_glassMonthPicker.value;
             }
           },
-          child: Tooltip(
-            message: tr('Change month'),
-            // Folds with the title's flight into the bar — the same
-            // progress, frame for frame (see `_GlassTopBar`).
-            child: ValueListenableBuilder<double>(
-              valueListenable: _glassScroll,
-              builder: (context, offset, _) =>
-                  labelFor(_GlassTopBarState.titleFlight(offset)),
+          child: Padding(
+            padding: const EdgeInsets.all(6),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: ExcludeSemantics(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      DateFormat('MMM').format(month),
+                      style: line(13, cs.onSurface),
+                    ),
+                    Text(
+                      DateFormat('yyyy').format(month),
+                      style: line(9.5, cs.primary),
+                    ),
+                  ],
+                ),
+              ),
             ),
           ),
         ),
       );
     }
-    final label = labelFor(0);
-    if (glass) {
-      return SizedBox(
-        height: 42,
-        child: GlassButton(
-          tooltip: tr('Change month'),
-          backdrop: false,
-          onPressed: pick,
-          child: Center(widthFactor: 1, child: label),
-        ),
-      );
-    }
+    final label = Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          AppIcon(Icons.calendar_month_rounded, size: 18, color: cs.primary),
+          const SizedBox(width: 6),
+          Text(
+            DateFormat('MMM yyyy').format(month),
+            style: theme.textTheme.labelLarge?.copyWith(
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
+    );
     return Material(
       color: cs.secondary.withValues(alpha: 0.08),
       shape: const StadiumBorder(),
@@ -2257,7 +2239,7 @@ class _TransactionsBarActions extends ConsumerWidget {
           ),
           onPressed: () => _openFilters(context, ref, filters),
         ),
-        const SizedBox(width: 4),
+        const _BarGap(),
         _TonalIconButton(
           tooltip: searchActive ? tr('Close search') : tr('Search'),
           icon: AnimatedSwitcher(

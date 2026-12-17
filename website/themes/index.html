@@ -392,7 +392,7 @@
       return n;
     }
 
-    function motif(m) {
+    function motif(m, mode) {
       const svg = document.createElementNS(SVG, 'svg');
       const color = mode === 'dark' && m.darkColor ? m.darkColor : m.color;
       if (!okPath(m.path) || !okColor(color)) return svg;
@@ -418,15 +418,17 @@
     }
 
     function shot(data) {
+      // Ice is dark whatever the phone is set to.
+      const look = data.base === 'ice' ? 'dark' : mode;
       const s = el('div', 'shot');
       s.setAttribute('aria-hidden', 'true');
-      const c = data[mode] || {};
+      const c = data[look] || {};
       const vars = { bg: c.bg, card: c.surfaceHigh, track: c.track, border: c.border, text: c.text,
         muted: c.textMuted, accent: c.accent, primary: c.primary, 'on-primary': c.onPrimary };
       for (const [k, v] of Object.entries(vars)) if (okColor(v)) s.style.setProperty(`--t-${k}`, v);
       s.style.setProperty('--t-radius', data.base === 'noir' ? '22px' : '24px');
       const top = el('div', 'shot-card');
-      for (const m of data.motifs || []) top.append(motif(m));
+      for (const m of data.motifs || []) top.append(motif(m, look));
       const inner = el('div');
       const groove = el('div', 'groove');
       groove.append(el('i'));

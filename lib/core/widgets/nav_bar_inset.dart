@@ -29,13 +29,9 @@ class NavBarInsetSliver extends StatelessWidget {
 //
 // Under Glass the shell's tabs scroll *under* a floating glass top bar, so
 // the shell hands each tab a top inset (`MediaQuery.paddingOf(...).top`):
-// status bar + bar + the large-title row. Everywhere else that inset is 0
+// status bar + bar. Everywhere else that inset is 0
 // (the shell's own bar sits above the body), so all of these are no-ops
 // outside Glass.
-
-/// The large-title row's height — the part of the Glass top inset that
-/// collapses away as a tab scrolls.
-const double glassLargeTitleExtent = 52;
 
 extension TopBarPadding on EdgeInsets {
   /// Adds the Glass top inset — for a plain scroll view's own padding.
@@ -44,10 +40,8 @@ extension TopBarPadding on EdgeInsets {
 }
 
 /// The first sliver of a tab's `CustomScrollView` under Glass: a clear,
-/// pinned spacer the height of the top bar and large title, which shrinks to
-/// just the bar as the tab scrolls — so a pinned header after it (the
-/// Transactions filter row) ends up right under the bar, not under the
-/// space the large title left behind.
+/// pinned spacer the height of the top bar, so a pinned header after it (the
+/// Transactions filter row) ends up right under the bar.
 class TopBarInsetSliver extends StatelessWidget {
   const TopBarInsetSliver({super.key});
 
@@ -55,39 +49,35 @@ class TopBarInsetSliver extends StatelessWidget {
   Widget build(BuildContext context) {
     final top = MediaQuery.paddingOf(context).top;
     if (top == 0) return const SliverToBoxAdapter(child: SizedBox.shrink());
-    final collapsed = top - glassLargeTitleExtent;
     return SliverPersistentHeader(
       pinned: true,
-      delegate: _TopInsetDelegate(max: top, min: collapsed < 0 ? 0 : collapsed),
+      delegate: _TopInsetDelegate(top),
     );
   }
 }
 
 class _TopInsetDelegate extends SliverPersistentHeaderDelegate {
-  _TopInsetDelegate({required this.max, required this.min});
+  _TopInsetDelegate(this.extent);
 
-  final double max;
-  final double min;
-
-  @override
-  double get maxExtent => max;
+  final double extent;
 
   @override
-  double get minExtent => min;
+  double get maxExtent => extent;
+
+  @override
+  double get minExtent => extent;
 
   @override
   Widget build(BuildContext context, double shrink, bool overlaps) =>
       const SizedBox.expand();
 
   @override
-  bool shouldRebuild(_TopInsetDelegate old) => old.max != max || old.min != min;
+  bool shouldRebuild(_TopInsetDelegate old) => old.extent != extent;
 }
 
 /// For a tab whose scroll view isn't the shell's own child (Persons' pages
 /// sit inside a horizontal pager, so their scrolls never reach the shell as
-/// its own): tells the Glass top bar how far the tab has scrolled, in the
-/// same terms as a scroll offset — `glassLargeTitleExtent` and up keeps the
-/// title small in the bar.
+/// its own): tells the Glass top bar how far the tab has scrolled.
 class TopBarScrollNotification extends Notification {
   const TopBarScrollNotification(this.pixels);
 

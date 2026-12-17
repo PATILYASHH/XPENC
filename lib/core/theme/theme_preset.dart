@@ -7,7 +7,7 @@ import 'theme_pack.dart';
 import 'theme_shape.dart';
 import '../../core/l10n/l10n.dart';
 
-/// The looks a user can pick — "Classic, Noir, Glass" is what a person expects
+/// The looks a user can pick — "Classic, Noir, Ice" is what a person expects
 /// to see. Brightness is a separate, smaller choice ([ThemeChoice.mode]) that
 /// every style except Glass offers.
 ///
@@ -31,11 +31,12 @@ enum ThemeStyle {
     shape: ThemeShape.noir,
   ),
   glass(
-    label: 'Glass',
-    description: 'Liquid Glass Theme',
-    icon: Icons.blur_on_rounded,
-    lightPalette: AppPalettes.glass,
-    darkPalette: AppPalettes.glassDark,
+    // Ice replaced Glass in 1.6.8, in its place: whoever had Glass has Ice.
+    label: 'Ice',
+    description: 'Frozen slabs, frost and fractures',
+    icon: Icons.ac_unit_rounded,
+    lightPalette: AppPalettes.ice,
+    darkPalette: AppPalettes.ice,
     shape: ThemeShape.glass,
   );
 
@@ -99,7 +100,9 @@ class ThemeChoice {
     ThemeMode mode = ThemeMode.system,
   ]) => ThemeChoice._pack(
     pack,
-    ThemeStyle._byName(pack.base) ?? ThemeStyle.classic,
+    pack.base == 'ice'
+        ? ThemeStyle.glass
+        : ThemeStyle._byName(pack.base) ?? ThemeStyle.classic,
     mode,
   );
 
@@ -113,8 +116,32 @@ class ThemeChoice {
   /// Imported themes show the name their maker gave them.
   String get label => pack?.name ?? style.label;
   String get description => pack?.description ?? style.description;
-  Palette get lightPalette => pack?.light ?? style.lightPalette;
-  Palette get darkPalette => pack?.dark ?? style.darkPalette;
+  Palette get lightPalette =>
+      _glass ? _icePalette : pack?.light ?? style.lightPalette;
+  Palette get darkPalette =>
+      _glass ? _icePalette : pack?.dark ?? style.darkPalette;
+
+  /// Ice looks one way only: always dark. An imported theme brings its
+  /// own ink; the surfaces stay the ice's: see-through, which
+  /// a file can't say.
+  Palette get _icePalette {
+    const ice = AppPalettes.ice;
+    final own = pack?.dark;
+    if (own == null) return ice;
+    return Palette(
+      brightness: ice.brightness,
+      bg: ice.bg,
+      surface: ice.surface,
+      surfaceHigh: ice.surfaceHigh,
+      track: ice.track,
+      border: ice.border,
+      text: own.text,
+      textMuted: own.textMuted,
+      accent: own.accent,
+      primary: own.primary,
+      onPrimary: own.onPrimary,
+    );
+  }
 
   /// The user's own preference, kept even while Glass (which ignores it) is
   /// active, so switching back to Classic restores it.
@@ -123,10 +150,12 @@ class ThemeChoice {
   /// Glass's background — kept across style switches the same way.
   final GlassBackdrop backdrop;
 
-  /// What Glass actually sits on. Glass is black-only now: [backdrop] is
-  /// still read and written (an older build's `glass/ocean` keeps parsing)
-  /// but no longer chosen.
-  static const glassBackdrop = GlassBackdrop.black;
+  /// What Ice actually sits on. [backdrop] is still read and written (an
+  /// older build's `glass/ocean` keeps parsing) but no longer chosen.
+  static const glassBackdrop = GlassBackdrop.ice;
+
+  /// The page under this choice, when it is ice.
+  GlassBackdrop? get iceBackdrop => _glass ? glassBackdrop : null;
 
   static const fallback = ThemeChoice(ThemeStyle.classic);
 
@@ -137,7 +166,7 @@ class ThemeChoice {
 
   /// The palette actually shown, for previews and swatches.
   Palette resolve(Brightness platformBrightness) {
-    if (_glass) return glassBackdrop.palette;
+    if (_glass) return _icePalette;
     final dark = switch (effectiveMode) {
       ThemeMode.light => false,
       ThemeMode.dark => true,

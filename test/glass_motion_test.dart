@@ -1,14 +1,12 @@
 import 'dart:typed_data';
 
 import 'package:drift/native.dart';
-import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:xpenc/core/routing/app_router.dart';
 import 'package:xpenc/core/theme/app_theme.dart';
 import 'package:xpenc/core/theme/bar_page_transition.dart';
-import 'package:xpenc/core/theme/glass.dart';
 import 'package:xpenc/core/theme/theme_preset.dart';
 import 'package:xpenc/core/widgets/glass_sheet.dart';
 import 'package:xpenc/core/widgets/morph_dialog.dart';
@@ -74,81 +72,15 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
   }
 
-  /// The top bar's capsule: the glass around its Review Inbox button.
-  Rect capsuleRect(WidgetTester tester) => tester.getRect(
-    find
-        .ancestor(
-          of: find.byTooltip('Review Inbox').first,
-          matching: find.byType(LiquidGlass),
-        )
-        .first,
-  );
-
-  testWidgets('switching tabs resizes the top capsule on a spring', (
-    tester,
-  ) async {
-    await pumpApp(tester, glass, '/dashboard');
-    // Dashboard: month, About, Inbox. More: Inbox alone.
-    final wide = capsuleRect(tester);
-
-    await tester.tap(find.byIcon(CupertinoIcons.square_grid_2x2));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 90));
-    final midway = capsuleRect(tester);
-
-    await tester.pump(const Duration(milliseconds: 700));
-    await settle(tester);
-    final narrow = capsuleRect(tester);
-
-    expect(narrow.width, lessThan(wide.width - 60));
-    // Mid-switch it's on its way — neither the old width nor the new one.
-    expect(midway.width, lessThan(wide.width - 4));
-    expect(midway.width, greaterThan(narrow.width + 4));
-    // Always anchored at the bar's right end.
-    expect(midway.right, closeTo(wide.right, 1));
-    expect(narrow.right, closeTo(wide.right, 1));
-    await unmount(tester);
-  });
-
-  testWidgets('Settled grows down out of the top capsule and folds back', (
-    tester,
-  ) async {
+  testWidgets('Settled slides in and back, with nothing growing out of the '
+      'bar', (tester) async {
     await pumpApp(tester, glass, '/persons');
-    final capsule = tester.getRect(
-      find
-          .ancestor(
-            of: find.byTooltip('Settled'),
-            matching: find.byType(LiquidGlass),
-          )
-          .first,
-    );
-
     await tester.tap(find.byTooltip('Settled'));
-    final transition = find.byType(BarPageTransition);
-    for (var f = 0; f < 6 && transition.evaluate().isEmpty; f++) {
-      await tester.pump();
-    }
-    expect(transition, findsOneWidget);
-    final window = find
-        .descendant(of: transition, matching: find.byType(LiquidGlass))
-        .first;
-    final start = tester.getRect(window);
-    expect(start.left, closeTo(capsule.left, 2));
-    expect(start.right, closeTo(capsule.right, 2));
-    expect(start.top, closeTo(capsule.top, 2));
-    expect(start.bottom, closeTo(capsule.bottom, 4));
-
+    await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
-    // The top capsule handed itself over; the tab bar stayed put.
-    expect(GlassBarMorph.top.progress.value, isNotNull);
-    expect(GlassBarMorph.progress.value, isNull);
-    final growing = tester.getRect(window);
-    expect(growing.top, lessThan(capsule.top + 1));
-    expect(growing.bottom, greaterThan(capsule.bottom + 40));
-
-    await tester.pump(const Duration(milliseconds: 800));
+    expect(find.byType(BarPageTransition), findsNothing);
+    expect(GlassBarMorph.top.progress.value, isNull);
     await settle(tester);
-    expect(find.byType(SettledScreen), findsOneWidget);
     expect(tester.getRect(find.byType(SettledScreen)).height, 780);
 
     await tester.binding.handlePopRoute();
@@ -156,7 +88,6 @@ void main() {
     await tester.pump(const Duration(milliseconds: 700));
     await settle(tester);
     expect(find.byType(SettledScreen), findsNothing);
-    expect(GlassBarMorph.top.progress.value, isNull);
     await unmount(tester);
   });
 

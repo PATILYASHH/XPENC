@@ -15,9 +15,9 @@ import 'core/security/screen_security.dart';
 import 'core/security/unlock_method.dart';
 import 'core/theme/app_colors.dart';
 import 'core/theme/app_theme.dart';
+import 'core/theme/theme_effects_overlay.dart';
 import 'core/theme/theme_pack.dart';
 import 'core/theme/theme_pack_import.dart';
-import 'core/theme/theme_pack_store.dart';
 import 'core/theme/theme_preset.dart';
 import 'core/week_start.dart';
 import 'core/widgets/app_surfaces.dart';
@@ -425,25 +425,33 @@ class _XpencAppState extends ConsumerState<XpencApp>
   /// Opening a theme (xpenc.in/themes, GitHub #258) is asking to wear it:
   /// install it and switch, with an Undo back to the look before.
   Future<void> _useThemePack(ThemePack pack) async {
-    if (!ThemePackStore.supported) return;
     final db = ref.read(dbProvider);
     // Straight from the database: a file can be what opened the app, before
     // the settings stream has landed.
-    final before = (await db.getSettings()).themeName;
+    final settings = await db.getSettings();
+    final before = settings.themeName, labels = settings.showBottomNavLabels;
     final result = await installThemePack(pack);
     if (result.error != null) {
       showAppSnackBar(result.error!);
       return;
     }
-    final next = ThemeChoice.parse(before).withPack(pack).storageName;
+    final choice = ThemeChoice.parse(before).withPack(pack);
+    final next = choice.storageName;
     await db.setThemeName(next);
+    // Icons only on Ice's tab bar, as when it's picked in Settings.
+    if (choice.style == ThemeStyle.glass) {
+      await db.setShowBottomNavLabels(false);
+    }
     showAppSnackBar(
       tr('{0} is now your theme.', [pack.name]),
       action: before == next
           ? null
           : SnackBarAction(
               label: tr('Undo'),
-              onPressed: () => db.setThemeName(before),
+              onPressed: () async {
+                await db.setThemeName(before);
+                await db.setShowBottomNavLabels(labels);
+              },
             ),
     );
   }
@@ -567,9 +575,7 @@ class _XpencAppState extends ConsumerState<XpencApp>
 
     final ready = ref.watch(databaseReadyProvider);
     final choice = ref.watch(themeChoiceProvider);
-    final glassBackdrop = choice.style.shape.isGlass
-        ? ThemeChoice.glassBackdrop
-        : null;
+    final glassBackdrop = choice.iceBackdrop;
     final glassFeel = ref.watch(glassFeelProvider);
     final fontFamily = ref.watch(fontFamilyProvider);
     final fontWeightDelta = ref.watch(fontWeightDeltaProvider);
@@ -644,20 +650,22 @@ class _XpencAppState extends ConsumerState<XpencApp>
       // Glass's palette comes from its background, in both slots;
       // `themeMode` (light or dark, by that background) picks the slot.
       theme: AppTheme.of(
-        glassBackdrop?.palette ?? choice.lightPalette,
+        choice.lightPalette,
         choice.style.shape,
         fontFamily: fontFamily,
         fontWeightDelta: fontWeightDelta,
         backdrop: glassBackdrop,
         feel: glassFeel,
+        effects: choice.pack?.effects,
       ),
       darkTheme: AppTheme.of(
-        glassBackdrop?.palette ?? choice.darkPalette,
+        choice.darkPalette,
         choice.style.shape,
         fontFamily: fontFamily,
         fontWeightDelta: fontWeightDelta,
         backdrop: glassBackdrop,
         feel: glassFeel,
+        effects: choice.pack?.effects,
       ),
       themeMode: choice.effectiveMode,
       // Glass scrolls like iOS: rubber-band bounce, no Android stretch glow.
@@ -717,7 +725,10 @@ class _XpencAppState extends ConsumerState<XpencApp>
                               children: [
                                 // On a PC-sized screen, a sidebar beside every
                                 // page — see `DesktopFrame`.
-                                if (child != null) DesktopFrame(child: child),
+                                if (child != null)
+                                  ThemeMotionListener(
+                                    child: DesktopFrame(child: child),
+                                  ),
                                 // Opt-in (GitHub #90) — someone who deliberately
                                 // leaves screenshot-blocking off made that choice
                                 // on purpose and shouldn't be nagged about it
@@ -765,6 +776,11 @@ class _XpencAppState extends ConsumerState<XpencApp>
                                       ),
                                     ),
                                   ),
+                                // An imported theme's snowfall and lights
+                                // (GitHub #258), over everything.
+                                const Positioned.fill(
+                                  child: ThemeEffectsOverlay(),
+                                ),
                               ],
                             ),
                     _ => child ?? const SizedBox.shrink(),

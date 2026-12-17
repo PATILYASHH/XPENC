@@ -9,6 +9,7 @@ import 'app_colors.dart';
 import 'bar_page_transition.dart';
 import 'font_options.dart';
 import 'glass.dart';
+import 'theme_effects.dart';
 import 'theme_shape.dart';
 
 export 'app_motion.dart' show AppMotion, MotionStyle;
@@ -33,6 +34,7 @@ class AppTheme {
     int fontWeightDelta = 0,
     GlassBackdrop? backdrop,
     GlassFeel feel = GlassFeel.standard,
+    ThemeEffects? effects,
   }) {
     final isDark = p.brightness == Brightness.dark;
     final radius = shape.controlRadius;
@@ -116,6 +118,7 @@ class AppTheme {
           feel: glass ? feel : GlassFeel.standard,
         ),
         ThemeShapeScope(shape),
+        ?effects,
       ],
       // Each platform keeps the SDK's own default transition — Glass only
       // slips its backdrop underneath — plus the tab bar transforming into
@@ -298,8 +301,13 @@ class AppTheme {
       pageTransitionsTheme: PageTransitionsTheme(
         builders: {
           for (final platform in TargetPlatform.values)
+            // A plain slide: growing out of the bar or a card lit the whole
+            // screen up for a moment on every page.
             platform: const _BackdropTransitionsBuilder(
-              BarMorphTransitionsBuilder(CupertinoPageTransitionsBuilder()),
+              BarMorphTransitionsBuilder(
+                CupertinoPageTransitionsBuilder(),
+                brisk: true,
+              ),
             ),
         },
       ),
@@ -356,13 +364,13 @@ class AppTheme {
         ),
       ),
       textButtonTheme: TextButtonThemeData(
-        style: TextButton.styleFrom(shape: stadium, foregroundColor: p.accent),
+        style: TextButton.styleFrom(shape: stadium, foregroundColor: p.primary),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
           shape: stadium,
           backgroundColor: fill,
-          foregroundColor: p.accent,
+          foregroundColor: p.primary,
           elevation: 0,
         ),
       ),

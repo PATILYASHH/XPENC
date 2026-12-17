@@ -260,7 +260,8 @@ class _SpringBounceState extends State<SpringBounce>
   }
 
   void _setDown(bool down) {
-    if (_down == down) return;
+    // A finger can outlast the button: let go after it has gone.
+    if (!mounted || _down == down) return;
     _down = down;
     if (down) {
       // Half the dip under a brisk theme, three quarters under a smooth one.

@@ -89,12 +89,11 @@ class ThemePickerSheet extends ConsumerWidget {
                 ),
               ),
             ],
-            if (ThemePackStore.supported)
-              _ImportedThemes(
-                current: current,
-                platformBrightness: platform,
-                onPick: save,
-              ),
+            _ImportedThemes(
+              current: current,
+              platformBrightness: platform,
+              onPick: save,
+            ),
             const SizedBox(height: 20),
             Tr(
               'Appearance',
@@ -149,7 +148,7 @@ class ThemePickerSheet extends ConsumerWidget {
                         children: [
                           Text(
                             tr(
-                              'Glass sits on black, with the tab bar showing '
+                              'Ice is always dark, with the tab bar showing '
                               'icons only. Your light/dark choice is kept for the '
                               'other themes.',
                             ),
@@ -340,9 +339,7 @@ class _PresetTile extends StatelessWidget {
                 _Swatch(
                   palette: palette,
                   shape: style.shape,
-                  backdrop: style.shape.isGlass
-                      ? ThemeChoice.glassBackdrop
-                      : null,
+                  backdrop: choice.iceBackdrop,
                   motifs: choice.pack?.motifs ?? const [],
                 ),
                 const SizedBox(width: 14),
@@ -453,6 +450,7 @@ class _Swatch extends StatelessWidget {
         child: ThemeMotifs(
           motifs: motifs,
           scale: 0.22,
+          animate: false,
           brightness: palette.brightness,
           child: Padding(
             padding: const EdgeInsets.all(7),
@@ -531,7 +529,7 @@ class _GlassSection extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Tr(
-          'Glass type',
+          'Ice type',
           style: theme.textTheme.titleSmall?.copyWith(
             fontWeight: FontWeight.w700,
           ),
@@ -559,7 +557,7 @@ class _GlassSection extends ConsumerWidget {
           children: [
             Expanded(
               child: Tr(
-                'Glassiness',
+                'Frost',
                 style: theme.textTheme.titleSmall?.copyWith(
                   fontWeight: FontWeight.w700,
                 ),
@@ -584,8 +582,8 @@ class _GlassSection extends ConsumerWidget {
         _GlassinessSlider(feel: feel, onSave: save),
         const SizedBox(height: 2),
         Tr(
-          'Clearer glass shows more of what\'s beneath it; more frosted '
-          'glass is calmer and easier to read over busy lists.',
+          'Less frost shows more of what\'s beneath the ice; more is calmer '
+          'and easier to read over busy lists.',
           style: theme.textTheme.bodySmall?.copyWith(
             color: cs.onSurfaceVariant,
           ),
@@ -654,7 +652,7 @@ class _GlassinessSliderState extends ConsumerState<_GlassinessSlider> {
             onChanged: _changed,
             onChangeEnd: _ended,
             semanticFormatterCallback: (v) =>
-                '${tr('Glassiness')} ${(v * 100).round()}%',
+                '${tr('Frost')} ${(v * 100).round()}%',
           ),
         ),
         Tooltip(
@@ -811,7 +809,7 @@ class _PreviewBackdrop extends CustomPainter {
       rect,
       Paint()
         ..shader = const LinearGradient(
-          colors: [Color(0xFF3A1C71), Color(0xFFD76D77), Color(0xFFFFAF7B)],
+          colors: [Color(0xFF0B3F63), Color(0xFF1D7F9C), Color(0xFF8FD8EE)],
         ).createShader(rect),
     );
     final stripe = Paint()..color = Colors.white.withValues(alpha: 0.35);

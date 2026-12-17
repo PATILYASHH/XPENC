@@ -1,5 +1,3 @@
-import 'dart:ui' show ImageFilter;
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -255,22 +253,7 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
     // screen owns the actual TextField, so it's on the hook for clearing the
     // stale text left sitting in its controller.
     ref.listen<bool>(txSearchActiveProvider, (_, next) {
-      if (!next) {
-        _searchController.clear();
-        return;
-      }
-      // Glass, in the shell: the large title gives way to the search field
-      // in the bar, so carry the list up into the room it leaves.
-      if (glass &&
-          widget.embedded &&
-          _scrollController.hasClients &&
-          _scrollController.offset < glassLargeTitleExtent) {
-        _scrollController.animateTo(
-          glassLargeTitleExtent,
-          duration: const Duration(milliseconds: 380),
-          curve: Curves.easeOutCubic,
-        );
-      }
+      if (!next) _searchController.clear();
     });
     // Re-tapping the already-active Transactions tab (AppShell._goBranch)
     // bumps this instead of navigating anywhere — see GitHub #66.
@@ -1117,11 +1100,7 @@ class _PeriodCard extends ConsumerWidget {
                     ),
                   ],
                 ),
-                Divider(
-                  height: 18,
-                  indent: 16,
-                  endIndent: 16,
-                ),
+                Divider(height: 18, indent: 16, endIndent: 16),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 12),
                   child: Row(
@@ -2493,18 +2472,18 @@ class _StickyHeaderDelegate extends SliverPersistentHeaderDelegate {
       ],
     );
     // Glass: the chips float as glass themselves (see [_FilterChips]) over a
-    // frosted band, so the rows passing under them soften instead of
+    // band of haze, so the rows passing under them soften instead of
     // reading through; the band fades out just below the chips.
     if (AppSurface.of(context).isGlass) {
       return Stack(
         clipBehavior: Clip.none,
         children: [
-          const Positioned(
+          Positioned(
             left: 0,
             right: 0,
             top: 0,
             bottom: -_FrostBand.lip,
-            child: _FrostBand(),
+            child: _FrostBand((shrinkOffset / 24).clamp(0.0, 1.0)),
           ),
           content,
         ],
@@ -2521,53 +2500,36 @@ class _StickyHeaderDelegate extends SliverPersistentHeaderDelegate {
   }
 }
 
-/// Glass: the frost behind the filter chips — the rows under it blurred and
-/// veiled — easing off over a [lip] below them (a lighter blur, the veil
-/// fading out) rather than ending on a hard edge. Draws nothing over the
-/// still wallpaper, which has nothing to blur.
+/// Ice: the cold haze behind the filter chips that rows passing under them
+/// fade into, easing off over a [lip] below them rather than ending on a hard
+/// edge. Not there until something has scrolled under: [amount] 0–1. No blur:
+/// over anything but a plain black page it left a dark box behind the chips.
 class _FrostBand extends StatelessWidget {
-  const _FrostBand();
+  const _FrostBand(this.amount);
+
+  final double amount;
 
   static const double lip = 14;
 
   @override
   Widget build(BuildContext context) {
-    final tone = AppSurface.of(context).tone;
-    final veil = tone.isDark
-        ? const Color(0xFF000000)
+    final veil = AppSurface.of(context).tone.isDark
+        ? AppPalettes.ice.bg
         : const Color(0xFFF4F5FA);
-    Widget frost(double sigma, List<Color> colors) => ClipRect(
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: colors,
-            ),
+    return IgnorePointer(
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [
+              veil.withValues(alpha: 0.86 * amount),
+              veil.withValues(alpha: 0.8 * amount),
+              veil.withValues(alpha: 0),
+            ],
+            stops: const [0, 0.72, 1],
           ),
         ),
-      ),
-    );
-    return IgnorePointer(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Expanded(
-            child: frost(9, [
-              veil.withValues(alpha: 0.5),
-              veil.withValues(alpha: 0.34),
-            ]),
-          ),
-          SizedBox(
-            height: lip,
-            child: frost(3.5, [
-              veil.withValues(alpha: 0.34),
-              veil.withValues(alpha: 0),
-            ]),
-          ),
-        ],
       ),
     );
   }

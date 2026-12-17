@@ -5,8 +5,12 @@ import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:xpenc/core/theme/snowy_card.dart';
 import 'package:xpenc/core/theme/app_colors.dart';
 import 'package:xpenc/core/theme/app_theme.dart';
+import 'package:xpenc/core/theme/snow_motion.dart';
+import 'package:xpenc/core/theme/theme_effects.dart';
+import 'package:xpenc/core/theme/theme_effects_overlay.dart';
 import 'package:xpenc/core/theme/theme_library.dart';
 import 'package:xpenc/core/theme/theme_motifs.dart';
 import 'package:xpenc/core/theme/theme_pack.dart';
@@ -285,5 +289,173 @@ void main() {
         findsOneWidget,
       );
     });
+
+    final xmasText = File(
+      '$site/packs/xpenc-theme-xmas26.json',
+    ).readAsStringSync();
+
+    test('every effect in a file is read, and a wrong one left out', () {
+      final effects = ThemePack.decode(xmasText).effects!;
+      final raw = jsonDecode(xmasText)['effects'] as Map;
+      expect(effects.toJson().keys, unorderedEquals(raw.keys));
+      expect(effects.fall, hasLength((raw['fall'] as List).length));
+      expect(ThemePack.decode(summerText).effects, isNull);
+
+      (raw['fall'] as List).first['count'] = 5000;
+      expect(ThemeEffects.read(raw)!.fall, hasLength(effects.fall.length - 1));
+    });
+
+    test('a theme over Ice keeps the ice and brings its own ink', () {
+      final pack = ThemePack.decode(xmasText);
+      final choice = ThemeChoice.ofPack(pack, ThemeMode.light);
+      expect(choice.style, ThemeStyle.glass);
+      expect(choice.effectiveMode, ThemeMode.dark);
+      final shown = choice.resolve(Brightness.light);
+      expect(shown.surfaceHigh, AppPalettes.ice.surfaceHigh);
+      expect(shown.accent, pack.dark.accent);
+    });
+
+    test('snow leans when pushed, all flies off a fast scroll, and slowly '
+        'gathers again', () {
+      final motion = SnowMotion.instance..reset();
+      void noop() {}
+      motion.addListener(noop);
+      addTearDown(() => motion.removeListener(noop));
+      void run(double seconds) {
+        for (var t = 0.0; t < seconds; t += 1 / 60) {
+          motion.step(1 / 60);
+        }
+      }
+
+      motion.push(const Offset(40, 0));
+      run(0.1);
+      expect(motion.x, greaterThan(3));
+      run(5);
+      expect(motion.x.abs(), lessThan(0.1));
+
+      // A slow scroll keeps it.
+      for (var i = 0; i < 60; i++) {
+        motion.scrolled(const Offset(0, 5));
+        motion.step(1 / 60);
+      }
+      expect(motion.depthOf(3), 1);
+
+      for (var i = 0; i < 10; i++) {
+        motion.scrolled(const Offset(0, 60));
+        motion.step(1 / 60);
+      }
+      expect(motion.sinceShed, isNotNull);
+      run(0.5);
+      for (var card = 0; card < 20; card++) {
+        expect(motion.depthOf(card), 0);
+      }
+      run(5);
+      expect(motion.depthOf(3), inExclusiveRange(0, 1));
+      run(15);
+      expect(motion.depthOf(3), 1);
+    });
+
+    testWidgets('something springing through a card knocks its snow off and '
+        'throws it', (tester) async {
+      final motion = SnowMotion.instance..reset();
+      addTearDown(motion.reset);
+      final pack = ThemePack.decode(
+        File('website/themes/packs/xpenc-theme-xmas26.json').readAsStringSync(),
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.of(
+            pack.dark,
+            ThemeStyle.glass.shape,
+            effects: pack.effects,
+          ),
+          home: const Stack(
+            children: [
+              Positioned(
+                left: 100,
+                top: 300,
+                width: 300,
+                height: 100,
+                child: SnowyCard(radius: 20, child: SizedBox.expand()),
+              ),
+            ],
+          ),
+        ),
+      );
+      // Goes by well clear of it.
+      motion.strikers = const [(Offset(50, 100), 28)];
+      motion.step(1 / 60);
+      motion.strikers = const [(Offset(90, 100), 28)];
+      motion.step(1 / 60);
+      expect(motion.clumps, isEmpty);
+
+      // Up through its top edge, to the right.
+      motion.strikers = const [(Offset(180, 340), 28)];
+      motion.step(1 / 60);
+      motion.strikers = const [(Offset(190, 325), 28)];
+      motion.step(1 / 60);
+      final thrown = motion.clumps.length;
+      expect(thrown, greaterThan(5));
+      // Only from where it was hit, and the way it was hit.
+      for (final c in motion.clumps) {
+        expect(c.at.dx, inInclusiveRange(120, 260));
+      }
+      final mean =
+          motion.clumps.fold(Offset.zero, (a, c) => a + c.velocity) /
+          thrown.toDouble();
+      expect(mean.dx, greaterThan(0));
+      expect(mean.dy, lessThan(0));
+
+      // Nothing left there to knock off a second time, and what flew falls.
+      motion.strikers = const [(Offset(180, 340), 28)];
+      motion.step(1 / 60);
+      expect(motion.clumps.length, lessThan(thrown * 1.6));
+      motion.strikers = const [];
+      for (var i = 0; i < 200; i++) {
+        motion.step(1 / 60);
+      }
+      expect(motion.clumps, isEmpty);
+    });
+
+    for (final still in [false, true]) {
+      testWidgets('effects ${still ? 'stand still' : 'move'} and never take '
+          'a touch', (tester) async {
+        final pack = ThemePack.decode(xmasText);
+        var taps = 0;
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.of(
+              pack.light,
+              ThemeStyle.classic.shape,
+              effects: pack.effects,
+            ),
+            home: MediaQuery(
+              data: MediaQueryData(disableAnimations: still),
+              child: Stack(
+                children: [
+                  Center(
+                    child: TextButton(
+                      onPressed: () => taps++,
+                      child: const Text('Pay'),
+                    ),
+                  ),
+                  const Positioned.fill(child: ThemeEffectsOverlay()),
+                ],
+              ),
+            ),
+          ),
+        );
+        // Long enough for the sleigh to be out.
+        for (var i = 0; i < 16; i++) {
+          await tester.pump(const Duration(milliseconds: 500));
+        }
+        expect(tester.hasRunningAnimations, !still);
+        await tester.tap(find.text('Pay'));
+        await tester.pump(const Duration(milliseconds: 200));
+        expect(taps, 1);
+        expect(tester.takeException(), isNull);
+        await tester.pumpWidget(const SizedBox.shrink());
+      });
+    }
   });
 }

@@ -164,7 +164,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('Search turns the top capsule into the search field', (
+  testWidgets('Search opens a field in the top bar', (
     tester,
   ) async {
     await pumpShell(tester, '/transactions');
@@ -175,13 +175,13 @@ void main() {
     final field = find.widgetWithText(TextField, 'Search transactions');
     expect(field, findsOneWidget);
     // In the bar, in the title's place — not a row under it.
-    final topCapsule = find.ancestor(
-      of: find.byTooltip('Close search'),
-      matching: find.byType(LiquidGlass),
+    expect(
+      tester.getCenter(field).dy,
+      closeTo(tester.getCenter(find.byTooltip('Close search')).dy, 4),
     );
     expect(
-      find.descendant(of: topCapsule.first, matching: field),
-      findsOneWidget,
+      tester.getRect(field).right,
+      lessThan(tester.getRect(find.byTooltip('Close search')).left),
     );
     expect(find.text('Search note, payee, category or account'), findsNothing);
     // Focused on its own, so the keyboard comes straight up.
