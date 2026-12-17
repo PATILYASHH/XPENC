@@ -46,7 +46,7 @@ import '../../features/message_capture/ocr_feedback/ocr_correction_capture_scree
 import '../../features/message_capture/ocr_feedback/ocr_correction_screen.dart';
 import '../../features/message_capture/review_inbox_screen.dart';
 import '../../features/more/more_screen.dart';
-import '../../features/onboarding/onboarding_screen.dart';
+import '../../features/onboarding/welcome/welcome_flow.dart';
 import '../../features/payees/payee_detail_screen.dart';
 import '../../features/payees/payees_screen.dart';
 import '../../features/payments/ussd_pay_screen.dart';
@@ -708,7 +708,7 @@ final appRouter = GoRouter(
     GoRoute(
       path: '/onboarding',
       parentNavigatorKey: _rootKey,
-      builder: (_, _) => const OnboardingScreen(),
+      builder: (_, _) => const WelcomeFlow(),
     ),
 
     // The ➕ button — a route pushed above the shell, not a tab.

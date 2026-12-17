@@ -198,6 +198,9 @@ enum ModeStatus { planned, active, ended }
 /// anymore.
 enum BudgetingMode { budgets, envelope }
 
+/// Shown to the user as Basic, Moderate and Expert; the stored names stay as
+/// they are, so settings and backups keep reading.
+///
 /// The three feature tiers a user (or the `from < 72` migration backfill)
 /// picks — see [Settings.appMode]. `basic`: transactions + persons only.
 /// `medium`: today's full app (accounts, budgets, net worth) minus envelope
@@ -1268,7 +1271,7 @@ class Settings extends Table {
   /// `medium` so a schema-fresh install (before onboarding writes a real
   /// choice) lands on today's actual feature set rather than silently
   /// losing budgets/net worth. New users overwrite this from the onboarding
-  /// mode picker (`OnboardingScreen._finishOnboarding`); existing users get
+  /// mode picker (`WelcomeDraft.save`); existing users get
   /// it backfilled once, from whether any account already has
   /// [Accounts.envelopeMode] on, by the `from < 72` migration.
   TextColumn get appMode =>

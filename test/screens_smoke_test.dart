@@ -25,7 +25,7 @@ import 'package:xpenc/features/message_capture/sms_tracking_screen.dart';
 import 'package:xpenc/features/message_capture/review_inbox_screen.dart';
 import 'package:xpenc/features/message_capture/share_intake.dart';
 import 'package:xpenc/features/more/more_screen.dart';
-import 'package:xpenc/features/onboarding/onboarding_screen.dart';
+import 'package:xpenc/features/onboarding/welcome/welcome_flow.dart';
 import 'package:xpenc/features/reports/account_report_modules.dart';
 import 'package:xpenc/features/reports/account_reports_screen.dart';
 import 'package:xpenc/features/reports/stats_modules.dart';
@@ -155,86 +155,8 @@ void main() {
   }
 
   testWidgets('Onboarding renders', (tester) async {
-    await pump(tester, const OnboardingScreen());
+    await pump(tester, const WelcomeFlow());
     expect(tester.takeException(), isNull);
-    await unmount(tester);
-  });
-
-  testWidgets('Onboarding new-user path walks the guided tour and Skip jumps to the end', (
-    tester,
-  ) async {
-    await pump(tester, const OnboardingScreen());
-    expect(tester.takeException(), isNull);
-
-    await tester.tap(find.text('Next'));
-    for (var i = 0; i < 6; i++) {
-      await tester.pump(const Duration(milliseconds: 60));
-    }
-    expect(find.text('Are you new to XPENC?'), findsOneWidget);
-
-    await tester.tap(find.text("I'm new here"));
-    for (var i = 0; i < 6; i++) {
-      await tester.pump(const Duration(milliseconds: 60));
-    }
-    expect(tester.takeException(), isNull);
-    // The test locale is en_US, so the region pre-selects a country and
-    // Next is live straight away.
-    expect(find.text('Where do you live?'), findsOneWidget);
-
-    await tester.tap(find.text('Next'));
-    for (var i = 0; i < 6; i++) {
-      await tester.pump(const Duration(milliseconds: 60));
-    }
-    expect(tester.takeException(), isNull);
-    expect(find.text('How do you want to track money?'), findsOneWidget);
-    expect(find.text('Skip'), findsOneWidget);
-
-    await tester.tap(find.text('Skip'));
-    for (var i = 0; i < 6; i++) {
-      await tester.pump(const Duration(milliseconds: 60));
-    }
-    expect(tester.takeException(), isNull);
-    expect(find.text("You're all set"), findsOneWidget);
-    expect(find.text('Get Started'), findsOneWidget);
-
-    await unmount(tester);
-  });
-
-  testWidgets('Onboarding returning-user path offers restore, the country, then Continue', (
-    tester,
-  ) async {
-    await pump(tester, const OnboardingScreen());
-    expect(tester.takeException(), isNull);
-
-    await tester.tap(find.text('Next'));
-    for (var i = 0; i < 6; i++) {
-      await tester.pump(const Duration(milliseconds: 60));
-    }
-    expect(find.text('Are you new to XPENC?'), findsOneWidget);
-
-    await tester.tap(find.text('I already know XPENC'));
-    for (var i = 0; i < 6; i++) {
-      await tester.pump(const Duration(milliseconds: 60));
-    }
-    expect(tester.takeException(), isNull);
-    expect(find.text('Restore your data?'), findsOneWidget);
-
-    // Skipping the restore still lands on the country pick.
-    await tester.tap(find.text('Skip'));
-    for (var i = 0; i < 6; i++) {
-      await tester.pump(const Duration(milliseconds: 60));
-    }
-    expect(tester.takeException(), isNull);
-    expect(find.text('Where do you live?'), findsOneWidget);
-
-    await tester.tap(find.text('Next'));
-    for (var i = 0; i < 6; i++) {
-      await tester.pump(const Duration(milliseconds: 60));
-    }
-    expect(tester.takeException(), isNull);
-    expect(find.text('Welcome back'), findsOneWidget);
-    expect(find.text('Continue'), findsOneWidget);
-
     await unmount(tester);
   });
 

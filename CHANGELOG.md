@@ -9,6 +9,11 @@ Release process: see [docs/RELEASING.md](docs/RELEASING.md).
 ## [Unreleased]
 
 ### Added
+- **A new first run**, on Android, iPhone and web. Seven animated pages: new or
+  returning (returning opens Backup & Restore), how to track money, the
+  theme, then country, currency and language, accounts, budgets, and
+  everything XPENC does. Accounts and budgets can be skipped, and Basic
+  leaves them out. Flags and Hindi now show on XPENC web instead of boxes.
 - **A "last used" date pill** (#231). The date sheet on Add shows the day
   your last new entry was saved for, beside Today and Yesterday, so a batch
   of entries for one past day is one tap each. It lasts until the app
@@ -59,6 +64,8 @@ Release process: see [docs/RELEASING.md](docs/RELEASING.md).
   real date.
 
 ### Changed
+- **App levels renamed**: Medium is now **Moderate** and Pro is now
+  **Expert**. Basic keeps its name, and nothing about your data changes.
 - **Add starts short** (#218). Amount, account and category come first;
   payee, note and the split options are under **More options**. Add
   remembers whether you left it open. It opens by itself when you edit an

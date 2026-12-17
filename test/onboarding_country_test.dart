@@ -8,7 +8,7 @@ import 'package:xpenc/core/currency.dart';
 import 'package:xpenc/core/theme/app_theme.dart';
 import 'package:xpenc/data/database.dart';
 import 'package:xpenc/data/providers.dart';
-import 'package:xpenc/features/onboarding/onboarding_screen.dart';
+import 'package:xpenc/features/onboarding/welcome/welcome_flow.dart';
 
 /// The first-run country pick: every listed country resolves to a currency
 /// the app carries, and onboarding writes the pick as the parent currency.
@@ -67,7 +67,7 @@ void main() {
     });
   });
 
-  group('OnboardingScreen country step', () {
+  group('first-run country pick', () {
     late AppDatabase db;
 
     setUp(() => db = AppDatabase(NativeDatabase.memory()));
@@ -77,7 +77,7 @@ void main() {
       final router = GoRouter(
         initialLocation: '/',
         routes: [
-          GoRoute(path: '/', builder: (_, _) => const OnboardingScreen()),
+          GoRoute(path: '/', builder: (_, _) => const WelcomeFlow()),
           GoRoute(
             path: '/dashboard',
             builder: (_, _) => const Scaffold(body: Text('dashboard')),
@@ -104,9 +104,10 @@ void main() {
     }
 
     Future<void> settle(WidgetTester tester) async {
-      for (var i = 0; i < 8; i++) {
-        await tester.pump(const Duration(milliseconds: 60));
+      for (var i = 0; i < 32; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
       }
+      expect(tester.takeException(), isNull);
     }
 
     Future<void> unmount(WidgetTester tester) async {
@@ -114,37 +115,45 @@ void main() {
       await tester.pump(Duration.zero);
     }
 
-    Future<void> toCountryStep(WidgetTester tester) async {
-      await tester.tap(find.text('Next'));
+    final next = find.byKey(const Key('welcome-next'));
+    final country = find.byKey(const Key('welcome-country'));
+
+    Future<void> toRegion(WidgetTester tester) async {
       await settle(tester);
-      await tester.tap(find.text("I'm new here"));
+      await tester.tap(find.byKey(const Key('welcome-new')));
       await settle(tester);
-      expect(find.text('Where do you live?'), findsOneWidget);
+      await tester.tap(next);
+      await settle(tester);
+      await tester.tap(next);
+      await settle(tester);
+      expect(country, findsOneWidget);
     }
 
-    FilledButton nextButton(WidgetTester tester) =>
-        tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Next'));
+    Future<void> search(WidgetTester tester, String query, String name) async {
+      await tester.tap(country);
+      await settle(tester);
+      await tester.enterText(find.byType(TextField), query);
+      await settle(tester);
+      await tester.tap(find.text(name));
+      await settle(tester);
+    }
 
     testWidgets('a picked country becomes the parent currency on finish', (
       tester,
     ) async {
       await pumpOnboarding(tester);
-      await toCountryStep(tester);
-      expect(tester.takeException(), isNull);
-
-      await tester.enterText(find.byType(TextField), 'germ');
-      await settle(tester);
-      await tester.tap(find.text('Germany'));
-      await settle(tester);
-      expect(tester.takeException(), isNull);
-      // The card now previews the euro.
+      await toRegion(tester);
+      await search(tester, 'germ', 'Germany');
+      // Back on the page, with its currency along.
       expect(find.text('Euro · EUR'), findsOneWidget);
 
-      await tester.tap(find.text('Next'));
+      await tester.tap(next);
       await settle(tester);
       await tester.tap(find.text('Skip'));
       await settle(tester);
-      await tester.tap(find.text('Get Started'));
+      await tester.tap(find.text('Skip'));
+      await settle(tester);
+      await tester.tap(next);
       await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 200)),
       );
@@ -152,6 +161,7 @@ void main() {
 
       final settings = await tester.runAsync(() => db.getSettings());
       expect(settings!.currencyCode, 'EUR');
+      expect(settings.countryCode, 'DE');
       expect(settings.onboarded, isTrue);
       await unmount(tester);
     });
@@ -163,16 +173,12 @@ void main() {
       addTearDown(tester.platformDispatcher.clearLocalesTestValue);
 
       await pumpOnboarding(tester);
-      await toCountryStep(tester);
+      await toRegion(tester);
       expect(find.text('Pick your country'), findsOneWidget);
-      expect(nextButton(tester).onPressed, isNull);
+      expect(tester.widget<FilledButton>(next).onPressed, isNull);
 
-      await tester.enterText(find.byType(TextField), 'india');
-      await settle(tester);
-      await tester.tap(find.text('India'));
-      await settle(tester);
-      expect(tester.takeException(), isNull);
-      expect(nextButton(tester).onPressed, isNotNull);
+      await search(tester, 'india', 'India');
+      expect(tester.widget<FilledButton>(next).onPressed, isNotNull);
       await unmount(tester);
     });
 
@@ -183,12 +189,15 @@ void main() {
       addTearDown(tester.platformDispatcher.clearLocalesTestValue);
 
       await pumpOnboarding(tester);
-      await toCountryStep(tester);
+      await toRegion(tester);
       expect(find.text('Indian Rupee · INR'), findsOneWidget);
-      expect(find.text("Suggested from your phone's region"), findsOneWidget);
+      expect(
+        find.text("Suggested from your device's region. Tap to change."),
+        findsOneWidget,
+      );
       // Lakh grouping, the rupee's own.
       expect(find.text('₹12,34,567.00'), findsOneWidget);
-      expect(nextButton(tester).onPressed, isNotNull);
+      expect(tester.widget<FilledButton>(next).onPressed, isNotNull);
       await unmount(tester);
     });
   });

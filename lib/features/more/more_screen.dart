@@ -240,7 +240,7 @@ class MoreScreen extends ConsumerWidget {
           Icons.menu_book_outlined,
           tr('Guide'),
           route: '/more/guide',
-          subtitle: tr('Every feature explained, plus Basic/Medium/Pro'),
+          subtitle: tr('Every feature explained, plus Basic/Moderate/Expert'),
         ),
         _Item(
           Icons.info_outline_rounded,

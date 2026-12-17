@@ -47,7 +47,7 @@ class GuideSection {
   ];
 }
 
-/// Basic/Medium/Pro isn't a per-feature toggle — it's a single tier that
+/// Basic/Moderate/Expert isn't a per-feature toggle — it's a single tier that
 /// changes what the rest of the app even shows. Kept separate from
 /// [guideSections] so [GuideScreen] can give it a dedicated explanation up
 /// top instead of burying it as one more expandable row.
@@ -66,7 +66,7 @@ const appModeGuide = <({
   ),
   (
     icon: Icons.account_balance_wallet_outlined,
-    title: 'Medium (default)',
+    title: 'Moderate (default)',
     description:
         'Everything in Basic, plus accounts (cash, bank, cards, loans, '
         'goals), account balances, net worth, and category budgets. The '
@@ -74,9 +74,9 @@ const appModeGuide = <({
   ),
   (
     icon: Icons.mail_outline_rounded,
-    title: 'Pro',
+    title: 'Expert',
     description:
-        'Everything in Medium, plus Ready to Assign — every account\'s '
+        'Everything in Moderate, plus Ready to Assign — every account\'s '
         'money pools into one figure you assign to categories before '
         'spending it, classic envelope budgeting — and budget Rollover '
         '(carry unspent budget forward) and Overflow (redirect one '
@@ -211,10 +211,10 @@ const guideSections = <GuideSection>[
       title: 'Budgets',
       whatItDoes:
           'A spending limit per category, tracked against what\'s '
-          'actually been spent this period — Medium and Pro only, Basic '
+          'actually been spent this period — Moderate and Expert only, Basic '
           'has no concept of a budget at all.',
       howToUse:
-          'Set one from a category\'s budget field. Pro adds Rollover '
+          'Set one from a category\'s budget field. Expert adds Rollover '
           '(carry unspent budget into the next period) and Overflow '
           '(redirect one category\'s overspend into another) as optional '
           'per-budget settings.',
@@ -224,15 +224,15 @@ const guideSections = <GuideSection>[
       icon: Icons.savings_outlined,
       title: 'Ready to Assign',
       whatItDoes:
-          'Pro-only envelope budgeting: instead of a limit sitting on '
+          'Expert-only envelope budgeting: instead of a limit sitting on '
           'each category independently, every on-budget account\'s money '
           'pools into one "Ready to Assign" figure that you distribute '
           'across categories before it\'s spent.',
       howToUse:
-          'Turn it on in Settings → Budgeting once you\'re on Pro. The '
+          'Turn it on in Settings → Budgeting once you\'re on Expert. The '
           'More hub then shows a Ready to Assign tile with how much is '
           'still unassigned.',
-      location: 'Settings → Budgeting (Pro only)',
+      location: 'Settings → Budgeting (Expert only)',
     ),
     GuideEntry(
       icon: Icons.autorenew_rounded,
@@ -450,7 +450,7 @@ const guideSections = <GuideSection>[
           'starts, security (PIN, master password, and/or an '
           'authenticator app — any combination you turn on unlocks the '
           'app), notifications, permissions such as contacts, the app '
-          'level (Basic/Medium/Pro), budget cycle start day, and which '
+          'level (Basic/Moderate/Expert), budget cycle start day, and which '
           'tabs show in the bottom nav.',
       howToUse: 'Everything here takes effect immediately, no save button.',
       location: 'More → Settings',

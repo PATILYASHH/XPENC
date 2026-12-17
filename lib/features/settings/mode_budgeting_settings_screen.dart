@@ -45,9 +45,9 @@ class ModeBudgetingSettingsScreen extends ConsumerWidget {
                     switch (appMode) {
                       AppMode.basic => tr('Basic — transactions & persons only'),
                       AppMode.medium =>
-                        tr('Medium — adds accounts, budgets, net worth'),
+                        tr('Moderate — adds accounts, budgets, net worth'),
                       AppMode.pro =>
-                        tr('Pro — adds envelope mode & rollover budgets'),
+                        tr('Expert — adds envelope mode & rollover budgets'),
                     },
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: cs.onSurfaceVariant,

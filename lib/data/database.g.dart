@@ -13935,7 +13935,7 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
   /// `medium` so a schema-fresh install (before onboarding writes a real
   /// choice) lands on today's actual feature set rather than silently
   /// losing budgets/net worth. New users overwrite this from the onboarding
-  /// mode picker (`OnboardingScreen._finishOnboarding`); existing users get
+  /// mode picker (`WelcomeDraft.save`); existing users get
   /// it backfilled once, from whether any account already has
   /// [Accounts.envelopeMode] on, by the `from < 72` migration.
   final AppMode appMode;

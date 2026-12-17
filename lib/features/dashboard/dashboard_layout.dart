@@ -100,7 +100,7 @@ extension DashboardWidgetX on DashboardWidget {
         DashboardWidget.budgets when mode == AppMode.basic =>
           tr('Not shown in Basic mode'),
         DashboardWidget.readyToAssign when mode != AppMode.pro || !rtaOn =>
-          tr('Shows in Pro mode with Ready to Assign on'),
+          tr('Shows in Expert mode with Ready to Assign on'),
         _ => null,
       };
 }

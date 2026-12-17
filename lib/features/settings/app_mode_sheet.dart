@@ -82,8 +82,8 @@ class _AppModeSheetState extends ConsumerState<AppModeSheet> {
 
   String _label(AppMode mode) => switch (mode) {
     AppMode.basic => tr('Basic'),
-    AppMode.medium => tr('Medium'),
-    AppMode.pro => tr('Pro'),
+    AppMode.medium => tr('Moderate'),
+    AppMode.pro => tr('Expert'),
   };
 
   @override
@@ -126,7 +126,7 @@ class _AppModeSheetState extends ConsumerState<AppModeSheet> {
           ),
           const SizedBox(height: 10),
           _ModeOption(
-            title: tr('Medium'),
+            title: tr('Moderate'),
             subtitle: tr('Adds accounts, budgets and net worth.'),
             selected: selected == AppMode.medium,
             enabled: !_switching,
@@ -134,7 +134,7 @@ class _AppModeSheetState extends ConsumerState<AppModeSheet> {
           ),
           const SizedBox(height: 10),
           _ModeOption(
-            title: tr('Pro'),
+            title: tr('Expert'),
             subtitle: tr('Adds Envelope mode and budget rollover.'),
             selected: selected == AppMode.pro,
             enabled: !_switching,

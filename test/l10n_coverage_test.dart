@@ -15,7 +15,7 @@ import 'package:xpenc/features/auto/auto_screen.dart';
 import 'package:xpenc/features/calendar/calendar_screen.dart';
 import 'package:xpenc/features/categories/categories_screen.dart';
 import 'package:xpenc/features/more/more_screen.dart';
-import 'package:xpenc/features/onboarding/onboarding_screen.dart';
+import 'package:xpenc/features/onboarding/welcome/welcome_flow.dart';
 import 'package:xpenc/features/persons/persons_screen.dart';
 import 'package:xpenc/features/reports/account_reports_screen.dart';
 import 'package:xpenc/features/reports/stats_screen.dart';
@@ -105,7 +105,7 @@ void main() {
     'Goals & loans': () => const SavingsGoalsScreen(),
     'Archived goals & loans': () => const ArchivedGoalsLoansScreen(),
     'Calendar': () => const CalendarScreen(),
-    'Onboarding': () => const OnboardingScreen(),
+    'Onboarding': () => const WelcomeFlow(),
     'Add transaction': () => const AddTransactionScreen(),
   };
 
