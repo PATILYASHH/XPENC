@@ -63,6 +63,18 @@ class AppInfo {
   /// Settings → Appearance → Logos (GitHub #244).
   static const iconsUrl = '$websiteUrl/icons';
 
+  /// Seasonal and festival themes to import from Settings → Appearance →
+  /// Theme (GitHub #258).
+  static const themesUrl = '$websiteUrl/themes';
+
+  /// Every feature, the browser version, the iPhone install guide, the
+  /// Excel-to-XPENC converter and the privacy policy — linked from About.
+  static const featuresUrl = '$websiteUrl/features';
+  static const webAppUrl = '$websiteUrl/web';
+  static const iphoneUrl = '$websiteUrl/ios';
+  static const sheetConvUrl = '$websiteUrl/sheetconv';
+  static const privacyUrl = '$websiteUrl/privacy';
+
   /// New issue with a template picker (bug / feature / bank support).
   static const issuesUrl = '$repoUrl/issues/new/choose';
 

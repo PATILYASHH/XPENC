@@ -14,6 +14,17 @@ Release process: see [docs/RELEASING.md](docs/RELEASING.md).
   theme, then country, currency and language, accounts, budgets, and
   everything XPENC does. Accounts and budgets can be skipped, and Basic
   leaves them out. Flags and Hindi now show on XPENC web instead of boxes.
+- **Themes you import** (#258). Download a theme from xpenc.in/themes and
+  open it with XPENC, or use Settings → Appearance → Theme → **Import
+  theme**. It brings its own light and dark colours and small drawings
+  behind the Dashboard's first card. It sits beside Classic, Noir and Glass
+  until you remove it. Income and expense colours never change with a theme,
+  and one that would be hard to read is refused. Not on XPENC web. The
+  first is Summer 2027.
+- **External import in About**: links to the themes, languages, logos and
+  category templates you can download from xpenc.in and import. Below it,
+  **More on xpenc.in** links to all features, XPENC in your browser, XPENC for
+  iPhone, SheetConv and the privacy policy.
 - **A "last used" date pill** (#231). The date sheet on Add shows the day
   your last new entry was saved for, beside Today and Yesterday, so a batch
   of entries for one past day is one tap each. It lasts until the app

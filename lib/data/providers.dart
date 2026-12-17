@@ -14,6 +14,7 @@ import '../features/transactions/tx_swipe_action.dart';
 import '../core/security/unlock_method.dart';
 import '../core/theme/font_options.dart';
 import '../core/theme/glass.dart' show GlassFeel;
+import '../core/theme/theme_library.dart';
 import '../core/theme/theme_preset.dart';
 import '../core/country_features.dart';
 import '../features/calculators/calculator_kind.dart' show indiaToolsFor;
@@ -1192,7 +1193,13 @@ final addShowsAllFieldsProvider = Provider<bool?>(
 /// The theme the user picked. Falls back to [ThemeChoice.fallback] while the
 /// settings row is loading, and if the database never opens — the app must
 /// still be able to paint its own error screen.
+///
+/// Follows [ThemeLibrary] too: an imported theme that is updated or removed
+/// while it's on repaints the app.
 final themeChoiceProvider = Provider<ThemeChoice>((ref) {
+  void refresh() => ref.invalidateSelf();
+  ThemeLibrary.changes.addListener(refresh);
+  ref.onDispose(() => ThemeLibrary.changes.removeListener(refresh));
   final name = ref.watch(settingsProvider).valueOrNull?.themeName;
   return ThemeChoice.parse(name);
 });

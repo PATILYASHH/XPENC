@@ -15,6 +15,9 @@ import 'core/security/screen_security.dart';
 import 'core/security/unlock_method.dart';
 import 'core/theme/app_colors.dart';
 import 'core/theme/app_theme.dart';
+import 'core/theme/theme_pack.dart';
+import 'core/theme/theme_pack_import.dart';
+import 'core/theme/theme_pack_store.dart';
 import 'core/theme/theme_preset.dart';
 import 'core/week_start.dart';
 import 'core/widgets/app_surfaces.dart';
@@ -412,9 +415,37 @@ class _XpencAppState extends ConsumerState<XpencApp>
         if (!IconPackStore.supported) return;
         final result = await installIconPack(pack);
         if (result.message != null) showAppSnackBar(result.message!);
+      case OpenedThemePack(:final pack):
+        await _useThemePack(pack);
       case OpenedOtherFile(:final message):
         showAppSnackBar(message);
     }
+  }
+
+  /// Opening a theme (xpenc.in/themes, GitHub #258) is asking to wear it:
+  /// install it and switch, with an Undo back to the look before.
+  Future<void> _useThemePack(ThemePack pack) async {
+    if (!ThemePackStore.supported) return;
+    final db = ref.read(dbProvider);
+    // Straight from the database: a file can be what opened the app, before
+    // the settings stream has landed.
+    final before = (await db.getSettings()).themeName;
+    final result = await installThemePack(pack);
+    if (result.error != null) {
+      showAppSnackBar(result.error!);
+      return;
+    }
+    final next = ThemeChoice.parse(before).withPack(pack).storageName;
+    await db.setThemeName(next);
+    showAppSnackBar(
+      tr('{0} is now your theme.', [pack.name]),
+      action: before == next
+          ? null
+          : SnackBarAction(
+              label: tr('Undo'),
+              onPressed: () => db.setThemeName(before),
+            ),
+    );
   }
 
   /// Opening a pack is asking for that language: install it and switch the
@@ -613,7 +644,7 @@ class _XpencAppState extends ConsumerState<XpencApp>
       // Glass's palette comes from its background, in both slots;
       // `themeMode` (light or dark, by that background) picks the slot.
       theme: AppTheme.of(
-        glassBackdrop?.palette ?? choice.style.lightPalette,
+        glassBackdrop?.palette ?? choice.lightPalette,
         choice.style.shape,
         fontFamily: fontFamily,
         fontWeightDelta: fontWeightDelta,
@@ -621,7 +652,7 @@ class _XpencAppState extends ConsumerState<XpencApp>
         feel: glassFeel,
       ),
       darkTheme: AppTheme.of(
-        glassBackdrop?.palette ?? choice.style.darkPalette,
+        glassBackdrop?.palette ?? choice.darkPalette,
         choice.style.shape,
         fontFamily: fontFamily,
         fontWeightDelta: fontWeightDelta,

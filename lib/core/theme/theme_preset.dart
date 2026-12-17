@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import 'app_colors.dart';
 import 'glass.dart';
+import 'theme_library.dart';
+import 'theme_pack.dart';
 import 'theme_shape.dart';
 import '../../core/l10n/l10n.dart';
 
@@ -44,7 +46,8 @@ enum ThemeStyle {
     required this.lightPalette,
     required this.darkPalette,
     required this.shape,
-  }) : _label = label, _description = description;
+  }) : _label = label,
+       _description = description;
 
   final String _label;
   String get label => tr(_label);
@@ -68,22 +71,50 @@ enum ThemeStyle {
   }
 }
 
-/// What the user picked: a [style]; for styles that offer it, a [mode];
-/// and Glass's [backdrop].
+/// What the user picked: a [style], or an imported [pack] wearing its own
+/// colours over one; for styles that offer it, a [mode]; and Glass's
+/// [backdrop].
 ///
 /// Stored in `Settings.themeName` as `style[:mode][/backdrop]` — `classic`,
-/// `noir:dark`, `glass/ocean` — so none of it needs a new column, and an
-/// older build reading a newer value degrades to its own default rather than
-/// failing.
+/// `noir:dark`, `glass/ocean` — or `pack.<id>[:mode]` for an imported theme
+/// (GitHub #258), so none of it needs a new column, and an older build
+/// reading a newer value degrades to its own default rather than failing.
 @immutable
 class ThemeChoice {
   const ThemeChoice(
     this.style, [
     this.mode = ThemeMode.system,
     this.backdrop = GlassBackdrop.fallback,
-  ]);
+  ]) : pack = null;
 
+  const ThemeChoice._pack(
+    ThemePack this.pack,
+    this.style, [
+    this.mode = ThemeMode.system,
+  ]) : backdrop = GlassBackdrop.fallback;
+
+  /// An imported theme, over the built-in style it is based on.
+  factory ThemeChoice.ofPack(
+    ThemePack pack, [
+    ThemeMode mode = ThemeMode.system,
+  ]) => ThemeChoice._pack(
+    pack,
+    ThemeStyle._byName(pack.base) ?? ThemeStyle.classic,
+    mode,
+  );
+
+  /// The built-in look — for an imported theme, the one it borrows its
+  /// corners, type and motion from.
   final ThemeStyle style;
+
+  /// The imported theme in use, if it is one.
+  final ThemePack? pack;
+
+  /// Imported themes show the name their maker gave them.
+  String get label => pack?.name ?? style.label;
+  String get description => pack?.description ?? style.description;
+  Palette get lightPalette => pack?.light ?? style.lightPalette;
+  Palette get darkPalette => pack?.dark ?? style.darkPalette;
 
   /// The user's own preference, kept even while Glass (which ignores it) is
   /// active, so switching back to Classic restores it.
@@ -112,26 +143,33 @@ class ThemeChoice {
       ThemeMode.dark => true,
       ThemeMode.system => platformBrightness == Brightness.dark,
     };
-    return dark ? style.darkPalette : style.lightPalette;
+    return dark ? darkPalette : lightPalette;
   }
 
   ThemeChoice withStyle(ThemeStyle s) => ThemeChoice(s, mode, backdrop);
-  ThemeChoice withMode(ThemeMode m) => ThemeChoice(style, m, backdrop);
+  ThemeChoice withPack(ThemePack p) => ThemeChoice.ofPack(p, mode);
+  ThemeChoice withMode(ThemeMode m) => pack == null
+      ? ThemeChoice(style, m, backdrop)
+      : ThemeChoice._pack(pack!, style, m);
   ThemeChoice withBackdrop(GlassBackdrop b) => ThemeChoice(style, mode, b);
 
   String get storageName {
+    final name = pack == null ? style.name : '$_packPrefix${pack!.id}';
     final base = switch (mode) {
-      ThemeMode.system => style.name,
-      ThemeMode.light => '${style.name}:light',
-      ThemeMode.dark => '${style.name}:dark',
+      ThemeMode.system => name,
+      ThemeMode.light => '$name:light',
+      ThemeMode.dark => '$name:dark',
     };
     return backdrop == GlassBackdrop.fallback ? base : '$base/${backdrop.name}';
   }
 
+  static const _packPrefix = 'pack.';
+
   /// Parse a value previously written by [storageName] — or by an older
   /// build, whose flat presets map onto the nearest style here. An unknown
   /// string (a downgrade, a hand-edited row) falls back rather than crashing
-  /// the whole app.
+  /// the whole app; so does an imported theme whose file is gone, keeping
+  /// its light/dark choice.
   static ThemeChoice parse(String? raw) {
     if (raw == null || raw.isEmpty) return fallback;
     final legacy = _legacy[raw];
@@ -144,8 +182,7 @@ class ThemeChoice {
         : GlassBackdrop.fallback;
 
     final parts = slash.first.split(':');
-    final style = ThemeStyle._byName(parts.first);
-    if (style == null || parts.length > 2) return fallback;
+    if (parts.length > 2) return fallback;
     final mode = parts.length == 1
         ? ThemeMode.system
         : switch (parts[1]) {
@@ -153,6 +190,14 @@ class ThemeChoice {
             'dark' => ThemeMode.dark,
             _ => ThemeMode.system,
           };
+    if (parts.first.startsWith(_packPrefix)) {
+      final pack = ThemeLibrary.pack(parts.first.substring(_packPrefix.length));
+      return pack == null
+          ? ThemeChoice(ThemeStyle.classic, mode)
+          : ThemeChoice.ofPack(pack, mode);
+    }
+    final style = ThemeStyle._byName(parts.first);
+    if (style == null) return fallback;
     return ThemeChoice(style, mode, backdrop);
   }
 
@@ -175,11 +220,12 @@ class ThemeChoice {
   bool operator ==(Object other) =>
       other is ThemeChoice &&
       other.style == style &&
+      identical(other.pack, pack) &&
       other.mode == mode &&
       other.backdrop == backdrop;
 
   @override
-  int get hashCode => Object.hash(style, mode, backdrop);
+  int get hashCode => Object.hash(style, pack, mode, backdrop);
 
   @override
   String toString() => 'ThemeChoice($storageName)';

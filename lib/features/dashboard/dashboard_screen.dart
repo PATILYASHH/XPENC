@@ -16,6 +16,8 @@ import '../../core/security/nct.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/bar_page_transition.dart';
 import '../../core/theme/glass.dart';
+import '../../core/theme/theme_motifs.dart';
+import '../../core/theme/theme_pack.dart';
 import '../../core/theme/theme_preset.dart';
 import '../../core/widgets/app_surfaces.dart';
 import '../../core/widgets/custom_icon_badge.dart';
@@ -561,8 +563,11 @@ class _NetWorthCardState extends ConsumerState<_NetWorthCard>
     // it would report a flat line at the opening balance, which is a lie.
     var trendReady = ref.watch(allTransactionsProvider).hasValue;
     // Noir's moody wash is a dark-page look; light Noir keeps the tint wash.
+    // An imported theme based on Noir brings its own colours instead.
+    final choice = ref.watch(themeChoiceProvider);
     final isBold =
-        ref.watch(themeChoiceProvider).style == ThemeStyle.noir &&
+        choice.pack == null &&
+        choice.style == ThemeStyle.noir &&
         theme.brightness == Brightness.dark;
 
     final month = ref.watch(selectedMonthProvider);
@@ -740,53 +745,73 @@ class _NetWorthCardState extends ConsumerState<_NetWorthCard>
                     ],
                   ),
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // The figure and its graph open where that money is — every
-              // account, goal, loan and due — zooming out of this card.
-              // (Customizing the dashboard has its own link at its foot.)
-              // The metric tabs below keep their own taps.
-              InkWell(
-                key: const Key('total-money-card'),
-                onTap: () => pushZoom(context, '/total-money'),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(24, 22, 24, 0),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              // The label keeps its chevron beside it and
-                              // gives way before the toggle does.
-                              Expanded(
-                                child: Row(
-                                  children: [
-                                    Flexible(child: _CardLabel(label)),
-                                    const SizedBox(width: 2),
-                                    AppIcon(
-                                      Icons.chevron_right_rounded,
-                                      size: 18,
-                                      color: theme.colorScheme.onSurfaceVariant,
-                                    ),
-                                  ],
+          child: ThemeMotifs(
+            motifs: choice.pack?.motifs ?? const [],
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // The figure and its graph open where that money is — every
+                // account, goal, loan and due — zooming out of this card.
+                // (Customizing the dashboard has its own link at its foot.)
+                // The metric tabs below keep their own taps.
+                InkWell(
+                  key: const Key('total-money-card'),
+                  onTap: () => pushZoom(context, '/total-money'),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(24, 22, 24, 0),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                // The label keeps its chevron beside it and
+                                // gives way before the toggle does.
+                                Expanded(
+                                  child: Row(
+                                    children: [
+                                      Flexible(child: _CardLabel(label)),
+                                      const SizedBox(width: 2),
+                                      AppIcon(
+                                        Icons.chevron_right_rounded,
+                                        size: 18,
+                                        color:
+                                            theme.colorScheme.onSurfaceVariant,
+                                      ),
+                                    ],
+                                  ),
                                 ),
-                              ),
-                              const AmountVisibilityToggle(),
-                            ],
-                          ),
-                          const SizedBox(height: 8),
-                          KeyedSubtree(
-                            key: _figureKey,
-                            child: netWorth != null
-                                ? netWorth.when(
-                                    data: (money) => _BoldGradientText(
-                                      active: isBold,
+                                const AmountVisibilityToggle(),
+                              ],
+                            ),
+                            const SizedBox(height: 8),
+                            KeyedSubtree(
+                              key: _figureKey,
+                              child: netWorth != null
+                                  ? netWorth.when(
+                                      data: (money) => _BoldGradientText(
+                                        active: isBold,
+                                        child: AnimatedBalanceText(
+                                          money,
+                                          style: theme.textTheme.displaySmall
+                                              ?.copyWith(
+                                                fontWeight: FontWeight.w700,
+                                                letterSpacing: -1,
+                                              ),
+                                        ),
+                                      ),
+                                      loading: () =>
+                                          const _InlineLoader(height: 44),
+                                      error: (_, _) => const _InlineError(),
+                                    )
+                                  : headline == null
+                                  ? const _InlineLoader(height: 44)
+                                  : _BoldGradientText(
+                                      active: isBold && metric == null,
                                       child: AnimatedBalanceText(
-                                        money,
+                                        headline,
                                         style: theme.textTheme.displaySmall
                                             ?.copyWith(
                                               fontWeight: FontWeight.w700,
@@ -794,81 +819,66 @@ class _NetWorthCardState extends ConsumerState<_NetWorthCard>
                                             ),
                                       ),
                                     ),
-                                    loading: () =>
-                                        const _InlineLoader(height: 44),
-                                    error: (_, _) => const _InlineError(),
-                                  )
-                                : headline == null
-                                ? const _InlineLoader(height: 44)
-                                : _BoldGradientText(
-                                    active: isBold && metric == null,
-                                    child: AnimatedBalanceText(
-                                      headline,
-                                      style: theme.textTheme.displaySmall
-                                          ?.copyWith(
-                                            fontWeight: FontWeight.w700,
-                                            letterSpacing: -1,
-                                          ),
-                                    ),
-                                  ),
-                          ),
-                          // Only when some account is left out of it — with
-                          // every account counted it would just repeat the
-                          // figure above.
-                          if (showDetails &&
-                              available != null &&
-                              headline != null &&
-                              available != headline) ...[
-                            const SizedBox(height: 6),
-                            _AvailableLine(amount: available),
-                          ],
-                          if (showDetails && opening != null) ...[
-                            const SizedBox(height: 4),
-                            _OpeningLine(amount: opening, on: period.start),
-                          ],
-                          if (breakdown != null && breakdown.isNotEmpty) ...[
-                            const SizedBox(height: 4),
-                            Text(
-                              breakdown,
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                            // Only when some account is left out of it — with
+                            // every account counted it would just repeat the
+                            // figure above.
+                            if (showDetails &&
+                                available != null &&
+                                headline != null &&
+                                available != headline) ...[
+                              const SizedBox(height: 6),
+                              _AvailableLine(amount: available),
+                            ],
+                            if (showDetails && opening != null) ...[
+                              const SizedBox(height: 4),
+                              _OpeningLine(amount: opening, on: period.start),
+                            ],
+                            if (breakdown != null && breakdown.isNotEmpty) ...[
+                              const SizedBox(height: 4),
+                              Text(
+                                breakdown,
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: theme.colorScheme.onSurfaceVariant,
+                                ),
                               ),
-                            ),
+                            ],
+                            // Below the figure, not beside it: `+₹12.34Cr this month`
+                            // beside a label has nowhere to go on a 360dp screen.
+                            if (trendReady && !delta.isZero) ...[
+                              const SizedBox(height: 10),
+                              _DeltaChip(
+                                delta: delta,
+                                color: tint,
+                                suffix: deltaSuffix,
+                              ),
+                            ],
                           ],
-                          // Below the figure, not beside it: `+₹12.34Cr this month`
-                          // beside a label has nowhere to go on a 360dp screen.
-                          if (trendReady && !delta.isZero) ...[
-                            const SizedBox(height: 10),
-                            _DeltaChip(
-                              delta: delta,
-                              color: tint,
-                              suffix: deltaSuffix,
-                            ),
-                          ],
-                        ],
+                        ),
                       ),
-                    ),
-                    if (showChart && trendReady && trendValues.length >= 2)
-                      Sparkline(
-                        values: trendValues,
-                        color: tint,
-                        background:
-                            theme.cardTheme.color ?? theme.colorScheme.surface,
-                      )
-                    else
-                      const SizedBox(height: 22),
-                  ],
+                      if (showChart && trendReady && trendValues.length >= 2)
+                        Sparkline(
+                          values: trendValues,
+                          color: tint,
+                          background:
+                              theme.cardTheme.color ??
+                              theme.colorScheme.surface,
+                        )
+                      else
+                        const SizedBox(height: 22),
+                    ],
+                  ),
                 ),
-              ),
-              if (showTabs)
-                _MoneyMetricTabs(
-                  selected: _metric,
-                  onSelect: (m) =>
-                      setState(() => _metric = _metric == m ? null : m),
-                )
-              else if (!showChart)
-                const SizedBox(height: 2),
-            ],
+                if (showTabs)
+                  _MoneyMetricTabs(
+                    selected: _metric,
+                    onSelect: (m) =>
+                        setState(() => _metric = _metric == m ? null : m),
+                  )
+                else if (!showChart)
+                  const SizedBox(height: 2),
+              ],
+            ),
           ),
         ),
       ),
@@ -1144,75 +1154,84 @@ class _ThisMonthCard extends ConsumerWidget {
     final compact = ref.dashOption(me, 'style') == 'compact';
     final showBar = ref.dashShown(me, 'bar');
     final showNet = ref.dashShown(me, 'net');
+    // An imported theme's shapes sit on Total money; Basic mode has no such
+    // card, so there they go here.
+    final motifs = ref.watch(appModeProvider) == AppMode.basic
+        ? ref.watch(themeChoiceProvider).pack?.motifs ?? const <ThemeMotif>[]
+        : const <ThemeMotif>[];
 
     return Padding(
       padding: _sectionPad,
       child: AppCard(
-        child: Padding(
-          padding: EdgeInsets.fromLTRB(
-            18,
-            compact ? 14 : 18,
-            10,
-            compact ? 14 : 18,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Only shown once someone's opted into a payday-anchored
-              // cycle: the top bar's "Sep 2026" alone would otherwise
-              // misleadingly suggest the 1st.
-              if (startDay != 1) ...[
-                Text(
-                  budgetPeriodRangeLabel(month, startDay),
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
+        clipBehavior: motifs.isEmpty ? null : Clip.antiAlias,
+        child: ThemeMotifs(
+          motifs: motifs,
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(
+              18,
+              compact ? 14 : 18,
+              10,
+              compact ? 14 : 18,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Only shown once someone's opted into a payday-anchored
+                // cycle: the top bar's "Sep 2026" alone would otherwise
+                // misleadingly suggest the 1st.
+                if (startDay != 1) ...[
+                  Text(
+                    budgetPeriodRangeLabel(month, startDay),
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 10),
-              ],
-              Padding(
-                padding: const EdgeInsets.only(right: 8),
-                child: totals.when(
-                  data: (t) => Column(
-                    children: [
-                      Row(
-                        children: [
-                          Expanded(
-                            child: _MetricTile(
-                              label: tr('Money in'),
-                              amount: t.income,
-                              color: AppColors.income,
-                              icon: Icons.south_west_rounded,
-                              compact: compact,
+                  const SizedBox(height: 10),
+                ],
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: totals.when(
+                    data: (t) => Column(
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: _MetricTile(
+                                label: tr('Money in'),
+                                amount: t.income,
+                                color: AppColors.income,
+                                icon: Icons.south_west_rounded,
+                                compact: compact,
+                              ),
                             ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: _MetricTile(
-                              label: tr('Money out'),
-                              amount: t.expense,
-                              color: AppColors.expense,
-                              icon: Icons.north_east_rounded,
-                              compact: compact,
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: _MetricTile(
+                                label: tr('Money out'),
+                                amount: t.expense,
+                                color: AppColors.expense,
+                                icon: Icons.north_east_rounded,
+                                compact: compact,
+                              ),
                             ),
-                          ),
+                          ],
+                        ),
+                        if (showBar) ...[
+                          SizedBox(height: compact ? 12 : 16),
+                          _ProportionBar(income: t.income, expense: t.expense),
                         ],
-                      ),
-                      if (showBar) ...[
-                        SizedBox(height: compact ? 12 : 16),
-                        _ProportionBar(income: t.income, expense: t.expense),
+                        if (showNet) ...[
+                          SizedBox(height: compact ? 10 : 14),
+                          _NetLine(net: t.income - t.expense),
+                        ],
                       ],
-                      if (showNet) ...[
-                        SizedBox(height: compact ? 10 : 14),
-                        _NetLine(net: t.income - t.expense),
-                      ],
-                    ],
+                    ),
+                    loading: () => const _InlineLoader(),
+                    error: (_, _) => const _InlineError(),
                   ),
-                  loading: () => const _InlineLoader(),
-                  error: (_, _) => const _InlineError(),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

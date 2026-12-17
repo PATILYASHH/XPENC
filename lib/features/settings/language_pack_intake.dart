@@ -4,6 +4,7 @@ import 'dart:io';
 import '../../core/icon_packs/icon_pack.dart';
 import '../../core/l10n/l10n.dart';
 import '../../core/l10n/language_pack.dart';
+import '../../core/theme/theme_pack.dart';
 import '../../data/category_template_file.dart';
 
 /// What a JSON file opened with XPENC turned out to be (GitHub #191): a
@@ -22,6 +23,12 @@ class OpenedLanguagePack extends OpenedFile {
 class OpenedIconPack extends OpenedFile {
   const OpenedIconPack(this.pack);
   final IconPack pack;
+}
+
+/// A theme from xpenc.in/themes (GitHub #258).
+class OpenedThemePack extends OpenedFile {
+  const OpenedThemePack(this.pack);
+  final ThemePack pack;
 }
 
 class OpenedOtherFile extends OpenedFile {
@@ -68,6 +75,13 @@ OpenedFile classifyOpenedFile(String text, {bool truncated = false}) {
   if (!truncated && IconPack.looksLikeOne(text)) {
     try {
       return OpenedIconPack(IconPack.decode(text));
+    } on FormatException catch (e) {
+      return OpenedOtherFile(e.message);
+    }
+  }
+  if (!truncated && ThemePack.looksLikeOne(text)) {
+    try {
+      return OpenedThemePack(ThemePack.decode(text));
     } on FormatException catch (e) {
       return OpenedOtherFile(e.message);
     }

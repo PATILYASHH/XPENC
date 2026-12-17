@@ -60,6 +60,14 @@ List<WhatsNewEntry> get whatsNewEntries => [
 
 const _whatsNewEntries = <WhatsNewEntry>[
   WhatsNewEntry(
+    icon: Icons.palette_outlined,
+    title: 'Themes for the season',
+    location: 'Settings → Appearance → Theme',
+    description:
+        'Get a theme from xpenc.in/themes and import it. Keep it as long '
+        'as you like, and remove it any time.',
+  ),
+  WhatsNewEntry(
     icon: Icons.account_balance_wallet_outlined,
     title: 'Where your money is',
     location: 'Dashboard → tap Total money',

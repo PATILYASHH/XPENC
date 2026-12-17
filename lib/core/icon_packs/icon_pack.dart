@@ -112,6 +112,12 @@ class IconPack {
   // Only path commands and numbers — nothing a parser could be tricked by.
   static final _pathChars = RegExp(r'^[MmLlHhVvCcSsQqTtAaZz0-9eE.,+\- \n]+$');
 
+  /// Whether [path] is SVG path data safe to parse and draw.
+  static bool isPath(String path) =>
+      path.isNotEmpty &&
+      path.length <= maxPathLength &&
+      _pathChars.hasMatch(path);
+
   final String id;
   final String name;
   final String? nativeName;
@@ -235,11 +241,7 @@ class IconPack {
         !_hex.hasMatch(color)) {
       return null;
     }
-    final hasPath =
-        path is String &&
-        path.isNotEmpty &&
-        path.length <= maxPathLength &&
-        _pathChars.hasMatch(path);
+    final hasPath = path is String && isPath(path);
     final hasText =
         text is String && text.trim().isNotEmpty && text.runes.length <= 4;
     if (hasPath == hasText) return null; // one or the other

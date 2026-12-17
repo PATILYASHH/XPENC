@@ -8,6 +8,7 @@ import 'core/connector/connector_platform.dart';
 import 'core/icon_packs/icon_pack_store.dart';
 import 'core/l10n/pack_store.dart';
 import 'core/theme/glass.dart';
+import 'core/theme/theme_pack_store.dart';
 import 'features/connector/connector_controller.dart';
 
 Future<void> main() async {
@@ -39,6 +40,12 @@ Future<void> main() async {
   // Imported logo packs, so an account's bank logo is there on the first
   // frame (GitHub #244).
   await IconPackStore.loadAll().timeout(
+    const Duration(seconds: 2),
+    onTimeout: () {},
+  );
+  // Imported themes, so the app opens already wearing the one in use
+  // (GitHub #258).
+  await ThemePackStore.loadAll().timeout(
     const Duration(seconds: 2),
     onTimeout: () {},
   );

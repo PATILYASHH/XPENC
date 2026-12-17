@@ -246,6 +246,84 @@ class AboutScreen extends StatelessWidget {
               ),
             ),
 
+            // What can be downloaded from xpenc.in and imported (GitHub #258).
+            _sectionLabel(context, tr('External import')),
+            AppCard(
+              child: Column(
+                children: [
+                  _LinkTile(
+                    icon: Icons.palette_outlined,
+                    label: tr('Themes'),
+                    value: 'xpenc.in/themes',
+                    url: AppInfo.themesUrl,
+                  ),
+                  Divider(height: 1, indent: 60),
+                  _LinkTile(
+                    icon: Icons.translate_rounded,
+                    label: tr('Languages'),
+                    value: 'xpenc.in/languages',
+                    url: AppInfo.languagesUrl,
+                  ),
+                  Divider(height: 1, indent: 60),
+                  _LinkTile(
+                    icon: Icons.account_balance_rounded,
+                    label: tr('Logos'),
+                    value: 'xpenc.in/icons',
+                    url: AppInfo.iconsUrl,
+                  ),
+                  Divider(height: 1, indent: 60),
+                  _LinkTile(
+                    icon: Icons.category_outlined,
+                    label: tr('Category templates'),
+                    value: 'xpenc.in/templates',
+                    url: AppInfo.templatesUrl,
+                  ),
+                ],
+              ),
+            ),
+
+            _sectionLabel(context, tr('More on xpenc.in')),
+            AppCard(
+              child: Column(
+                children: [
+                  _LinkTile(
+                    icon: Icons.checklist_rounded,
+                    label: tr('All features'),
+                    value: 'xpenc.in/features',
+                    url: AppInfo.featuresUrl,
+                  ),
+                  Divider(height: 1, indent: 60),
+                  _LinkTile(
+                    icon: Icons.laptop_rounded,
+                    label: tr('XPENC in your browser'),
+                    value: 'xpenc.in/web',
+                    url: AppInfo.webAppUrl,
+                  ),
+                  Divider(height: 1, indent: 60),
+                  _LinkTile(
+                    icon: Icons.phone_iphone_rounded,
+                    label: tr('XPENC for iPhone'),
+                    value: 'xpenc.in/ios',
+                    url: AppInfo.iphoneUrl,
+                  ),
+                  Divider(height: 1, indent: 60),
+                  _LinkTile(
+                    icon: Icons.table_chart_outlined,
+                    label: tr('SheetConv: Excel to XPENC'),
+                    value: 'xpenc.in/sheetconv',
+                    url: AppInfo.sheetConvUrl,
+                  ),
+                  Divider(height: 1, indent: 60),
+                  _LinkTile(
+                    icon: Icons.privacy_tip_outlined,
+                    label: tr('Privacy policy'),
+                    value: 'xpenc.in/privacy',
+                    url: AppInfo.privacyUrl,
+                  ),
+                ],
+              ),
+            ),
+
             const SizedBox(height: 32),
             const Center(child: _PoweredByTag()),
             const SizedBox(height: 14),

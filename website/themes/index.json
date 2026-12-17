@@ -1,0 +1,15 @@
+{
+ "format": "xpenc-theme-index",
+ "version": 1,
+ "minAppVersion": "1.6.8",
+ "themes": [
+  {
+   "id": "summer27",
+   "name": "Summer 2027",
+   "description": "Warm sand, sea blue and a low sun",
+   "file": "packs/xpenc-theme-summer27.json",
+   "bytes": 2301,
+   "updated": "2026-12-17"
+  }
+ ]
+}

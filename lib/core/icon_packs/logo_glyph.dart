@@ -90,7 +90,9 @@ class LogoMark extends StatelessWidget {
   /// Parsed once per mark: a list redraws the same few logos constantly.
   static final Map<String, Path> _paths = {};
 
-  static Path _pathOf(String data) => _paths.putIfAbsent(data, () {
+  /// [data] — SVG path data on a 24×24 grid — as a path; empty if it won't
+  /// parse.
+  static Path pathOf(String data) => _paths.putIfAbsent(data, () {
     final proxy = _PathProxy();
     try {
       writeSvgPathDataToPath(data, proxy);
@@ -106,7 +108,7 @@ class LogoMark extends StatelessWidget {
     if (path != null) {
       return SizedBox.square(
         dimension: size,
-        child: CustomPaint(painter: _MarkPainter(_pathOf(path), color)),
+        child: CustomPaint(painter: _MarkPainter(pathOf(path), color)),
       );
     }
     final text = logo?.text ?? letter!;

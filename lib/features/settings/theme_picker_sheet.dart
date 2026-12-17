@@ -2,12 +2,19 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/branding/app_info.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/glass.dart';
+import '../../core/theme/theme_library.dart';
+import '../../core/theme/theme_motifs.dart';
+import '../../core/theme/theme_pack.dart';
+import '../../core/theme/theme_pack_import.dart';
+import '../../core/theme/theme_pack_store.dart';
 import '../../core/theme/theme_preset.dart';
 import '../../core/theme/theme_shape.dart';
 import '../../core/widgets/app_surfaces.dart';
 import '../../core/widgets/motion.dart';
+import '../../core/widgets/open_link.dart';
 import '../../data/providers.dart';
 import '../../core/l10n/l10n.dart';
 
@@ -74,12 +81,20 @@ class ThemePickerSheet extends ConsumerWidget {
                 index: i,
                 child: _PresetTile(
                   choice: current.withStyle(ThemeStyle.values[i]),
-                  selected: ThemeStyle.values[i] == current.style,
+                  selected:
+                      current.pack == null &&
+                      ThemeStyle.values[i] == current.style,
                   platformBrightness: platform,
                   onTap: () => save(current.withStyle(ThemeStyle.values[i])),
                 ),
               ),
             ],
+            if (ThemePackStore.supported)
+              _ImportedThemes(
+                current: current,
+                platformBrightness: platform,
+                onPick: save,
+              ),
             const SizedBox(height: 20),
             Tr(
               'Appearance',
@@ -155,13 +170,139 @@ class ThemePickerSheet extends ConsumerWidget {
   }
 }
 
+/// Themes imported from xpenc.in/themes (GitHub #258), and the ways to get
+/// more. What went wrong with an import is said right here: a SnackBar would
+/// be hidden behind the sheet.
+class _ImportedThemes extends ConsumerStatefulWidget {
+  const _ImportedThemes({
+    required this.current,
+    required this.platformBrightness,
+    required this.onPick,
+  });
+
+  final ThemeChoice current;
+  final Brightness platformBrightness;
+  final ValueChanged<ThemeChoice> onPick;
+
+  @override
+  ConsumerState<_ImportedThemes> createState() => _ImportedThemesState();
+}
+
+class _ImportedThemesState extends ConsumerState<_ImportedThemes> {
+  String? _error;
+
+  Future<void> _import() async {
+    final result = await importThemePackFile();
+    if (!mounted) return;
+    setState(() => _error = result.error);
+    // Importing one is asking to see it.
+    if (result.pack case final pack?) {
+      widget.onPick(widget.current.withPack(pack));
+    }
+  }
+
+  Future<void> _remove(ThemePack pack) async {
+    final sure = await showAppDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(tr('Remove {0}?', [pack.name])),
+        content: Tr('To use it again, import its file again.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Tr('Cancel'),
+          ),
+          FilledButton(
+            key: const Key('theme-remove-confirm'),
+            // The theme makes buttons full-width; a dialog's sits in a row.
+            style: FilledButton.styleFrom(minimumSize: const Size(0, 44)),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Tr('Remove'),
+          ),
+        ],
+      ),
+    );
+    if (sure != true || !mounted) return;
+    // Off first, so the app is never left naming a theme it doesn't have.
+    final current = widget.current;
+    if (current.pack?.id == pack.id) {
+      widget.onPick(current.withStyle(ThemeStyle.classic));
+    }
+    try {
+      await ThemePackStore.remove(pack.id);
+      if (mounted) setState(() => _error = null);
+    } catch (e) {
+      if (mounted) {
+        setState(() => _error = tr("Couldn't remove the theme: {0}", [e]));
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    return ValueListenableBuilder<int>(
+      valueListenable: ThemeLibrary.changes,
+      builder: (context, _, _) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (final pack in ThemeLibrary.packs) ...[
+            const SizedBox(height: 10),
+            _PresetTile(
+              key: Key('theme-pack-${pack.id}'),
+              choice: widget.current.withPack(pack),
+              selected: widget.current.pack?.id == pack.id,
+              platformBrightness: widget.platformBrightness,
+              onTap: () => widget.onPick(widget.current.withPack(pack)),
+              onRemove: () => _remove(pack),
+            ),
+          ],
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 4,
+            children: [
+              TextButton.icon(
+                key: const Key('theme-import'),
+                onPressed: _import,
+                icon: const AppIcon(Icons.file_open_outlined, size: 18),
+                label: const Tr('Import theme'),
+              ),
+              TextButton.icon(
+                key: const Key('themes-more'),
+                onPressed: () => openLink(context, AppInfo.themesUrl),
+                icon: const AppIcon(Icons.open_in_new_rounded, size: 18),
+                label: const Tr('Get more themes'),
+              ),
+            ],
+          ),
+          if (_error != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
+              child: Text(
+                _error!,
+                key: const Key('theme-import-error'),
+                style: theme.textTheme.bodySmall?.copyWith(color: cs.error),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
 class _PresetTile extends StatelessWidget {
   const _PresetTile({
     required this.choice,
     required this.selected,
     required this.platformBrightness,
     required this.onTap,
+    this.onRemove,
+    super.key,
   });
+
+  /// Imported themes only: the built-in ones stay.
+  final VoidCallback? onRemove;
 
   final ThemeChoice choice;
   final bool selected;
@@ -202,6 +343,7 @@ class _PresetTile extends StatelessWidget {
                   backdrop: style.shape.isGlass
                       ? ThemeChoice.glassBackdrop
                       : null,
+                  motifs: choice.pack?.motifs ?? const [],
                 ),
                 const SizedBox(width: 14),
                 Expanded(
@@ -210,11 +352,17 @@ class _PresetTile extends StatelessWidget {
                     children: [
                       Row(
                         children: [
-                          AppIcon(style.icon, size: 16, color: cs.onSurface),
+                          AppIcon(
+                            choice.pack == null
+                                ? style.icon
+                                : Icons.palette_outlined,
+                            size: 16,
+                            color: cs.onSurface,
+                          ),
                           const SizedBox(width: 6),
                           Flexible(
                             child: Text(
-                              style.label,
+                              choice.label,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: theme.textTheme.bodyLarge?.copyWith(
@@ -224,15 +372,17 @@ class _PresetTile extends StatelessWidget {
                           ),
                         ],
                       ),
-                      const SizedBox(height: 2),
-                      Text(
-                        style.description,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: cs.onSurfaceVariant,
+                      if (choice.description.isNotEmpty) ...[
+                        const SizedBox(height: 2),
+                        Text(
+                          choice.description,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: cs.onSurfaceVariant,
+                          ),
                         ),
-                      ),
+                      ],
                     ],
                   ),
                 ),
@@ -247,6 +397,16 @@ class _PresetTile extends StatelessWidget {
                     size: 22,
                   ),
                 ),
+                if (onRemove != null)
+                  IconButton(
+                    key: Key('theme-remove-${choice.pack?.id}'),
+                    tooltip: tr('Remove'),
+                    icon: AppIcon(
+                      Icons.delete_outline_rounded,
+                      color: cs.onSurfaceVariant,
+                    ),
+                    onPressed: onRemove,
+                  ),
               ],
             ),
           ),
@@ -260,7 +420,15 @@ class _PresetTile extends StatelessWidget {
 /// card's own corner scales with [shape], and Glass's page is its gradient —
 /// each style shows at a glance, the same way its colour shows in the fill.
 class _Swatch extends StatelessWidget {
-  const _Swatch({required this.palette, required this.shape, this.backdrop});
+  const _Swatch({
+    required this.palette,
+    required this.shape,
+    this.backdrop,
+    this.motifs = const [],
+  });
+
+  /// An imported theme's shapes, drawn small.
+  final List<ThemeMotif> motifs;
 
   final Palette palette;
   final ThemeShape shape;
@@ -282,43 +450,48 @@ class _Swatch extends StatelessWidget {
       ),
       child: CustomPaint(
         painter: backdrop == null ? null : _BackdropPainter(backdrop!),
-        child: Padding(
-          padding: const EdgeInsets.all(7),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                height: 12,
-                decoration: BoxDecoration(
-                  color: palette.surfaceHigh,
-                  borderRadius: BorderRadius.circular(shape.cardRadius / 6),
-                  border: Border.all(color: palette.border),
+        child: ThemeMotifs(
+          motifs: motifs,
+          scale: 0.22,
+          brightness: palette.brightness,
+          child: Padding(
+            padding: const EdgeInsets.all(7),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  height: 12,
+                  decoration: BoxDecoration(
+                    color: palette.surfaceHigh,
+                    borderRadius: BorderRadius.circular(shape.cardRadius / 6),
+                    border: Border.all(color: palette.border),
+                  ),
                 ),
-              ),
-              const SizedBox(height: 5),
-              Row(
-                children: [
-                  Container(
-                    width: 12,
-                    height: 12,
-                    decoration: BoxDecoration(
-                      color: palette.accent,
-                      shape: BoxShape.circle,
+                const SizedBox(height: 5),
+                Row(
+                  children: [
+                    Container(
+                      width: 12,
+                      height: 12,
+                      decoration: BoxDecoration(
+                        color: palette.accent,
+                        shape: BoxShape.circle,
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 4),
-                  // Income green, always. It is the point of the sentence above.
-                  Container(
-                    width: 8,
-                    height: 8,
-                    decoration: BoxDecoration(
-                      color: AppColors.income,
-                      shape: BoxShape.circle,
+                    const SizedBox(width: 4),
+                    // Income green, always. It is the point of the sentence above.
+                    Container(
+                      width: 8,
+                      height: 8,
+                      decoration: BoxDecoration(
+                        color: AppColors.income,
+                        shape: BoxShape.circle,
+                      ),
                     ),
-                  ),
-                ],
-              ),
-            ],
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
       ),

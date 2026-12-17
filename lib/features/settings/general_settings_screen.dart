@@ -52,7 +52,7 @@ class GeneralSettingsScreen extends ConsumerWidget {
                   trailing: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text(themeChoice.style.label, style: trailingStyle),
+                      Text(themeChoice.label, style: trailingStyle),
                       const SizedBox(width: 4),
                       AppIcon(
                         Icons.chevron_right_rounded,

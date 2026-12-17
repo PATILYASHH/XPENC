@@ -1,0 +1,92 @@
+{
+ "format": "xpenc-theme",
+ "version": 1,
+ "id": "summer27",
+ "name": "Summer 2027",
+ "description": "Warm sand, sea blue and a low sun",
+ "base": "classic",
+ "updated": "2026-12-17",
+ "light": {
+  "bg": "#FBF3E4",
+  "surface": "#FBF3E4",
+  "surfaceHigh": "#FFFDF8",
+  "track": "#F0E4CE",
+  "border": "#E6D7BC",
+  "text": "#14262E",
+  "textMuted": "#62706F",
+  "accent": "#0B7A94",
+  "primary": "#0B5C73",
+  "onPrimary": "#FFFFFF"
+ },
+ "dark": {
+  "bg": "#06141A",
+  "surface": "#0A1B22",
+  "surfaceHigh": "#10252D",
+  "track": "#1B343D",
+  "border": "#27444E",
+  "text": "#F7F0E2",
+  "textMuted": "#9DB0B1",
+  "accent": "#2FA9C4",
+  "primary": "#FFC15E",
+  "onPrimary": "#2A1A00"
+ },
+ "motifs": [
+  {
+   "path": "M12 6.5a5.5 5.5 0 1 1 0 11a5.5 5.5 0 1 1 0-11zM11.20 3.80L12.80 3.80L12.45 0.40L11.55 0.40zM17.23 5.64L18.36 6.77L20.52 4.12L19.88 3.48zM20.20 11.20L20.20 12.80L23.60 12.45L23.60 11.55zM18.36 17.23L17.23 18.36L19.88 20.52L20.52 19.88zM12.80 20.20L11.20 20.20L11.55 23.60L12.45 23.60zM6.77 18.36L5.64 17.23L3.48 19.88L4.12 20.52zM3.80 12.80L3.80 11.20L0.40 11.55L0.40 12.45zM5.64 6.77L6.77 5.64L4.12 3.48L3.48 4.12z",
+   "color": "#F59E0B",
+   "darkColor": "#FFC15E",
+   "x": 0.88,
+   "y": 0.14,
+   "size": 170,
+   "opacity": 0.16,
+   "turn": 12
+  },
+  {
+   "path": "M1 10c4-4 8-3 11 2c3-5 7-6 11-2c-4-1.6-8 0-11 5c-3-5-7-6.6-11-5z",
+   "color": "#0B7A94",
+   "darkColor": "#8FD3E3",
+   "x": 0.56,
+   "y": 0.13,
+   "size": 26,
+   "opacity": 0.22,
+   "turn": -6
+  },
+  {
+   "path": "M1 10c4-4 8-3 11 2c3-5 7-6 11-2c-4-1.6-8 0-11 5c-3-5-7-6.6-11-5z",
+   "color": "#0B7A94",
+   "darkColor": "#8FD3E3",
+   "x": 0.65,
+   "y": 0.22,
+   "size": 18,
+   "opacity": 0.18,
+   "turn": 4
+  },
+  {
+   "path": "M0 13c4-5 8-5 12-1.5s8 3.5 12-1.5c-3 6.5-8 7-12 3.5s-8-3.5-12-.5z",
+   "color": "#0B7A94",
+   "darkColor": "#2FA9C4",
+   "x": 0.16,
+   "y": 0.9,
+   "size": 110,
+   "opacity": 0.14
+  },
+  {
+   "path": "M0 13c4-5 8-5 12-1.5s8 3.5 12-1.5c-3 6.5-8 7-12 3.5s-8-3.5-12-.5z",
+   "color": "#0B7A94",
+   "darkColor": "#2FA9C4",
+   "x": 0.5,
+   "y": 0.95,
+   "size": 130,
+   "opacity": 0.14
+  },
+  {
+   "path": "M0 13c4-5 8-5 12-1.5s8 3.5 12-1.5c-3 6.5-8 7-12 3.5s-8-3.5-12-.5z",
+   "color": "#0B7A94",
+   "darkColor": "#2FA9C4",
+   "x": 0.84,
+   "y": 0.89,
+   "size": 110,
+   "opacity": 0.14
+  }
+ ]
+}
