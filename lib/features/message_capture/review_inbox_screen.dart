@@ -14,6 +14,9 @@ import '../../data/modes_db.dart';
 import '../../data/providers.dart';
 import '../../data/tables.dart';
 import '../../core/widgets/nav_bar_inset.dart';
+import '../add_transaction/date_time_combine.dart';
+import '../add_transaction/when_sheet.dart';
+import 'parser/message_date.dart';
 
 /// Warning tint for the "possible duplicate" banner. Amber is neither money-in
 /// nor money-out — it's a caution, so it deliberately sits outside the semantic
@@ -481,6 +484,17 @@ class _ApproveSheetState extends ConsumerState<_ApproveSheet> {
   int? _categoryId;
   bool _remember = true;
   final _payeeController = TextEditingController();
+  final _noteController = TextEditingController();
+
+  /// When it happened (GitHub #259): when the message arrived, until changed.
+  late DateTime _when = _p.receivedAt;
+
+  /// The day the message's own text gives, when it isn't the day it reached
+  /// XPENC — a shared message is stamped with the moment it was shared.
+  late final DateTime? _messageDay = () {
+    final day = dateInMessage(_p.rawBody, _p.receivedAt);
+    return day == null || DateUtils.isSameDay(day, _p.receivedAt) ? null : day;
+  }();
 
   /// [_categoryId] was preselected from a remembered payee, until the user
   /// picks one themself.
@@ -528,9 +542,21 @@ class _ApproveSheetState extends ConsumerState<_ApproveSheet> {
     }
   }
 
+  Future<void> _pickWhen() async {
+    final picked = await showAppSheet<({DateTime at, bool now})>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      // Never follows the clock, so there's no "Now" to go back to.
+      builder: (_) => WhenSheet(initial: _when, isNow: true),
+    );
+    if (picked != null && mounted) setState(() => _when = picked.at);
+  }
+
   @override
   void dispose() {
     _payeeController.dispose();
+    _noteController.dispose();
     super.dispose();
   }
 
@@ -562,6 +588,8 @@ class _ApproveSheetState extends ConsumerState<_ApproveSheet> {
         accountId: accountId,
         learnMerchantRule: _remember && _merchant != null,
         payee: _merchant,
+        note: _noteController.text,
+        date: _when,
         modeId: modeId,
       );
       await db.applyStartingTags(txId, modeId);
@@ -594,7 +622,13 @@ class _ApproveSheetState extends ConsumerState<_ApproveSheet> {
           maxHeight: MediaQuery.of(context).size.height * 0.9,
         ),
         child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 4, 20, 16).plusNavBar(context),
+          // Clear of the keyboard, for the payee and the note.
+          padding: EdgeInsets.fromLTRB(
+            20,
+            4,
+            20,
+            16 + MediaQuery.viewInsetsOf(context).bottom,
+          ).plusNavBar(context),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -634,6 +668,59 @@ class _ApproveSheetState extends ConsumerState<_ApproveSheet> {
                 // Keeps the "remember this merchant" tile below in sync with
                 // what's actually about to be posted as it's typed.
                 onChanged: (_) => setState(() {}),
+              ),
+              const SizedBox(height: 20),
+              Tr(
+                'Note',
+                style: theme.textTheme.titleSmall
+                    ?.copyWith(color: cs.onSurfaceVariant),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                key: const Key('reviewNote'),
+                controller: _noteController,
+                textCapitalization: TextCapitalization.sentences,
+                minLines: 1,
+                maxLines: 3,
+                decoration: InputDecoration(hintText: tr('Note (optional)')),
+              ),
+              const SizedBox(height: 20),
+              Tr(
+                'Date & time',
+                style: theme.textTheme.titleSmall
+                    ?.copyWith(color: cs.onSurfaceVariant),
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  ActionChip(
+                    key: const Key('reviewWhen'),
+                    avatar: const AppIcon(Icons.event_outlined, size: 18),
+                    label: Text(
+                      DateFormat('d MMM yyyy, h:mm a').format(_when),
+                    ),
+                    onPressed: _pickWhen,
+                  ),
+                  if (_messageDay case final day?
+                      when !DateUtils.isSameDay(day, _when))
+                    ActionChip(
+                      key: const Key('reviewMessageDay'),
+                      avatar: const AppIcon(Icons.sms_outlined, size: 18),
+                      label: Text(
+                        tr('{0}, from the message', [
+                          DateFormat('d MMM yyyy').format(day),
+                        ]),
+                      ),
+                      onPressed: () => setState(
+                        () => _when = combineDateAndTime(
+                          day,
+                          TimeOfDay.fromDateTime(_when),
+                        ),
+                      ),
+                    ),
+                ],
               ),
               const SizedBox(height: 20),
               Text(

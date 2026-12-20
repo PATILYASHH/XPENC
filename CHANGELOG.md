@@ -31,6 +31,17 @@ Release process: see [docs/RELEASING.md](docs/RELEASING.md).
   category templates you can download from xpenc.in and import. Below it,
   **More on xpenc.in** links to all features, XPENC in your browser, XPENC for
   iPhone, SheetConv and the privacy policy.
+- **A budget over several categories** (#229). Budgets → **New budget**: give
+  it a name, an amount, a colour and icon, and pick any main categories or
+  subcategories. Everything spent in them counts towards the one limit. It
+  renews every month, or runs once between two dates you set. It has its own
+  alerts and lists the transactions it counted. Category budgets work as
+  before, and a category can be in both. The total at the top of Budgets is
+  still category budgets only, so nothing is counted twice.
+- **Note and date when reviewing a message** (#259). Categorise a shared bank
+  SMS or screenshot and add a note, and change the date and time, before it's
+  saved. If the message names another day, that day is offered in one tap.
+  The note is no longer filled with the payee's name.
 - **A "last used" date pill** (#231). The date sheet on Add shows the day
   your last new entry was saved for, beside Today and Yesterday, so a batch
   of entries for one past day is one tap each. It lasts until the app

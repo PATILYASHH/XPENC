@@ -8151,6 +8151,897 @@ class BudgetsCompanion extends UpdateCompanion<BudgetRow> {
   }
 }
 
+class $MultiBudgetsTable extends MultiBudgets
+    with TableInfo<$MultiBudgetsTable, MultiBudgetRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $MultiBudgetsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    false,
+    additionalChecks: GeneratedColumn.checkTextLength(
+      minTextLength: 1,
+      maxTextLength: 60,
+    ),
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<Money, int> amount =
+      GeneratedColumn<int>(
+        'amount',
+        aliasedName,
+        false,
+        type: DriftSqlType.int,
+        requiredDuringInsert: true,
+      ).withConverter<Money>($MultiBudgetsTable.$converteramount);
+  static const VerificationMeta _iconKeyMeta = const VerificationMeta(
+    'iconKey',
+  );
+  @override
+  late final GeneratedColumn<String> iconKey = GeneratedColumn<String>(
+    'icon_key',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _colorValueMeta = const VerificationMeta(
+    'colorValue',
+  );
+  @override
+  late final GeneratedColumn<int> colorValue = GeneratedColumn<int>(
+    'color_value',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _startDateMeta = const VerificationMeta(
+    'startDate',
+  );
+  @override
+  late final GeneratedColumn<DateTime> startDate = GeneratedColumn<DateTime>(
+    'start_date',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _endDateMeta = const VerificationMeta(
+    'endDate',
+  );
+  @override
+  late final GeneratedColumn<DateTime> endDate = GeneratedColumn<DateTime>(
+    'end_date',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _alertLevelsMeta = const VerificationMeta(
+    'alertLevels',
+  );
+  @override
+  late final GeneratedColumn<String> alertLevels = GeneratedColumn<String>(
+    'alert_levels',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('80'),
+  );
+  static const VerificationMeta _noteMeta = const VerificationMeta('note');
+  @override
+  late final GeneratedColumn<String> note = GeneratedColumn<String>(
+    'note',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _alertsSentMeta = const VerificationMeta(
+    'alertsSent',
+  );
+  @override
+  late final GeneratedColumn<String> alertsSent = GeneratedColumn<String>(
+    'alerts_sent',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+    defaultValue: currentDateAndTime,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    name,
+    amount,
+    iconKey,
+    colorValue,
+    startDate,
+    endDate,
+    alertLevels,
+    note,
+    alertsSent,
+    createdAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'multi_budgets';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<MultiBudgetRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('icon_key')) {
+      context.handle(
+        _iconKeyMeta,
+        iconKey.isAcceptableOrUnknown(data['icon_key']!, _iconKeyMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_iconKeyMeta);
+    }
+    if (data.containsKey('color_value')) {
+      context.handle(
+        _colorValueMeta,
+        colorValue.isAcceptableOrUnknown(data['color_value']!, _colorValueMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_colorValueMeta);
+    }
+    if (data.containsKey('start_date')) {
+      context.handle(
+        _startDateMeta,
+        startDate.isAcceptableOrUnknown(data['start_date']!, _startDateMeta),
+      );
+    }
+    if (data.containsKey('end_date')) {
+      context.handle(
+        _endDateMeta,
+        endDate.isAcceptableOrUnknown(data['end_date']!, _endDateMeta),
+      );
+    }
+    if (data.containsKey('alert_levels')) {
+      context.handle(
+        _alertLevelsMeta,
+        alertLevels.isAcceptableOrUnknown(
+          data['alert_levels']!,
+          _alertLevelsMeta,
+        ),
+      );
+    }
+    if (data.containsKey('note')) {
+      context.handle(
+        _noteMeta,
+        note.isAcceptableOrUnknown(data['note']!, _noteMeta),
+      );
+    }
+    if (data.containsKey('alerts_sent')) {
+      context.handle(
+        _alertsSentMeta,
+        alertsSent.isAcceptableOrUnknown(data['alerts_sent']!, _alertsSentMeta),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  MultiBudgetRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return MultiBudgetRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      )!,
+      amount: $MultiBudgetsTable.$converteramount.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.int,
+          data['${effectivePrefix}amount'],
+        )!,
+      ),
+      iconKey: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}icon_key'],
+      )!,
+      colorValue: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}color_value'],
+      )!,
+      startDate: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}start_date'],
+      ),
+      endDate: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}end_date'],
+      ),
+      alertLevels: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}alert_levels'],
+      )!,
+      note: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}note'],
+      ),
+      alertsSent: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}alerts_sent'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+    );
+  }
+
+  @override
+  $MultiBudgetsTable createAlias(String alias) {
+    return $MultiBudgetsTable(attachedDatabase, alias);
+  }
+
+  static TypeConverter<Money, int> $converteramount = const MoneyConverter();
+}
+
+class MultiBudgetRow extends DataClass implements Insertable<MultiBudgetRow> {
+  final int id;
+  final String name;
+  final Money amount;
+  final String iconKey;
+  final int colorValue;
+
+  /// The first and the last day it covers, both included; both null for one
+  /// that renews every budget month.
+  final DateTime? startDate;
+  final DateTime? endDate;
+
+  /// Same shape as [Budgets.alertLevels]; empty means only going over.
+  final String alertLevels;
+  final String? note;
+
+  /// The alerts already shown for the current period, comma-joined — see
+  /// `MultiBudgetsDb.claimMultiBudgetAlerts`.
+  final String alertsSent;
+  final DateTime createdAt;
+  const MultiBudgetRow({
+    required this.id,
+    required this.name,
+    required this.amount,
+    required this.iconKey,
+    required this.colorValue,
+    this.startDate,
+    this.endDate,
+    required this.alertLevels,
+    this.note,
+    required this.alertsSent,
+    required this.createdAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['name'] = Variable<String>(name);
+    {
+      map['amount'] = Variable<int>(
+        $MultiBudgetsTable.$converteramount.toSql(amount),
+      );
+    }
+    map['icon_key'] = Variable<String>(iconKey);
+    map['color_value'] = Variable<int>(colorValue);
+    if (!nullToAbsent || startDate != null) {
+      map['start_date'] = Variable<DateTime>(startDate);
+    }
+    if (!nullToAbsent || endDate != null) {
+      map['end_date'] = Variable<DateTime>(endDate);
+    }
+    map['alert_levels'] = Variable<String>(alertLevels);
+    if (!nullToAbsent || note != null) {
+      map['note'] = Variable<String>(note);
+    }
+    map['alerts_sent'] = Variable<String>(alertsSent);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    return map;
+  }
+
+  MultiBudgetsCompanion toCompanion(bool nullToAbsent) {
+    return MultiBudgetsCompanion(
+      id: Value(id),
+      name: Value(name),
+      amount: Value(amount),
+      iconKey: Value(iconKey),
+      colorValue: Value(colorValue),
+      startDate: startDate == null && nullToAbsent
+          ? const Value.absent()
+          : Value(startDate),
+      endDate: endDate == null && nullToAbsent
+          ? const Value.absent()
+          : Value(endDate),
+      alertLevels: Value(alertLevels),
+      note: note == null && nullToAbsent ? const Value.absent() : Value(note),
+      alertsSent: Value(alertsSent),
+      createdAt: Value(createdAt),
+    );
+  }
+
+  factory MultiBudgetRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return MultiBudgetRow(
+      id: serializer.fromJson<int>(json['id']),
+      name: serializer.fromJson<String>(json['name']),
+      amount: serializer.fromJson<Money>(json['amount']),
+      iconKey: serializer.fromJson<String>(json['iconKey']),
+      colorValue: serializer.fromJson<int>(json['colorValue']),
+      startDate: serializer.fromJson<DateTime?>(json['startDate']),
+      endDate: serializer.fromJson<DateTime?>(json['endDate']),
+      alertLevels: serializer.fromJson<String>(json['alertLevels']),
+      note: serializer.fromJson<String?>(json['note']),
+      alertsSent: serializer.fromJson<String>(json['alertsSent']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'name': serializer.toJson<String>(name),
+      'amount': serializer.toJson<Money>(amount),
+      'iconKey': serializer.toJson<String>(iconKey),
+      'colorValue': serializer.toJson<int>(colorValue),
+      'startDate': serializer.toJson<DateTime?>(startDate),
+      'endDate': serializer.toJson<DateTime?>(endDate),
+      'alertLevels': serializer.toJson<String>(alertLevels),
+      'note': serializer.toJson<String?>(note),
+      'alertsSent': serializer.toJson<String>(alertsSent),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+    };
+  }
+
+  MultiBudgetRow copyWith({
+    int? id,
+    String? name,
+    Money? amount,
+    String? iconKey,
+    int? colorValue,
+    Value<DateTime?> startDate = const Value.absent(),
+    Value<DateTime?> endDate = const Value.absent(),
+    String? alertLevels,
+    Value<String?> note = const Value.absent(),
+    String? alertsSent,
+    DateTime? createdAt,
+  }) => MultiBudgetRow(
+    id: id ?? this.id,
+    name: name ?? this.name,
+    amount: amount ?? this.amount,
+    iconKey: iconKey ?? this.iconKey,
+    colorValue: colorValue ?? this.colorValue,
+    startDate: startDate.present ? startDate.value : this.startDate,
+    endDate: endDate.present ? endDate.value : this.endDate,
+    alertLevels: alertLevels ?? this.alertLevels,
+    note: note.present ? note.value : this.note,
+    alertsSent: alertsSent ?? this.alertsSent,
+    createdAt: createdAt ?? this.createdAt,
+  );
+  MultiBudgetRow copyWithCompanion(MultiBudgetsCompanion data) {
+    return MultiBudgetRow(
+      id: data.id.present ? data.id.value : this.id,
+      name: data.name.present ? data.name.value : this.name,
+      amount: data.amount.present ? data.amount.value : this.amount,
+      iconKey: data.iconKey.present ? data.iconKey.value : this.iconKey,
+      colorValue: data.colorValue.present
+          ? data.colorValue.value
+          : this.colorValue,
+      startDate: data.startDate.present ? data.startDate.value : this.startDate,
+      endDate: data.endDate.present ? data.endDate.value : this.endDate,
+      alertLevels: data.alertLevels.present
+          ? data.alertLevels.value
+          : this.alertLevels,
+      note: data.note.present ? data.note.value : this.note,
+      alertsSent: data.alertsSent.present
+          ? data.alertsSent.value
+          : this.alertsSent,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('MultiBudgetRow(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('amount: $amount, ')
+          ..write('iconKey: $iconKey, ')
+          ..write('colorValue: $colorValue, ')
+          ..write('startDate: $startDate, ')
+          ..write('endDate: $endDate, ')
+          ..write('alertLevels: $alertLevels, ')
+          ..write('note: $note, ')
+          ..write('alertsSent: $alertsSent, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    name,
+    amount,
+    iconKey,
+    colorValue,
+    startDate,
+    endDate,
+    alertLevels,
+    note,
+    alertsSent,
+    createdAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is MultiBudgetRow &&
+          other.id == this.id &&
+          other.name == this.name &&
+          other.amount == this.amount &&
+          other.iconKey == this.iconKey &&
+          other.colorValue == this.colorValue &&
+          other.startDate == this.startDate &&
+          other.endDate == this.endDate &&
+          other.alertLevels == this.alertLevels &&
+          other.note == this.note &&
+          other.alertsSent == this.alertsSent &&
+          other.createdAt == this.createdAt);
+}
+
+class MultiBudgetsCompanion extends UpdateCompanion<MultiBudgetRow> {
+  final Value<int> id;
+  final Value<String> name;
+  final Value<Money> amount;
+  final Value<String> iconKey;
+  final Value<int> colorValue;
+  final Value<DateTime?> startDate;
+  final Value<DateTime?> endDate;
+  final Value<String> alertLevels;
+  final Value<String?> note;
+  final Value<String> alertsSent;
+  final Value<DateTime> createdAt;
+  const MultiBudgetsCompanion({
+    this.id = const Value.absent(),
+    this.name = const Value.absent(),
+    this.amount = const Value.absent(),
+    this.iconKey = const Value.absent(),
+    this.colorValue = const Value.absent(),
+    this.startDate = const Value.absent(),
+    this.endDate = const Value.absent(),
+    this.alertLevels = const Value.absent(),
+    this.note = const Value.absent(),
+    this.alertsSent = const Value.absent(),
+    this.createdAt = const Value.absent(),
+  });
+  MultiBudgetsCompanion.insert({
+    this.id = const Value.absent(),
+    required String name,
+    required Money amount,
+    required String iconKey,
+    required int colorValue,
+    this.startDate = const Value.absent(),
+    this.endDate = const Value.absent(),
+    this.alertLevels = const Value.absent(),
+    this.note = const Value.absent(),
+    this.alertsSent = const Value.absent(),
+    this.createdAt = const Value.absent(),
+  }) : name = Value(name),
+       amount = Value(amount),
+       iconKey = Value(iconKey),
+       colorValue = Value(colorValue);
+  static Insertable<MultiBudgetRow> custom({
+    Expression<int>? id,
+    Expression<String>? name,
+    Expression<int>? amount,
+    Expression<String>? iconKey,
+    Expression<int>? colorValue,
+    Expression<DateTime>? startDate,
+    Expression<DateTime>? endDate,
+    Expression<String>? alertLevels,
+    Expression<String>? note,
+    Expression<String>? alertsSent,
+    Expression<DateTime>? createdAt,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (name != null) 'name': name,
+      if (amount != null) 'amount': amount,
+      if (iconKey != null) 'icon_key': iconKey,
+      if (colorValue != null) 'color_value': colorValue,
+      if (startDate != null) 'start_date': startDate,
+      if (endDate != null) 'end_date': endDate,
+      if (alertLevels != null) 'alert_levels': alertLevels,
+      if (note != null) 'note': note,
+      if (alertsSent != null) 'alerts_sent': alertsSent,
+      if (createdAt != null) 'created_at': createdAt,
+    });
+  }
+
+  MultiBudgetsCompanion copyWith({
+    Value<int>? id,
+    Value<String>? name,
+    Value<Money>? amount,
+    Value<String>? iconKey,
+    Value<int>? colorValue,
+    Value<DateTime?>? startDate,
+    Value<DateTime?>? endDate,
+    Value<String>? alertLevels,
+    Value<String?>? note,
+    Value<String>? alertsSent,
+    Value<DateTime>? createdAt,
+  }) {
+    return MultiBudgetsCompanion(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      amount: amount ?? this.amount,
+      iconKey: iconKey ?? this.iconKey,
+      colorValue: colorValue ?? this.colorValue,
+      startDate: startDate ?? this.startDate,
+      endDate: endDate ?? this.endDate,
+      alertLevels: alertLevels ?? this.alertLevels,
+      note: note ?? this.note,
+      alertsSent: alertsSent ?? this.alertsSent,
+      createdAt: createdAt ?? this.createdAt,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (amount.present) {
+      map['amount'] = Variable<int>(
+        $MultiBudgetsTable.$converteramount.toSql(amount.value),
+      );
+    }
+    if (iconKey.present) {
+      map['icon_key'] = Variable<String>(iconKey.value);
+    }
+    if (colorValue.present) {
+      map['color_value'] = Variable<int>(colorValue.value);
+    }
+    if (startDate.present) {
+      map['start_date'] = Variable<DateTime>(startDate.value);
+    }
+    if (endDate.present) {
+      map['end_date'] = Variable<DateTime>(endDate.value);
+    }
+    if (alertLevels.present) {
+      map['alert_levels'] = Variable<String>(alertLevels.value);
+    }
+    if (note.present) {
+      map['note'] = Variable<String>(note.value);
+    }
+    if (alertsSent.present) {
+      map['alerts_sent'] = Variable<String>(alertsSent.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('MultiBudgetsCompanion(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('amount: $amount, ')
+          ..write('iconKey: $iconKey, ')
+          ..write('colorValue: $colorValue, ')
+          ..write('startDate: $startDate, ')
+          ..write('endDate: $endDate, ')
+          ..write('alertLevels: $alertLevels, ')
+          ..write('note: $note, ')
+          ..write('alertsSent: $alertsSent, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $MultiBudgetCategoriesTable extends MultiBudgetCategories
+    with TableInfo<$MultiBudgetCategoriesTable, MultiBudgetCategoryRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $MultiBudgetCategoriesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _budgetIdMeta = const VerificationMeta(
+    'budgetId',
+  );
+  @override
+  late final GeneratedColumn<int> budgetId = GeneratedColumn<int>(
+    'budget_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES multi_budgets (id)',
+    ),
+  );
+  static const VerificationMeta _categoryIdMeta = const VerificationMeta(
+    'categoryId',
+  );
+  @override
+  late final GeneratedColumn<int> categoryId = GeneratedColumn<int>(
+    'category_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES categories (id)',
+    ),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [budgetId, categoryId];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'multi_budget_categories';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<MultiBudgetCategoryRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('budget_id')) {
+      context.handle(
+        _budgetIdMeta,
+        budgetId.isAcceptableOrUnknown(data['budget_id']!, _budgetIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_budgetIdMeta);
+    }
+    if (data.containsKey('category_id')) {
+      context.handle(
+        _categoryIdMeta,
+        categoryId.isAcceptableOrUnknown(data['category_id']!, _categoryIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_categoryIdMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {budgetId, categoryId};
+  @override
+  MultiBudgetCategoryRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return MultiBudgetCategoryRow(
+      budgetId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}budget_id'],
+      )!,
+      categoryId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}category_id'],
+      )!,
+    );
+  }
+
+  @override
+  $MultiBudgetCategoriesTable createAlias(String alias) {
+    return $MultiBudgetCategoriesTable(attachedDatabase, alias);
+  }
+}
+
+class MultiBudgetCategoryRow extends DataClass
+    implements Insertable<MultiBudgetCategoryRow> {
+  final int budgetId;
+  final int categoryId;
+  const MultiBudgetCategoryRow({
+    required this.budgetId,
+    required this.categoryId,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['budget_id'] = Variable<int>(budgetId);
+    map['category_id'] = Variable<int>(categoryId);
+    return map;
+  }
+
+  MultiBudgetCategoriesCompanion toCompanion(bool nullToAbsent) {
+    return MultiBudgetCategoriesCompanion(
+      budgetId: Value(budgetId),
+      categoryId: Value(categoryId),
+    );
+  }
+
+  factory MultiBudgetCategoryRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return MultiBudgetCategoryRow(
+      budgetId: serializer.fromJson<int>(json['budgetId']),
+      categoryId: serializer.fromJson<int>(json['categoryId']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'budgetId': serializer.toJson<int>(budgetId),
+      'categoryId': serializer.toJson<int>(categoryId),
+    };
+  }
+
+  MultiBudgetCategoryRow copyWith({int? budgetId, int? categoryId}) =>
+      MultiBudgetCategoryRow(
+        budgetId: budgetId ?? this.budgetId,
+        categoryId: categoryId ?? this.categoryId,
+      );
+  MultiBudgetCategoryRow copyWithCompanion(
+    MultiBudgetCategoriesCompanion data,
+  ) {
+    return MultiBudgetCategoryRow(
+      budgetId: data.budgetId.present ? data.budgetId.value : this.budgetId,
+      categoryId: data.categoryId.present
+          ? data.categoryId.value
+          : this.categoryId,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('MultiBudgetCategoryRow(')
+          ..write('budgetId: $budgetId, ')
+          ..write('categoryId: $categoryId')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(budgetId, categoryId);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is MultiBudgetCategoryRow &&
+          other.budgetId == this.budgetId &&
+          other.categoryId == this.categoryId);
+}
+
+class MultiBudgetCategoriesCompanion
+    extends UpdateCompanion<MultiBudgetCategoryRow> {
+  final Value<int> budgetId;
+  final Value<int> categoryId;
+  final Value<int> rowid;
+  const MultiBudgetCategoriesCompanion({
+    this.budgetId = const Value.absent(),
+    this.categoryId = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  MultiBudgetCategoriesCompanion.insert({
+    required int budgetId,
+    required int categoryId,
+    this.rowid = const Value.absent(),
+  }) : budgetId = Value(budgetId),
+       categoryId = Value(categoryId);
+  static Insertable<MultiBudgetCategoryRow> custom({
+    Expression<int>? budgetId,
+    Expression<int>? categoryId,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (budgetId != null) 'budget_id': budgetId,
+      if (categoryId != null) 'category_id': categoryId,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  MultiBudgetCategoriesCompanion copyWith({
+    Value<int>? budgetId,
+    Value<int>? categoryId,
+    Value<int>? rowid,
+  }) {
+    return MultiBudgetCategoriesCompanion(
+      budgetId: budgetId ?? this.budgetId,
+      categoryId: categoryId ?? this.categoryId,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (budgetId.present) {
+      map['budget_id'] = Variable<int>(budgetId.value);
+    }
+    if (categoryId.present) {
+      map['category_id'] = Variable<int>(categoryId.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('MultiBudgetCategoriesCompanion(')
+          ..write('budgetId: $budgetId, ')
+          ..write('categoryId: $categoryId, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $PersonEntriesTable extends PersonEntries
     with TableInfo<$PersonEntriesTable, PersonEntryRow> {
   @override
@@ -30778,6 +31669,9 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $RecurringRulesTable recurringRules = $RecurringRulesTable(this);
   late final $TransactionsTable transactions = $TransactionsTable(this);
   late final $BudgetsTable budgets = $BudgetsTable(this);
+  late final $MultiBudgetsTable multiBudgets = $MultiBudgetsTable(this);
+  late final $MultiBudgetCategoriesTable multiBudgetCategories =
+      $MultiBudgetCategoriesTable(this);
   late final $PersonEntriesTable personEntries = $PersonEntriesTable(this);
   late final $GroupMembersTable groupMembers = $GroupMembersTable(this);
   late final $GroupExpensesTable groupExpenses = $GroupExpensesTable(this);
@@ -30852,6 +31746,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     recurringRules,
     transactions,
     budgets,
+    multiBudgets,
+    multiBudgetCategories,
     personEntries,
     groupMembers,
     groupExpenses,
@@ -34971,6 +35867,34 @@ final class $$CategoriesTableReferences
     );
   }
 
+  static MultiTypedResultKey<
+    $MultiBudgetCategoriesTable,
+    List<MultiBudgetCategoryRow>
+  >
+  _multiBudgetCategoriesRefsTable(_$AppDatabase db) =>
+      MultiTypedResultKey.fromTable(
+        db.multiBudgetCategories,
+        aliasName: $_aliasNameGenerator(
+          db.categories.id,
+          db.multiBudgetCategories.categoryId,
+        ),
+      );
+
+  $$MultiBudgetCategoriesTableProcessedTableManager
+  get multiBudgetCategoriesRefs {
+    final manager = $$MultiBudgetCategoriesTableTableManager(
+      $_db,
+      $_db.multiBudgetCategories,
+    ).filter((f) => f.categoryId.id.sqlEquals($_itemColumn<int>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(
+      _multiBudgetCategoriesRefsTable($_db),
+    );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
   static MultiTypedResultKey<$PersonEntriesTable, List<PersonEntryRow>>
   _personEntriesRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
     db.personEntries,
@@ -35380,6 +36304,32 @@ class $$CategoriesTableFilterComposer
                 $removeJoinBuilderFromRootComposer,
           ),
     );
+    return f(composer);
+  }
+
+  Expression<bool> multiBudgetCategoriesRefs(
+    Expression<bool> Function($$MultiBudgetCategoriesTableFilterComposer f) f,
+  ) {
+    final $$MultiBudgetCategoriesTableFilterComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.id,
+          referencedTable: $db.multiBudgetCategories,
+          getReferencedColumn: (t) => t.categoryId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$MultiBudgetCategoriesTableFilterComposer(
+                $db: $db,
+                $table: $db.multiBudgetCategories,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
     return f(composer);
   }
 
@@ -35892,6 +36842,32 @@ class $$CategoriesTableAnnotationComposer
     return f(composer);
   }
 
+  Expression<T> multiBudgetCategoriesRefs<T extends Object>(
+    Expression<T> Function($$MultiBudgetCategoriesTableAnnotationComposer a) f,
+  ) {
+    final $$MultiBudgetCategoriesTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.id,
+          referencedTable: $db.multiBudgetCategories,
+          getReferencedColumn: (t) => t.categoryId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$MultiBudgetCategoriesTableAnnotationComposer(
+                $db: $db,
+                $table: $db.multiBudgetCategories,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return f(composer);
+  }
+
   Expression<T> personEntriesRefs<T extends Object>(
     Expression<T> Function($$PersonEntriesTableAnnotationComposer a) f,
   ) {
@@ -36238,6 +37214,7 @@ class $$CategoriesTableTableManager
             bool modeId,
             bool recurringRulesRefs,
             bool transactionsRefs,
+            bool multiBudgetCategoriesRefs,
             bool personEntriesRefs,
             bool groupExpensesRefs,
             bool remindersRefs,
@@ -36321,6 +37298,7 @@ class $$CategoriesTableTableManager
                 modeId = false,
                 recurringRulesRefs = false,
                 transactionsRefs = false,
+                multiBudgetCategoriesRefs = false,
                 personEntriesRefs = false,
                 groupExpensesRefs = false,
                 remindersRefs = false,
@@ -36340,6 +37318,7 @@ class $$CategoriesTableTableManager
                   explicitlyWatchedTables: [
                     if (recurringRulesRefs) db.recurringRules,
                     if (transactionsRefs) db.transactions,
+                    if (multiBudgetCategoriesRefs) db.multiBudgetCategories,
                     if (personEntriesRefs) db.personEntries,
                     if (groupExpensesRefs) db.groupExpenses,
                     if (remindersRefs) db.reminders,
@@ -36425,6 +37404,27 @@ class $$CategoriesTableTableManager
                                 table,
                                 p0,
                               ).transactionsRefs,
+                          referencedItemsForCurrentItem:
+                              (item, referencedItems) => referencedItems.where(
+                                (e) => e.categoryId == item.id,
+                              ),
+                          typedResults: items,
+                        ),
+                      if (multiBudgetCategoriesRefs)
+                        await $_getPrefetchedData<
+                          CategoryRow,
+                          $CategoriesTable,
+                          MultiBudgetCategoryRow
+                        >(
+                          currentTable: table,
+                          referencedTable: $$CategoriesTableReferences
+                              ._multiBudgetCategoriesRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$CategoriesTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).multiBudgetCategoriesRefs,
                           referencedItemsForCurrentItem:
                               (item, referencedItems) => referencedItems.where(
                                 (e) => e.categoryId == item.id,
@@ -36728,6 +37728,7 @@ typedef $$CategoriesTableProcessedTableManager =
         bool modeId,
         bool recurringRulesRefs,
         bool transactionsRefs,
+        bool multiBudgetCategoriesRefs,
         bool personEntriesRefs,
         bool groupExpensesRefs,
         bool remindersRefs,
@@ -41370,6 +42371,816 @@ typedef $$BudgetsTableProcessedTableManager =
       (BudgetRow, $$BudgetsTableReferences),
       BudgetRow,
       PrefetchHooks Function({bool categoryId, bool overflowTargetCategoryId})
+    >;
+typedef $$MultiBudgetsTableCreateCompanionBuilder =
+    MultiBudgetsCompanion Function({
+      Value<int> id,
+      required String name,
+      required Money amount,
+      required String iconKey,
+      required int colorValue,
+      Value<DateTime?> startDate,
+      Value<DateTime?> endDate,
+      Value<String> alertLevels,
+      Value<String?> note,
+      Value<String> alertsSent,
+      Value<DateTime> createdAt,
+    });
+typedef $$MultiBudgetsTableUpdateCompanionBuilder =
+    MultiBudgetsCompanion Function({
+      Value<int> id,
+      Value<String> name,
+      Value<Money> amount,
+      Value<String> iconKey,
+      Value<int> colorValue,
+      Value<DateTime?> startDate,
+      Value<DateTime?> endDate,
+      Value<String> alertLevels,
+      Value<String?> note,
+      Value<String> alertsSent,
+      Value<DateTime> createdAt,
+    });
+
+final class $$MultiBudgetsTableReferences
+    extends BaseReferences<_$AppDatabase, $MultiBudgetsTable, MultiBudgetRow> {
+  $$MultiBudgetsTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static MultiTypedResultKey<
+    $MultiBudgetCategoriesTable,
+    List<MultiBudgetCategoryRow>
+  >
+  _multiBudgetCategoriesRefsTable(_$AppDatabase db) =>
+      MultiTypedResultKey.fromTable(
+        db.multiBudgetCategories,
+        aliasName: $_aliasNameGenerator(
+          db.multiBudgets.id,
+          db.multiBudgetCategories.budgetId,
+        ),
+      );
+
+  $$MultiBudgetCategoriesTableProcessedTableManager
+  get multiBudgetCategoriesRefs {
+    final manager = $$MultiBudgetCategoriesTableTableManager(
+      $_db,
+      $_db.multiBudgetCategories,
+    ).filter((f) => f.budgetId.id.sqlEquals($_itemColumn<int>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(
+      _multiBudgetCategoriesRefsTable($_db),
+    );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+}
+
+class $$MultiBudgetsTableFilterComposer
+    extends Composer<_$AppDatabase, $MultiBudgetsTable> {
+  $$MultiBudgetsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<Money, Money, int> get amount =>
+      $composableBuilder(
+        column: $table.amount,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
+
+  ColumnFilters<String> get iconKey => $composableBuilder(
+    column: $table.iconKey,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get colorValue => $composableBuilder(
+    column: $table.colorValue,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get startDate => $composableBuilder(
+    column: $table.startDate,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get endDate => $composableBuilder(
+    column: $table.endDate,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get alertLevels => $composableBuilder(
+    column: $table.alertLevels,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get note => $composableBuilder(
+    column: $table.note,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get alertsSent => $composableBuilder(
+    column: $table.alertsSent,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  Expression<bool> multiBudgetCategoriesRefs(
+    Expression<bool> Function($$MultiBudgetCategoriesTableFilterComposer f) f,
+  ) {
+    final $$MultiBudgetCategoriesTableFilterComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.id,
+          referencedTable: $db.multiBudgetCategories,
+          getReferencedColumn: (t) => t.budgetId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$MultiBudgetCategoriesTableFilterComposer(
+                $db: $db,
+                $table: $db.multiBudgetCategories,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return f(composer);
+  }
+}
+
+class $$MultiBudgetsTableOrderingComposer
+    extends Composer<_$AppDatabase, $MultiBudgetsTable> {
+  $$MultiBudgetsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get amount => $composableBuilder(
+    column: $table.amount,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get iconKey => $composableBuilder(
+    column: $table.iconKey,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get colorValue => $composableBuilder(
+    column: $table.colorValue,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get startDate => $composableBuilder(
+    column: $table.startDate,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get endDate => $composableBuilder(
+    column: $table.endDate,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get alertLevels => $composableBuilder(
+    column: $table.alertLevels,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get note => $composableBuilder(
+    column: $table.note,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get alertsSent => $composableBuilder(
+    column: $table.alertsSent,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$MultiBudgetsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $MultiBudgetsTable> {
+  $$MultiBudgetsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<Money, int> get amount =>
+      $composableBuilder(column: $table.amount, builder: (column) => column);
+
+  GeneratedColumn<String> get iconKey =>
+      $composableBuilder(column: $table.iconKey, builder: (column) => column);
+
+  GeneratedColumn<int> get colorValue => $composableBuilder(
+    column: $table.colorValue,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get startDate =>
+      $composableBuilder(column: $table.startDate, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get endDate =>
+      $composableBuilder(column: $table.endDate, builder: (column) => column);
+
+  GeneratedColumn<String> get alertLevels => $composableBuilder(
+    column: $table.alertLevels,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get note =>
+      $composableBuilder(column: $table.note, builder: (column) => column);
+
+  GeneratedColumn<String> get alertsSent => $composableBuilder(
+    column: $table.alertsSent,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  Expression<T> multiBudgetCategoriesRefs<T extends Object>(
+    Expression<T> Function($$MultiBudgetCategoriesTableAnnotationComposer a) f,
+  ) {
+    final $$MultiBudgetCategoriesTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.id,
+          referencedTable: $db.multiBudgetCategories,
+          getReferencedColumn: (t) => t.budgetId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$MultiBudgetCategoriesTableAnnotationComposer(
+                $db: $db,
+                $table: $db.multiBudgetCategories,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return f(composer);
+  }
+}
+
+class $$MultiBudgetsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $MultiBudgetsTable,
+          MultiBudgetRow,
+          $$MultiBudgetsTableFilterComposer,
+          $$MultiBudgetsTableOrderingComposer,
+          $$MultiBudgetsTableAnnotationComposer,
+          $$MultiBudgetsTableCreateCompanionBuilder,
+          $$MultiBudgetsTableUpdateCompanionBuilder,
+          (MultiBudgetRow, $$MultiBudgetsTableReferences),
+          MultiBudgetRow,
+          PrefetchHooks Function({bool multiBudgetCategoriesRefs})
+        > {
+  $$MultiBudgetsTableTableManager(_$AppDatabase db, $MultiBudgetsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$MultiBudgetsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$MultiBudgetsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$MultiBudgetsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<String> name = const Value.absent(),
+                Value<Money> amount = const Value.absent(),
+                Value<String> iconKey = const Value.absent(),
+                Value<int> colorValue = const Value.absent(),
+                Value<DateTime?> startDate = const Value.absent(),
+                Value<DateTime?> endDate = const Value.absent(),
+                Value<String> alertLevels = const Value.absent(),
+                Value<String?> note = const Value.absent(),
+                Value<String> alertsSent = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+              }) => MultiBudgetsCompanion(
+                id: id,
+                name: name,
+                amount: amount,
+                iconKey: iconKey,
+                colorValue: colorValue,
+                startDate: startDate,
+                endDate: endDate,
+                alertLevels: alertLevels,
+                note: note,
+                alertsSent: alertsSent,
+                createdAt: createdAt,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required String name,
+                required Money amount,
+                required String iconKey,
+                required int colorValue,
+                Value<DateTime?> startDate = const Value.absent(),
+                Value<DateTime?> endDate = const Value.absent(),
+                Value<String> alertLevels = const Value.absent(),
+                Value<String?> note = const Value.absent(),
+                Value<String> alertsSent = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+              }) => MultiBudgetsCompanion.insert(
+                id: id,
+                name: name,
+                amount: amount,
+                iconKey: iconKey,
+                colorValue: colorValue,
+                startDate: startDate,
+                endDate: endDate,
+                alertLevels: alertLevels,
+                note: note,
+                alertsSent: alertsSent,
+                createdAt: createdAt,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable(table),
+                  $$MultiBudgetsTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({multiBudgetCategoriesRefs = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [
+                if (multiBudgetCategoriesRefs) db.multiBudgetCategories,
+              ],
+              addJoins: null,
+              getPrefetchedDataCallback: (items) async {
+                return [
+                  if (multiBudgetCategoriesRefs)
+                    await $_getPrefetchedData<
+                      MultiBudgetRow,
+                      $MultiBudgetsTable,
+                      MultiBudgetCategoryRow
+                    >(
+                      currentTable: table,
+                      referencedTable: $$MultiBudgetsTableReferences
+                          ._multiBudgetCategoriesRefsTable(db),
+                      managerFromTypedResult: (p0) =>
+                          $$MultiBudgetsTableReferences(
+                            db,
+                            table,
+                            p0,
+                          ).multiBudgetCategoriesRefs,
+                      referencedItemsForCurrentItem: (item, referencedItems) =>
+                          referencedItems.where((e) => e.budgetId == item.id),
+                      typedResults: items,
+                    ),
+                ];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$MultiBudgetsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $MultiBudgetsTable,
+      MultiBudgetRow,
+      $$MultiBudgetsTableFilterComposer,
+      $$MultiBudgetsTableOrderingComposer,
+      $$MultiBudgetsTableAnnotationComposer,
+      $$MultiBudgetsTableCreateCompanionBuilder,
+      $$MultiBudgetsTableUpdateCompanionBuilder,
+      (MultiBudgetRow, $$MultiBudgetsTableReferences),
+      MultiBudgetRow,
+      PrefetchHooks Function({bool multiBudgetCategoriesRefs})
+    >;
+typedef $$MultiBudgetCategoriesTableCreateCompanionBuilder =
+    MultiBudgetCategoriesCompanion Function({
+      required int budgetId,
+      required int categoryId,
+      Value<int> rowid,
+    });
+typedef $$MultiBudgetCategoriesTableUpdateCompanionBuilder =
+    MultiBudgetCategoriesCompanion Function({
+      Value<int> budgetId,
+      Value<int> categoryId,
+      Value<int> rowid,
+    });
+
+final class $$MultiBudgetCategoriesTableReferences
+    extends
+        BaseReferences<
+          _$AppDatabase,
+          $MultiBudgetCategoriesTable,
+          MultiBudgetCategoryRow
+        > {
+  $$MultiBudgetCategoriesTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static $MultiBudgetsTable _budgetIdTable(_$AppDatabase db) =>
+      db.multiBudgets.createAlias(
+        $_aliasNameGenerator(
+          db.multiBudgetCategories.budgetId,
+          db.multiBudgets.id,
+        ),
+      );
+
+  $$MultiBudgetsTableProcessedTableManager get budgetId {
+    final $_column = $_itemColumn<int>('budget_id')!;
+
+    final manager = $$MultiBudgetsTableTableManager(
+      $_db,
+      $_db.multiBudgets,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_budgetIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
+  static $CategoriesTable _categoryIdTable(_$AppDatabase db) =>
+      db.categories.createAlias(
+        $_aliasNameGenerator(
+          db.multiBudgetCategories.categoryId,
+          db.categories.id,
+        ),
+      );
+
+  $$CategoriesTableProcessedTableManager get categoryId {
+    final $_column = $_itemColumn<int>('category_id')!;
+
+    final manager = $$CategoriesTableTableManager(
+      $_db,
+      $_db.categories,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_categoryIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$MultiBudgetCategoriesTableFilterComposer
+    extends Composer<_$AppDatabase, $MultiBudgetCategoriesTable> {
+  $$MultiBudgetCategoriesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  $$MultiBudgetsTableFilterComposer get budgetId {
+    final $$MultiBudgetsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.budgetId,
+      referencedTable: $db.multiBudgets,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$MultiBudgetsTableFilterComposer(
+            $db: $db,
+            $table: $db.multiBudgets,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$CategoriesTableFilterComposer get categoryId {
+    final $$CategoriesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.categoryId,
+      referencedTable: $db.categories,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$CategoriesTableFilterComposer(
+            $db: $db,
+            $table: $db.categories,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$MultiBudgetCategoriesTableOrderingComposer
+    extends Composer<_$AppDatabase, $MultiBudgetCategoriesTable> {
+  $$MultiBudgetCategoriesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  $$MultiBudgetsTableOrderingComposer get budgetId {
+    final $$MultiBudgetsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.budgetId,
+      referencedTable: $db.multiBudgets,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$MultiBudgetsTableOrderingComposer(
+            $db: $db,
+            $table: $db.multiBudgets,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$CategoriesTableOrderingComposer get categoryId {
+    final $$CategoriesTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.categoryId,
+      referencedTable: $db.categories,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$CategoriesTableOrderingComposer(
+            $db: $db,
+            $table: $db.categories,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$MultiBudgetCategoriesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $MultiBudgetCategoriesTable> {
+  $$MultiBudgetCategoriesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  $$MultiBudgetsTableAnnotationComposer get budgetId {
+    final $$MultiBudgetsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.budgetId,
+      referencedTable: $db.multiBudgets,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$MultiBudgetsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.multiBudgets,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$CategoriesTableAnnotationComposer get categoryId {
+    final $$CategoriesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.categoryId,
+      referencedTable: $db.categories,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$CategoriesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.categories,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$MultiBudgetCategoriesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $MultiBudgetCategoriesTable,
+          MultiBudgetCategoryRow,
+          $$MultiBudgetCategoriesTableFilterComposer,
+          $$MultiBudgetCategoriesTableOrderingComposer,
+          $$MultiBudgetCategoriesTableAnnotationComposer,
+          $$MultiBudgetCategoriesTableCreateCompanionBuilder,
+          $$MultiBudgetCategoriesTableUpdateCompanionBuilder,
+          (MultiBudgetCategoryRow, $$MultiBudgetCategoriesTableReferences),
+          MultiBudgetCategoryRow,
+          PrefetchHooks Function({bool budgetId, bool categoryId})
+        > {
+  $$MultiBudgetCategoriesTableTableManager(
+    _$AppDatabase db,
+    $MultiBudgetCategoriesTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$MultiBudgetCategoriesTableFilterComposer(
+                $db: db,
+                $table: table,
+              ),
+          createOrderingComposer: () =>
+              $$MultiBudgetCategoriesTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$MultiBudgetCategoriesTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<int> budgetId = const Value.absent(),
+                Value<int> categoryId = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => MultiBudgetCategoriesCompanion(
+                budgetId: budgetId,
+                categoryId: categoryId,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required int budgetId,
+                required int categoryId,
+                Value<int> rowid = const Value.absent(),
+              }) => MultiBudgetCategoriesCompanion.insert(
+                budgetId: budgetId,
+                categoryId: categoryId,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable(table),
+                  $$MultiBudgetCategoriesTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({budgetId = false, categoryId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (budgetId) {
+                      state =
+                          state.withJoin(
+                                currentTable: table,
+                                currentColumn: table.budgetId,
+                                referencedTable:
+                                    $$MultiBudgetCategoriesTableReferences
+                                        ._budgetIdTable(db),
+                                referencedColumn:
+                                    $$MultiBudgetCategoriesTableReferences
+                                        ._budgetIdTable(db)
+                                        .id,
+                              )
+                              as T;
+                    }
+                    if (categoryId) {
+                      state =
+                          state.withJoin(
+                                currentTable: table,
+                                currentColumn: table.categoryId,
+                                referencedTable:
+                                    $$MultiBudgetCategoriesTableReferences
+                                        ._categoryIdTable(db),
+                                referencedColumn:
+                                    $$MultiBudgetCategoriesTableReferences
+                                        ._categoryIdTable(db)
+                                        .id,
+                              )
+                              as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$MultiBudgetCategoriesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $MultiBudgetCategoriesTable,
+      MultiBudgetCategoryRow,
+      $$MultiBudgetCategoriesTableFilterComposer,
+      $$MultiBudgetCategoriesTableOrderingComposer,
+      $$MultiBudgetCategoriesTableAnnotationComposer,
+      $$MultiBudgetCategoriesTableCreateCompanionBuilder,
+      $$MultiBudgetCategoriesTableUpdateCompanionBuilder,
+      (MultiBudgetCategoryRow, $$MultiBudgetCategoriesTableReferences),
+      MultiBudgetCategoryRow,
+      PrefetchHooks Function({bool budgetId, bool categoryId})
     >;
 typedef $$PersonEntriesTableCreateCompanionBuilder =
     PersonEntriesCompanion Function({
@@ -60835,6 +62646,10 @@ class $AppDatabaseManager {
       $$TransactionsTableTableManager(_db, _db.transactions);
   $$BudgetsTableTableManager get budgets =>
       $$BudgetsTableTableManager(_db, _db.budgets);
+  $$MultiBudgetsTableTableManager get multiBudgets =>
+      $$MultiBudgetsTableTableManager(_db, _db.multiBudgets);
+  $$MultiBudgetCategoriesTableTableManager get multiBudgetCategories =>
+      $$MultiBudgetCategoriesTableTableManager(_db, _db.multiBudgetCategories);
   $$PersonEntriesTableTableManager get personEntries =>
       $$PersonEntriesTableTableManager(_db, _db.personEntries);
   $$GroupMembersTableTableManager get groupMembers =>

@@ -588,6 +588,48 @@ class Budgets extends Table {
   ];
 }
 
+/// A budget with a name of its own that covers any number of categories
+/// (GitHub #229) — "Home" over Groceries, Bills and Shopping, none of them
+/// under the others. Separate from [Budgets], which is one limit on one
+/// category: a category can have its own budget and count towards any number
+/// of these as well.
+///
+/// With no dates it renews every budget month, like [Budgets]. With both
+/// [startDate] and [endDate] it runs once, over those days.
+@DataClassName('MultiBudgetRow')
+class MultiBudgets extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get name => text().withLength(min: 1, max: 60)();
+  IntColumn get amount => integer().map(const MoneyConverter())();
+  TextColumn get iconKey => text()();
+  IntColumn get colorValue => integer()();
+
+  /// The first and the last day it covers, both included; both null for one
+  /// that renews every budget month.
+  DateTimeColumn get startDate => dateTime().nullable()();
+  DateTimeColumn get endDate => dateTime().nullable()();
+
+  /// Same shape as [Budgets.alertLevels]; empty means only going over.
+  TextColumn get alertLevels => text().withDefault(const Constant('80'))();
+  TextColumn get note => text().nullable()();
+
+  /// The alerts already shown for the current period, comma-joined — see
+  /// `MultiBudgetsDb.claimMultiBudgetAlerts`.
+  TextColumn get alertsSent => text().withDefault(const Constant(''))();
+  DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
+}
+
+/// The categories a [MultiBudgets] row counts. A main category brings its
+/// subcategories with it, so only the main one is stored.
+@DataClassName('MultiBudgetCategoryRow')
+class MultiBudgetCategories extends Table {
+  IntColumn get budgetId => integer().references(MultiBudgets, #id)();
+  IntColumn get categoryId => integer().references(Categories, #id)();
+
+  @override
+  Set<Column> get primaryKey => {budgetId, categoryId};
+}
+
 /// One movement of money into or out of a category's envelope, for an
 /// [Accounts.envelopeMode] account — the ledger behind
 /// `AppDatabase.categoryBalance` / `readyToAssign`. Never touched for an

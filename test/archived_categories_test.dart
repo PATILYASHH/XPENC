@@ -203,6 +203,8 @@ void main() {
         'mode_categories.category_id',
         'mode_category_limits.category_id',
         'mode_planned_costs.category_id',
+        // Same for a budget over several categories (GitHub #229).
+        'multi_budget_categories.category_id',
       });
     });
   });

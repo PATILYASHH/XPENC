@@ -29,6 +29,7 @@ import 'card_statement.dart';
 import 'currency_conversion.dart';
 import 'database.dart';
 import 'mode_providers.dart';
+import 'multi_budgets_db.dart';
 import 'modes_db.dart';
 import 'tables.dart';
 
@@ -376,17 +377,22 @@ final categoryTransactionsProvider = Provider.family<List<CategoryTx>, int>((
 ) {
   final month = ref.watch(selectedMonthProvider);
   final startDay = ref.watch(budgetStartDayProvider);
-  final period = budgetPeriodFor(month, startDay);
-  final start = period.start;
-  final end = period.end;
-
   final cats = ref.watch(categoryMapProvider);
-  final categoryIds = {
+  return _budgetLines(ref, {
     categoryId,
     for (final c in cats.values)
       if (c.parentId == categoryId) c.id,
-  };
+  }, budgetPeriodFor(month, startDay));
+});
 
+/// What budgets count in [categoryIds] over [window], newest first — line
+/// for line what `AppDatabase.watchSpendByCategory` adds up.
+List<CategoryTx> _budgetLines(
+  Ref ref,
+  Set<int> categoryIds,
+  ({DateTime start, DateTime end}) window,
+) {
+  final (:start, :end) = window;
   final txs = ref.watch(allTransactionsProvider).valueOrNull ?? const [];
   final splitsByTx = ref.watch(transactionSplitsByTxProvider);
   final kinds = ref.watch(_categoryKindsProvider);
@@ -432,7 +438,7 @@ final categoryTransactionsProvider = Provider.family<List<CategoryTx>, int>((
   }
   out.sort((a, b) => b.tx.date.compareTo(a.tx.date));
   return out;
-});
+}
 
 /// How far back a category's own page looks (GitHub #169).
 enum CategoryRange { thisMonth, thisYear, allTime }
@@ -689,6 +695,104 @@ final budgetProgressProvider = Provider<List<BudgetProgress>>((ref) {
   out.sort((a, b) => b.fraction.compareTo(a.fraction));
   return out;
 });
+
+// ── Budgets over several categories (GitHub #229) ───────────────────────────
+
+final multiBudgetsProvider = StreamProvider<List<MultiBudget>>(
+  (ref) => ref.watch(dbProvider).watchMultiBudgets(),
+);
+
+final _spendBetweenProvider = StreamProvider.autoDispose
+    .family<Map<int, Money>, ({DateTime start, DateTime end})>(
+      (ref, window) => ref
+          .watch(dbProvider)
+          .watchSpendByCategory(window.start, window.end),
+    );
+
+/// A budget over several categories joined with what was spent. [categories]
+/// are the ones picked (archived ones included); [window] is the dates it
+/// covers.
+typedef MultiBudgetProgress = ({
+  MultiBudgetRow budget,
+  List<CategoryRow> categories,
+  ({DateTime start, DateTime end}) window,
+  Money spent,
+  double fraction,
+  bool overspent,
+  bool nearingLimit,
+});
+
+/// Each one over its own dates, or the month being viewed. Reads the real
+/// spend, not [overflowAdjustedSpendProvider]: Overflow moves an excess
+/// between two single-category limits, and would count here as money spent
+/// in a category it wasn't. Never added to the Budgets total either — the
+/// same spending may already be in a category's own budget.
+final multiBudgetProgressProvider =
+    Provider.autoDispose<List<MultiBudgetProgress>>((ref) {
+      final budgets = ref.watch(multiBudgetsProvider).valueOrNull ?? const [];
+      if (budgets.isEmpty) return const [];
+      final all = {
+        ...ref.watch(categoryMapProvider),
+        for (final c
+            in ref.watch(archivedCategoriesProvider).valueOrNull ??
+                const <CategoryRow>[])
+          c.id: c,
+      };
+      final month = budgetPeriodFor(
+        ref.watch(selectedMonthProvider),
+        ref.watch(budgetStartDayProvider),
+      );
+      return [
+        for (final (:budget, :categoryIds) in budgets)
+          () {
+            final window = budget.hasDates ? budget.dateWindow : month;
+            final spend = budget.hasDates
+                ? ref.watch(_spendBetweenProvider(window)).valueOrNull
+                : ref.watch(spendByCategoryProvider).valueOrNull;
+            var spent = const Money.zero();
+            for (final id in multiBudgetCoverage(categoryIds, all.values)) {
+              spent += spend?[id] ?? const Money.zero();
+            }
+            final fraction = budget.amount.isZero || !spent.isPositive
+                ? 0.0
+                : spent.paise / budget.amount.paise;
+            final levels = budget.alertLevelsPct;
+            return (
+              budget: budget,
+              categories: [
+                for (final c in all.values)
+                  if (categoryIds.contains(c.id)) c,
+              ],
+              window: window,
+              spent: spent,
+              fraction: fraction,
+              overspent: fraction > 1.0,
+              nearingLimit:
+                  fraction <= 1.0 &&
+                  levels.isNotEmpty &&
+                  fraction >= levels.first / 100,
+            );
+          }(),
+      ];
+    });
+
+/// The transactions behind one [MultiBudgetProgress.spent].
+final multiBudgetTransactionsProvider = Provider.autoDispose
+    .family<List<CategoryTx>, int>((ref, budgetId) {
+      final progress = ref
+          .watch(multiBudgetProgressProvider)
+          .where((p) => p.budget.id == budgetId)
+          .firstOrNull;
+      if (progress == null) return const [];
+      return _budgetLines(
+        ref,
+        multiBudgetCoverage({for (final c in progress.categories) c.id}, [
+          ...ref.watch(categoryMapProvider).values,
+          ...?ref.watch(archivedCategoriesProvider).valueOrNull,
+        ]),
+        progress.window,
+      );
+    });
 
 /// The Budgets home-screen widget's content — the same most-pressing-first
 /// order [budgetProgressProvider] already sorts into, capped to however

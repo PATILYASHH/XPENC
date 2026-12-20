@@ -3,12 +3,14 @@ import 'dart:ui' show DartPluginRegistrant;
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:intl/intl.dart';
 import 'package:timezone/data/latest_all.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
 import '../../data/database.dart';
 import '../budget_cycle.dart';
 import '../../data/modes_db.dart';
+import '../../data/multi_budgets_db.dart';
 import '../../data/tables.dart';
 import '../money.dart';
 import '../platform/platform_features.dart';
@@ -223,6 +225,8 @@ class NotificationService {
     final (:start, :end) = budgetPeriodFor(anchor, settings.budgetStartDay);
     final periodKey = AppDatabase.periodKeyOf(anchor);
 
+    await _checkMultiBudgets((start: start, end: end), periodKey);
+
     final budgets = await _db.watchBudgets().first;
     if (budgets.isEmpty) return;
     final spend = await _db.watchSpendByCategory(start, end).first;
@@ -322,6 +326,74 @@ class NotificationService {
               ],
             ),
     );
+  }
+
+  /// The same alerts for budgets over several categories (GitHub #229): each
+  /// level once a period, and once for going over. One with its own dates
+  /// has a single period, and stays quiet after its last day.
+  Future<void> _checkMultiBudgets(
+    ({DateTime start, DateTime end}) month,
+    String monthKey,
+  ) async {
+    final budgets = await _db.watchMultiBudgets().first;
+    if (budgets.isEmpty) return;
+    final all = await _db.select(_db.categories).get();
+    final now = DateTime.now();
+    for (final (:budget, :categoryIds) in budgets) {
+      if (budget.amount.isZero) continue;
+      final window = budget.hasDates ? budget.dateWindow : month;
+      if (now.isAfter(window.end)) continue;
+      final periodKey = budget.hasDates
+          ? '${DateFormat('yyyyMMdd', 'en').format(window.start)}-'
+                '${DateFormat('yyyyMMdd', 'en').format(window.end)}'
+          : monthKey;
+      final spend = await _db
+          .watchSpendByCategory(window.start, window.end)
+          .first;
+      var spent = const Money.zero();
+      for (final id in multiBudgetCoverage(categoryIds, all)) {
+        spent += spend[id] ?? const Money.zero();
+      }
+      final pct = spent.paise / budget.amount.paise;
+      final sent = _db.multiBudgetAlertsSent(budget, periodKey);
+      final step = budgetAlertStep(
+        levels: budget.alertLevelsPct,
+        pct: pct,
+        claimed: {for (final s in sent) ?int.tryParse(s)},
+      );
+      final over = pct > 1.0 && !sent.contains('over');
+      final top = step.fire;
+      if (!over && top == null) continue;
+      final marks = {
+        for (final l in step.pass) '$l',
+        if (top != null) '$top',
+        if (over) 'over',
+      };
+      if (!await _db.claimMultiBudgetAlerts(budget.id, periodKey, marks)) {
+        continue;
+      }
+      final amounts = [MoneyFormat.symbol(spent), MoneyFormat.symbol(budget.amount)];
+      final shown = await _show(
+        900000 + budget.id,
+        over
+            ? tr('Overspent on {0}', [budget.name])
+            : top! >= 100
+            ? tr('{0} budget used up', [budget.name])
+            : tr('{0} budget {1}% used', [budget.name, top]),
+        over
+            ? tr('You have spent {0} of {1}.', amounts)
+            : top! >= 100
+            ? tr('You have spent all {0}.', [amounts.last])
+            : tr('You have spent {0} of {1} ({2}%).', [
+                ...amounts,
+                (pct * 100).round(),
+              ]),
+        _budgetChannel,
+      );
+      if (!shown) {
+        await _db.releaseMultiBudgetAlerts(budget.id, periodKey, marks);
+      }
+    }
   }
 
   /// Claim the one-shot alert, show it, and **release the claim if the show

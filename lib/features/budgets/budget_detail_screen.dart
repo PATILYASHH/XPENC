@@ -112,7 +112,7 @@ class BudgetDetailScreen extends ConsumerWidget {
             )
           else
             for (final ct in txs)
-              _TxRow(entry: ct, accountName: accounts[ct.tx.accountId]?.name),
+              BudgetTxRow(entry: ct, accountName: accounts[ct.tx.accountId]?.name),
         ],
       ),
     );
@@ -291,8 +291,9 @@ class _SummaryCard extends StatelessWidget {
   }
 }
 
-class _TxRow extends StatelessWidget {
-  const _TxRow({required this.entry, required this.accountName});
+/// One line of what a budget counted, on either kind of budget's page.
+class BudgetTxRow extends StatelessWidget {
+  const BudgetTxRow({required this.entry, required this.accountName, super.key});
 
   final CategoryTx entry;
   final String? accountName;

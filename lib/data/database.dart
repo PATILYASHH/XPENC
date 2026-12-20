@@ -215,6 +215,8 @@ List<int>? parseBudgetAlertLevels(String? stored) {
     Categories,
     Transactions,
     Budgets,
+    MultiBudgets,
+    MultiBudgetCategories,
     Persons,
     PersonEntries,
     Groups,
@@ -291,7 +293,7 @@ class AppDatabase extends _$AppDatabase {
       );
 
   @override
-  int get schemaVersion => 112;
+  int get schemaVersion => 113;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -1025,6 +1027,11 @@ class AppDatabase extends _$AppDatabase {
         // What swiping a transaction does (GitHub #243).
         await _addColumnIfMissing(m, settings, settings.txSwipeActions);
       }
+      if (from < 113) {
+        // Budgets over several categories (GitHub #229).
+        await m.createTable(multiBudgets);
+        await m.createTable(multiBudgetCategories);
+      }
     },
     beforeOpen: (details) async {
       await customStatement('PRAGMA foreign_keys = ON');
@@ -1578,6 +1585,8 @@ class AppDatabase extends _$AppDatabase {
     groupMembers,
     personEntries,
     budgets,
+    multiBudgetCategories,
+    multiBudgets,
     // Both reference transactions/categories, so they go before either.
     transactionSplits,
     transactionTags,
@@ -7001,6 +7010,10 @@ class AppDatabase extends _$AppDatabase {
   /// when not given (the auto-fill path never overrides it). [learnMerchantRule]
   /// still keys off whichever string actually gets posted, so a corrected OCR
   /// misread is what gets learned, not the misread itself.
+  ///
+  /// [note] and [date] are what the review sheet was given (GitHub #259). A
+  /// null [note] posts the extracted merchant, as auto-fill does; an empty
+  /// one posts no note. A null [date] is when the message arrived.
   Future<int> approvePending(
     int pendingId, {
     required int categoryId,
@@ -7009,6 +7022,8 @@ class AppDatabase extends _$AppDatabase {
     int? appliedRuleId,
     bool learnMerchantRule = false,
     String? payee,
+    String? note,
+    DateTime? date,
     int? modeId,
   }) {
     return transaction(() async {
@@ -7029,8 +7044,12 @@ class AppDatabase extends _$AppDatabase {
         amount: p.parsedAmount!,
         accountId: accountId,
         categoryId: categoryId,
-        date: p.receivedAt,
-        note: p.parsedMerchant,
+        date: date ?? p.receivedAt,
+        note: switch (note?.trim()) {
+          null => p.parsedMerchant,
+          '' => null,
+          final text => text,
+        },
         payee: resolvedPayee,
         imagePath: p.sourceImagePath,
         modeId: modeId,
@@ -8600,6 +8619,10 @@ class AppDatabase extends _$AppDatabase {
     )..where((l) => l.categoryId.equals(id))).go();
     await (update(modePlannedCosts)..where((c) => c.categoryId.equals(id)))
         .write(const ModePlannedCostsCompanion(categoryId: Value(null)));
+    // Same for a budget over several categories: it keeps the others.
+    await (delete(
+      multiBudgetCategories,
+    )..where((l) => l.categoryId.equals(id))).go();
     // Its keywords (merchant rules) mean nothing without it (GitHub #213).
     await (delete(merchantRules)..where((r) => r.categoryId.equals(id))).go();
     await (delete(categories)..where((c) => c.id.equals(id))).go();
@@ -8869,6 +8892,16 @@ class AppDatabase extends _$AppDatabase {
         );
         await (delete(
           modeCategories,
+        )..where((l) => l.categoryId.equals(fromId))).go();
+
+        await customUpdate(
+          'UPDATE OR IGNORE multi_budget_categories SET category_id = ? '
+          'WHERE category_id = ?',
+          variables: [Variable.withInt(intoId), Variable.withInt(fromId)],
+          updates: {multiBudgetCategories},
+        );
+        await (delete(
+          multiBudgetCategories,
         )..where((l) => l.categoryId.equals(fromId))).go();
 
         // Everything else just follows.
@@ -9605,6 +9638,10 @@ class AppDatabase extends _$AppDatabase {
       'recurringRules': (await select(recurringRules).get()).map(m).toList(),
       'transactions': (await select(transactions).get()).map(m).toList(),
       'budgets': (await select(budgets).get()).map(m).toList(),
+      'multiBudgets': (await select(multiBudgets).get()).map(m).toList(),
+      'multiBudgetCategories': (await select(
+        multiBudgetCategories,
+      ).get()).map(m).toList(),
       'persons': (await select(persons).get()).map(m).toList(),
       'personEntries': (await select(personEntries).get()).map(m).toList(),
       'personEntryTags': (await select(personEntryTags).get()).map(m).toList(),
@@ -9854,6 +9891,8 @@ class AppDatabase extends _$AppDatabase {
       await load(recurringRuleTags, 'recurringRuleTags');
       await load(transactions, 'transactions');
       await load(budgets, 'budgets');
+      await load(multiBudgets, 'multiBudgets');
+      await load(multiBudgetCategories, 'multiBudgetCategories');
       // References accounts and categories, both already loaded above. An
       // older backup simply has no rows for it, so `rows()` yields nothing.
       await load(allocations, 'allocations');

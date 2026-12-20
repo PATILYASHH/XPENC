@@ -17,6 +17,8 @@ import '../../features/auto/auto_rule_detail_screen.dart';
 import '../../features/auto/auto_screen.dart';
 import '../../features/budgets/budget_detail_screen.dart';
 import '../../features/budgets/budgets_screen.dart';
+import '../../features/budgets/multi_budget_detail_screen.dart';
+import '../../features/budgets/multi_budget_editor_screen.dart';
 import '../../features/budgets/ready_to_assign_screen.dart';
 import '../../features/calendar/calendar_screen.dart';
 import '../../features/calculators/calculator_kind.dart';
@@ -213,6 +215,25 @@ final appRouter = GoRouter(
                   parentNavigatorKey: _rootKey,
                   builder: (_, _) => const BudgetsScreen(),
                   routes: [
+                    GoRoute(
+                      path: 'multi/new',
+                      parentNavigatorKey: _rootKey,
+                      builder: (_, _) => const MultiBudgetEditorScreen(),
+                    ),
+                    GoRoute(
+                      path: 'multi/:id',
+                      parentNavigatorKey: _rootKey,
+                      builder: (_, state) => MultiBudgetDetailScreen(
+                        budgetId: int.parse(state.pathParameters['id']!),
+                      ),
+                    ),
+                    GoRoute(
+                      path: 'multi/:id/edit',
+                      parentNavigatorKey: _rootKey,
+                      builder: (_, state) => MultiBudgetEditorScreen(
+                        budgetId: int.parse(state.pathParameters['id']!),
+                      ),
+                    ),
                     GoRoute(
                       path: ':categoryId',
                       parentNavigatorKey: _rootKey,

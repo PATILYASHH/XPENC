@@ -15,6 +15,7 @@ import '../../data/tables.dart';
 import '../../core/widgets/nav_bar_inset.dart';
 import '../modes/mode_sandbox_views.dart';
 import '../../core/l10n/l10n.dart';
+import 'multi_budget_section.dart';
 
 /// A top-level category paired with its live (non-archived) children, in the
 /// tree shape the budgets list renders — see [_categoryTree].
@@ -183,6 +184,8 @@ class BudgetsScreen extends ConsumerWidget {
       _SummaryCard(budgeted: totalBudgeted, spent: totalSpent),
       const SizedBox(height: 12),
       ModuleShortcuts(shortcuts, padding: EdgeInsets.zero),
+      const SizedBox(height: 16),
+      const MultiBudgetSection(),
       const SizedBox(height: 16),
       Tr(
         'Categories',
