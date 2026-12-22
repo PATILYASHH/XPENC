@@ -330,7 +330,9 @@ class AppShell extends ConsumerWidget {
         active: glass && !tablet,
         child: Scaffold(
           appBar: glass
-              ? _GlassTopBar(currentIndex: index)
+              ? (AppSurface.of(context).isIce
+                    ? _IceTopBar(currentIndex: index)
+                    : _GlassTopBar(currentIndex: index))
               : _TopBar(currentIndex: index),
           // Glass: tabs scroll under the floating top bar, all the way up.
           extendBodyBehindAppBar: glass,
@@ -364,7 +366,12 @@ class AppShell extends ConsumerWidget {
                   },
                   child: Stack(
                     children: [
-                      tabBody,
+                      _TabSwitchFade(
+                        index: index,
+                        // Ice cuts straight to the new tab.
+                        enabled: !AppSurface.of(context).isIce,
+                        child: tabBody,
+                      ),
                       // Under the bars: dims the page while the tab bar is the
                       // month picker, and folds it back on a tap.
                       const Positioned.fill(child: _GlassMonthScrim()),
@@ -1436,6 +1443,64 @@ const bottomNavCatalogLabels = <String, String>{
 /// from the "Customize bottom nav" picker while Basic is active.
 const basicModeHiddenCatalogIds = {'budgets', 'accounts'};
 
+/// Glass's tab change: the new tab fades up out of a slight depth instead
+/// of cutting in. Animates the one, never-remounted [child] (the
+/// navigation shell), so every tab keeps its state and scroll position.
+class _TabSwitchFade extends StatefulWidget {
+  const _TabSwitchFade({
+    required this.index,
+    required this.child,
+    this.enabled = true,
+  });
+
+  final int index;
+  final Widget child;
+
+  /// False cuts straight to the new tab (Ice).
+  final bool enabled;
+
+  @override
+  State<_TabSwitchFade> createState() => _TabSwitchFadeState();
+}
+
+class _TabSwitchFadeState extends State<_TabSwitchFade>
+    with SingleTickerProviderStateMixin {
+  late final _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 240),
+    value: 1,
+  );
+  late final _curve = CurvedAnimation(
+    parent: _controller,
+    curve: Curves.easeOutCubic,
+  );
+  late final _opacity = Tween<double>(begin: 0.55, end: 1).animate(_curve);
+  late final _scale = Tween<double>(begin: 0.992, end: 1).animate(_curve);
+
+  @override
+  void didUpdateWidget(_TabSwitchFade old) {
+    super.didUpdateWidget(old);
+    if (old.index != widget.index && widget.enabled) {
+      _controller.forward(from: 0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _curve.dispose();
+    _controller.dispose();
+    super.dispose();
+  }
+
+  // Transitions, not a builder: the fade and scale run on the compositor
+  // without rebuilding the tab underneath on every frame.
+  @override
+  Widget build(BuildContext context) => FadeTransition(
+    opacity: _opacity,
+    child: ScaleTransition(scale: _scale, child: widget.child),
+  );
+}
+
 /// Glass's SF-Symbols-style glyphs per branch (outline, filled), keyed by
 /// the same branch numbers as `_catalog`.
 const _glassIcons = <int, (IconData, IconData)>{
@@ -2065,7 +2130,22 @@ class _TonalIconButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    if (AppSurface.of(context).isGlass) {
+    final surface = AppSurface.of(context);
+    void open() => _pushFromTop(context, opens!);
+    if (_GlassCapsuleScope.of(context)) {
+      return IconButton(
+        tooltip: tooltip,
+        onPressed: onPressed ?? open,
+        style: IconButton.styleFrom(
+          minimumSize: const Size(42, 42),
+          padding: const EdgeInsets.all(9),
+          iconSize: 22,
+          foregroundColor: cs.onSurface,
+        ),
+        icon: icon,
+      );
+    }
+    if (surface.isGlass && surface.isIce) {
       // Inside the ball, for [pushFromTopBar] to find which one it was.
       late BuildContext inside;
       return GlassButton(
@@ -2083,25 +2163,40 @@ class _TonalIconButton extends StatelessWidget {
         ),
       );
     }
+    if (surface.isGlass) {
+      return GlassButton(
+        size: 42,
+        backdrop: false,
+        tooltip: tooltip,
+        onPressed: onPressed ?? open,
+        child: IconTheme.merge(
+          data: IconThemeData(size: 21, color: cs.onSurface),
+          child: icon,
+        ),
+      );
+    }
     return Material(
       color: cs.secondary.withValues(alpha: 0.08),
       shape: const CircleBorder(),
       child: IconButton(
         tooltip: tooltip,
         icon: icon,
-        onPressed: onPressed ?? () => context.push(opens!),
+        onPressed: onPressed ?? open,
       ),
     );
   }
 }
 
-/// Between two top-bar buttons: balls of ice need air around them.
+/// Between two top-bar buttons: balls of ice need air around them; Glass's
+/// buttons sit close.
 class _BarGap extends StatelessWidget {
   const _BarGap();
 
   @override
-  Widget build(BuildContext context) =>
-      SizedBox(width: AppSurface.of(context).isGlass ? 8 : 4);
+  Widget build(BuildContext context) {
+    final surface = AppSurface.of(context);
+    return SizedBox(width: surface.isGlass && surface.isIce ? 8 : 4);
+  }
 }
 
 /// The Dashboard's month switcher: a tonal pill naming the month being
@@ -2117,6 +2212,7 @@ class _DashboardMonthButton extends ConsumerWidget {
     final cs = theme.colorScheme;
     final month = ref.watch(selectedMonthProvider);
     final startDay = ref.watch(budgetStartDayProvider);
+    final glass = AppSurface.of(context).isGlass;
 
     Future<void> pick() async {
       final picked = await showMonthPickerSheet(
@@ -2130,7 +2226,7 @@ class _DashboardMonthButton extends ConsumerWidget {
       }
     }
 
-    if (AppSurface.of(context).isGlass) {
+    if (glass && AppSurface.of(context).isIce) {
       // The month itself is the icon: a ball of ice like its neighbours.
       TextStyle? line(double size, Color color) =>
           theme.textTheme.labelLarge?.copyWith(
@@ -2180,22 +2276,92 @@ class _DashboardMonthButton extends ConsumerWidget {
         ),
       );
     }
-    final label = Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          AppIcon(Icons.calendar_month_rounded, size: 18, color: cs.primary),
-          const SizedBox(width: 6),
-          Text(
-            DateFormat('MMM yyyy').format(month),
-            style: theme.textTheme.labelLarge?.copyWith(
-              fontWeight: FontWeight.w600,
+
+    /// [fold] 0: icon and month. 1: the icon alone — a round button like
+    /// its neighbours, once the title has flown into the capsule and needs
+    /// the room (the two overlapped).
+    Widget labelFor(double fold) {
+      final style = theme.textTheme.labelLarge?.copyWith(
+        fontWeight: FontWeight.w600,
+      );
+      final ink = style?.color ?? cs.onSurface;
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            AppIcon(
+              glass ? CupertinoIcons.calendar : Icons.calendar_month_rounded,
+              size: 18,
+              color: glass ? cs.secondary : cs.primary,
+            ),
+            if (fold < 1) ...[
+              SizedBox(width: 6 * (1 - fold)),
+              ClipRect(
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  widthFactor: 1 - fold,
+                  child: Text(
+                    DateFormat('MMM yyyy').format(month),
+                    maxLines: 1,
+                    softWrap: false,
+                    // Gone before it's half folded, so it never reads as
+                    // text being cut.
+                    style: style?.copyWith(
+                      color: ink.withValues(
+                        alpha: ink.a * (1 - fold * 2).clamp(0.0, 1.0),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+      );
+    }
+
+    if (_GlassCapsuleScope.of(context)) {
+      return Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          customBorder: const StadiumBorder(),
+          // Under Glass the tab bar itself grows into the month picker — on
+          // a phone. A tablet's rail is a column with no room to grow into
+          // a year of months: there it's a sheet.
+          onTap: () {
+            HapticFeedback.selectionClick();
+            if (DesktopLayout.isTablet(context)) {
+              pick();
+            } else {
+              _glassMonthPicker.value = !_glassMonthPicker.value;
+            }
+          },
+          child: Tooltip(
+            message: tr('Change month'),
+            // Folds with the title's flight into the bar — the same
+            // progress, frame for frame (see `_GlassTopBar`).
+            child: ValueListenableBuilder<double>(
+              valueListenable: _glassScroll,
+              builder: (context, offset, _) =>
+                  labelFor(_GlassTopBarState.titleFlight(offset)),
             ),
           ),
-        ],
-      ),
-    );
+        ),
+      );
+    }
+    final label = labelFor(0);
+    if (glass) {
+      return SizedBox(
+        height: 42,
+        child: GlassButton(
+          tooltip: tr('Change month'),
+          backdrop: false,
+          onPressed: pick,
+          child: Center(widthFactor: 1, child: label),
+        ),
+      );
+    }
     return Material(
       color: cs.secondary.withValues(alpha: 0.08),
       shape: const StadiumBorder(),

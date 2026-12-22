@@ -1,3 +1,5 @@
+import 'dart:ui' show ImageFilter;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -253,7 +255,24 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
     // screen owns the actual TextField, so it's on the hook for clearing the
     // stale text left sitting in its controller.
     ref.listen<bool>(txSearchActiveProvider, (_, next) {
-      if (!next) _searchController.clear();
+      if (!next) {
+        _searchController.clear();
+        return;
+      }
+      // Glass, in the shell: the large title gives way to the search field
+      // in the bar, so carry the list up into the room it leaves.
+      final title = largeTitleExtentOf(context);
+      if (glass &&
+          title > 0 &&
+          widget.embedded &&
+          _scrollController.hasClients &&
+          _scrollController.offset < title) {
+        _scrollController.animateTo(
+          title,
+          duration: const Duration(milliseconds: 380),
+          curve: Curves.easeOutCubic,
+        );
+      }
     });
     // Re-tapping the already-active Transactions tab (AppShell._goBranch)
     // bumps this instead of navigating anywhere — see GitHub #66.
@@ -2500,9 +2519,13 @@ class _StickyHeaderDelegate extends SliverPersistentHeaderDelegate {
   }
 }
 
-/// Ice: the cold haze behind the filter chips that rows passing under them
-/// fade into, easing off over a [lip] below them rather than ending on a hard
-/// edge. Not there until something has scrolled under: [amount] 0–1. No blur:
+/// Glass: the frost behind the filter chips — the rows under it blurred and
+/// veiled — easing off over a [lip] below them (a lighter blur, the veil
+/// fading out) rather than ending on a hard edge. Draws nothing over the
+/// still wallpaper, which has nothing to blur.
+///
+/// Ice: a cold haze instead, that rows passing under the chips fade into,
+/// not there until something has scrolled under: [amount] 0–1. No blur:
 /// over anything but a plain black page it left a dark box behind the chips.
 class _FrostBand extends StatelessWidget {
   const _FrostBand(this.amount);
@@ -2513,9 +2536,49 @@ class _FrostBand extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final veil = AppSurface.of(context).tone.isDark
-        ? AppPalettes.ice.bg
+    final surface = AppSurface.of(context);
+    if (surface.isIce) return _iceHaze(surface.tone.isDark);
+    final veil = surface.tone.isDark
+        ? const Color(0xFF000000)
         : const Color(0xFFF4F5FA);
+    Widget frost(double sigma, List<Color> colors) => ClipRect(
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: colors,
+            ),
+          ),
+        ),
+      ),
+    );
+    return IgnorePointer(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            child: frost(9, [
+              veil.withValues(alpha: 0.5),
+              veil.withValues(alpha: 0.34),
+            ]),
+          ),
+          SizedBox(
+            height: lip,
+            child: frost(3.5, [
+              veil.withValues(alpha: 0.34),
+              veil.withValues(alpha: 0),
+            ]),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _iceHaze(bool dark) {
+    final veil = dark ? AppPalettes.ice.bg : const Color(0xFFF4F5FA);
     return IgnorePointer(
       child: DecoratedBox(
         decoration: BoxDecoration(

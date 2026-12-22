@@ -17,16 +17,17 @@ Release process: see [docs/RELEASING.md](docs/RELEASING.md).
 - **Themes you import** (#258). Download a theme from xpenc.in/themes and
   open it with XPENC, or use Settings → Appearance → Theme → **Import
   theme**. It brings its own light and dark colours and small drawings
-  behind the Dashboard's first card. It sits beside Classic, Noir and Ice
+  behind the Dashboard's first card. It sits beside Classic, Noir and Glass
   until you remove it. Income and expense colours never change with a theme,
   and one that would be hard to read is refused. A theme can also move:
   snowfall, lights, snow on the cards (still, with reduced motion on). The
   first is Summer 2027.
-- **Ice takes the place of Glass.** Cards are slabs of ice with frost in the
-  corners and fractures running through them, on a frozen lake; buttons crack
-  where you press. Choose clear or frosted ice and how much frost under
-  Settings → Appearance → Theme → Ice. Whoever used Glass has Ice, with the
-  same settings.
+- **Christmas 2026**, a theme to import from xpenc.in/themes. Cards are slabs
+  of ice with frost in the corners and fractures running through them, on a
+  frozen lake; buttons crack where you press. Snow falls and gathers on the
+  cards, lights and bells hang across the top, and Santa passes over. Glass
+  stays as it always was: in the earlier 1.6.8 betas Ice had taken its place,
+  and whoever had Glass has it back, with the same settings.
 - **External import in About**: links to the themes, languages, logos and
   category templates you can download from xpenc.in and import. Below it,
   **More on xpenc.in** links to all features, XPENC in your browser, XPENC for

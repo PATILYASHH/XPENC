@@ -263,12 +263,11 @@ const _whatsNewEntries = <WhatsNewEntry>[
   ),
   WhatsNewEntry(
     icon: Icons.ac_unit_rounded,
-    title: 'Ice, in place of Glass',
-    location: 'Settings → Appearance → Theme → Ice',
+    title: 'A Christmas theme',
+    location: 'xpenc.in/themes → Christmas 2026',
     description:
-        'Slabs of ice with frost and fractures, on a frozen lake. Pick clear '
-        'or frosted ice and how much frost grows. If you used Glass, you '
-        'have Ice now.',
+        'Slabs of ice on a frozen lake, snow that gathers on the cards, '
+        'lights and bells, and Santa passing over.',
   ),
   WhatsNewEntry(
     icon: Icons.calendar_month_rounded,

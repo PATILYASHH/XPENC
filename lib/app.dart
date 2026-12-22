@@ -575,7 +575,7 @@ class _XpencAppState extends ConsumerState<XpencApp>
 
     final ready = ref.watch(databaseReadyProvider);
     final choice = ref.watch(themeChoiceProvider);
-    final glassBackdrop = choice.iceBackdrop;
+    final glassBackdrop = choice.glassPage;
     final glassFeel = ref.watch(glassFeelProvider);
     final fontFamily = ref.watch(fontFamilyProvider);
     final fontWeightDelta = ref.watch(fontWeightDeltaProvider);

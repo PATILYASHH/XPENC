@@ -40,6 +40,7 @@ class AppTheme {
     final radius = shape.controlRadius;
     final cardRadius = shape.cardRadius;
     final glass = shape.isGlass;
+    final ice = glass && backdrop == GlassBackdrop.ice;
     // Glass's background and the tone it tints every surface with.
     final wallpaper = glass ? (backdrop ?? GlassBackdrop.fallback) : null;
     final tone = (wallpaper ?? GlassBackdrop.fallback).tone.tuned(feel);
@@ -269,7 +270,7 @@ class AppTheme {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       ),
     );
-    return glass ? _liquidGlass(theme, p, shape, tone) : theme;
+    return glass ? _liquidGlass(theme, p, shape, tone, ice: ice) : theme;
   }
 
   /// Glass's controls, modelled on iOS: capsule buttons, the iOS switch,
@@ -280,8 +281,9 @@ class AppTheme {
     ThemeData t,
     Palette p,
     ThemeShape shape,
-    GlassTone tone,
-  ) {
+    GlassTone tone, {
+    required bool ice,
+  }) {
     const stadium = StadiumBorder();
     final separator = tone.separator;
     final iosGreen = tone.isDark
@@ -301,12 +303,12 @@ class AppTheme {
       pageTransitionsTheme: PageTransitionsTheme(
         builders: {
           for (final platform in TargetPlatform.values)
-            // A plain slide: growing out of the bar or a card lit the whole
-            // screen up for a moment on every page.
-            platform: const _BackdropTransitionsBuilder(
+            // Ice: a plain slide, as growing out of the bar or a card lit the
+            // whole screen up for a moment on every page. Glass morphs.
+            platform: _BackdropTransitionsBuilder(
               BarMorphTransitionsBuilder(
-                CupertinoPageTransitionsBuilder(),
-                brisk: true,
+                const CupertinoPageTransitionsBuilder(),
+                brisk: ice,
               ),
             ),
         },
@@ -364,13 +366,17 @@ class AppTheme {
         ),
       ),
       textButtonTheme: TextButtonThemeData(
-        style: TextButton.styleFrom(shape: stadium, foregroundColor: p.primary),
+        style: TextButton.styleFrom(
+          shape: stadium,
+          // Ice's accent is a deep blue under white; its ink is [primary].
+          foregroundColor: ice ? p.primary : p.accent,
+        ),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
           shape: stadium,
           backgroundColor: fill,
-          foregroundColor: p.primary,
+          foregroundColor: ice ? p.primary : p.accent,
           elevation: 0,
         ),
       ),

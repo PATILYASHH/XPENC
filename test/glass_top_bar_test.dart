@@ -1,7 +1,9 @@
 import 'package:drift/native.dart';
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/intl.dart';
 import 'package:xpenc/core/money.dart';
 import 'package:xpenc/core/routing/app_router.dart';
 import 'package:xpenc/core/theme/app_theme.dart';
@@ -13,10 +15,10 @@ import 'package:xpenc/data/database.dart';
 import 'package:xpenc/data/providers.dart';
 import 'package:xpenc/data/tables.dart';
 
-/// Ice's top bar: each action a ball of its own, no title, and tabs scroll
-/// under it to the top of the screen while it stays as it is.
+/// Glass's top bar: tabs scroll under it to the top of the screen, and the
+/// large title hands over to the bar's small one as the tab scrolls.
 void main() {
-  testWidgets('each button is its own ball, and scrolling changes nothing', (
+  testWidgets('the large title collapses into the glass bar on scroll', (
     tester,
   ) async {
     final db = AppDatabase(NativeDatabase.memory());
@@ -68,28 +70,21 @@ void main() {
 
     await settle();
 
-    // No title; a screen reader still hears which tab it is.
-    expect(find.text('Transactions'), findsNothing);
-    expect(find.bySemanticsLabel('Transactions'), findsWidgets);
-    Rect ball(String tooltip) => tester.getRect(
-      find
-          .descendant(
-            of: find.byWidgetPredicate(
-              (w) => w is GlassButton && w.tooltip == tooltip,
-            ),
-            matching: find.byType(LiquidGlass),
-          )
-          .first,
-    );
-    List<Rect> balls() => [
-      for (final t in ['Filters', 'Search', 'Review Inbox']) ball(t),
-    ];
-    final rest = balls();
-    for (final b in rest) {
-      expect(b.width, b.height);
-    }
-    expect(rest[0].right, lessThan(rest[1].left));
-    expect(rest[1].right, lessThan(rest[2].left));
+    // One title, which travels: under the bar at rest, inside the capsule
+    // once the tab has scrolled. (Glass's tab bar is icons only, so the
+    // bar's title is the only 'Transactions'.)
+    final title = find.text('Transactions');
+    expect(title, findsOneWidget);
+    // The top capsule: the glass around the bar's search button.
+    final capsule = find
+        .ancestor(
+          of: find.byIcon(CupertinoIcons.search),
+          matching: find.byType(LiquidGlass),
+        )
+        .first;
+    final restTitle = tester.getRect(title);
+    final restCapsule = tester.getRect(capsule);
+    expect(restTitle.top, greaterThan(restCapsule.bottom));
 
     // The tab reaches the top of the screen under the bar.
     expect(find.byType(TopBarInsetSliver), findsOneWidget);
@@ -100,7 +95,13 @@ void main() {
       const Offset(0, -400),
     );
     await settle();
-    expect(balls(), rest);
+    final landed = tester.getRect(title);
+    final wideCapsule = tester.getRect(capsule);
+    expect(landed.center.dy, closeTo(wideCapsule.center.dy, 4));
+    expect(landed.left, greaterThan(wideCapsule.left));
+    expect(landed.height, lessThan(restTitle.height * 0.6));
+    // The capsule stretched across to take it.
+    expect(wideCapsule.width, greaterThan(restCapsule.width + 80));
     expect(tester.takeException(), isNull);
 
     await tester.pumpWidget(const SizedBox.shrink());
@@ -141,11 +142,10 @@ void main() {
 
     await settle();
     final now = DateTime.now();
-    await tester.tap(find.byTooltip('Change month'));
+    await tester.tap(find.text(DateFormat('MMM yyyy').format(now)).first);
     await settle();
     // The tab bar is now the picker: the year, and the months.
-    // …beside the one on the month button.
-    expect(find.text('${now.year}'), findsNWidgets(2));
+    expect(find.text('${now.year}'), findsOneWidget);
     expect(find.text('Jan'), findsOneWidget);
 
     final container = ProviderScope.containerOf(
@@ -159,25 +159,23 @@ void main() {
     if (!pick.isAfter(now)) {
       expect(container.read(selectedMonthProvider), pick);
     }
-    // (The month button now reads Jan itself.)
-    expect(find.text('Feb'), findsNothing);
+    expect(find.text('Jan'), findsNothing);
 
     // Open again, then switch tab: the bar comes back without error.
-    await tester.tap(find.byTooltip('Change month'));
+    await tester.tap(find.text(DateFormat('MMM yyyy').format(pick)).first);
     await settle();
     appRouter.go('/transactions');
     await settle();
-    expect(find.text('Feb'), findsNothing);
+    expect(find.text('Jan'), findsNothing);
     expect(tester.takeException(), isNull);
 
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(seconds: 1));
   });
 
-  testWidgets('Persons: the switch sits right under the bar, the pages '
-      'scroll up under both, and New group sits above the tab bar', (
-    tester,
-  ) async {
+  testWidgets('Persons: the title stays small in the bar with the switch '
+      'right under it, the pages scroll up under both, and New group sits '
+      'above the tab bar', (tester) async {
     final db = AppDatabase(NativeDatabase.memory());
     addTearDown(db.close);
     late int cash;
@@ -227,7 +225,8 @@ void main() {
     await settle();
     appRouter.go('/persons');
     await settle();
-    // Dashboard, kept built offstage, reflows as its data changes.
+    // Dashboard, kept built offstage, reflows as its data changes; that
+    // must not pull Persons' title back out of the bar.
     final cat = await tester.runAsync(
       () async => (await db.watchCategories(CategoryKind.expense).first).first,
     );
@@ -242,9 +241,18 @@ void main() {
     );
     await settle();
 
-    final ball = tester.getRect(find.byTooltip('Settled'));
+    final capsule = tester.getRect(
+      find
+          .ancestor(
+            of: find.byTooltip('Settled'),
+            matching: find.byType(LiquidGlass),
+          )
+          .first,
+    );
+    final title = tester.getRect(find.text('Persons'));
+    expect(title.center.dy, closeTo(capsule.center.dy, 4));
     final tabSwitch = tester.getRect(find.byType(GlassTabSwitch));
-    expect(tabSwitch.top - ball.bottom, inInclusiveRange(0, 14));
+    expect(tabSwitch.top - capsule.bottom, inInclusiveRange(0, 14));
     // The pages start at the top of the screen, under the bar and switch.
     expect(tester.getTopLeft(find.byType(TabBarView)).dy, 0);
     // Largest balance first.
@@ -256,6 +264,10 @@ void main() {
     );
     await settle();
     expect(tester.getRect(firstCard).top, lessThan(tabSwitch.bottom));
+    expect(
+      tester.getRect(find.text('Persons')).center.dy,
+      closeTo(capsule.center.dy, 4),
+    );
 
     await tester.tap(find.text('Group'));
     await settle();

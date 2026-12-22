@@ -147,11 +147,17 @@ class ThemePickerSheet extends ConsumerWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            tr(
-                              'Ice is always dark, with the tab bar showing '
-                              'icons only. Your light/dark choice is kept for the '
-                              'other themes.',
-                            ),
+                            current.isIce
+                                ? tr(
+                                    'Ice is always dark, with the tab bar '
+                                    'showing icons only. Your light/dark '
+                                    'choice is kept for the other themes.',
+                                  )
+                                : tr(
+                                    'Glass sits on black, with the tab bar '
+                                    'showing icons only. Your light/dark '
+                                    'choice is kept for the other themes.',
+                                  ),
                             style: theme.textTheme.bodySmall?.copyWith(
                               color: theme.colorScheme.onSurfaceVariant,
                             ),
@@ -339,7 +345,7 @@ class _PresetTile extends StatelessWidget {
                 _Swatch(
                   palette: palette,
                   shape: style.shape,
-                  backdrop: choice.iceBackdrop,
+                  backdrop: choice.glassPage,
                   motifs: choice.pack?.motifs ?? const [],
                 ),
                 const SizedBox(width: 14),
@@ -520,6 +526,7 @@ class _GlassSection extends ConsumerWidget {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
     final feel = ref.watch(glassFeelProvider);
+    final ice = AppSurface.of(context).isIce;
 
     void save(GlassFeel f) {
       ref.read(dbProvider).setGlassStyle(f.storageName);
@@ -528,8 +535,8 @@ class _GlassSection extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Tr(
-          'Ice type',
+        Text(
+          ice ? tr('Ice type') : tr('Glass type'),
           style: theme.textTheme.titleSmall?.copyWith(
             fontWeight: FontWeight.w700,
           ),
@@ -556,8 +563,8 @@ class _GlassSection extends ConsumerWidget {
         Row(
           children: [
             Expanded(
-              child: Tr(
-                'Frost',
+              child: Text(
+                ice ? tr('Frost') : tr('Glassiness'),
                 style: theme.textTheme.titleSmall?.copyWith(
                   fontWeight: FontWeight.w700,
                 ),
@@ -581,9 +588,17 @@ class _GlassSection extends ConsumerWidget {
         const SizedBox(height: 6),
         _GlassinessSlider(feel: feel, onSave: save),
         const SizedBox(height: 2),
-        Tr(
-          'Less frost shows more of what\'s beneath the ice; more is calmer '
-          'and easier to read over busy lists.',
+        Text(
+          ice
+              ? tr(
+                  'Less frost shows more of what\'s beneath the ice; more is '
+                  'calmer and easier to read over busy lists.',
+                )
+              : tr(
+                  'Clearer glass shows more of what\'s beneath it; more '
+                  'frosted glass is calmer and easier to read over busy '
+                  'lists.',
+                ),
           style: theme.textTheme.bodySmall?.copyWith(
             color: cs.onSurfaceVariant,
           ),
@@ -652,7 +667,8 @@ class _GlassinessSliderState extends ConsumerState<_GlassinessSlider> {
             onChanged: _changed,
             onChangeEnd: _ended,
             semanticFormatterCallback: (v) =>
-                '${tr('Frost')} ${(v * 100).round()}%',
+                '${AppSurface.of(context).isIce ? tr('Frost') : tr('Glassiness')} '
+                '${(v * 100).round()}%',
           ),
         ),
         Tooltip(
@@ -681,6 +697,7 @@ class _MaterialTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final ice = AppSurface.of(context).isIce;
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
     final radius = BorderRadius.circular(18);
@@ -710,7 +727,11 @@ class _MaterialTile extends StatelessWidget {
                 children: [
                   Row(
                     children: [
-                      AppIcon(material.icon, size: 18, color: cs.secondary),
+                      AppIcon(
+                        ice ? material.iceIcon : material.icon,
+                        size: 18,
+                        color: cs.secondary,
+                      ),
                       const Spacer(),
                       AnimatedScale(
                         scale: selected ? 1 : 0,
@@ -726,7 +747,7 @@ class _MaterialTile extends StatelessWidget {
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    material.label,
+                    ice ? material.iceLabel : material.label,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.bodyMedium?.copyWith(
@@ -735,7 +756,7 @@ class _MaterialTile extends StatelessWidget {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    material.description,
+                    ice ? material.iceDescription : material.description,
                     maxLines: 3,
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.bodySmall?.copyWith(
@@ -767,7 +788,9 @@ class _GlassPreview extends StatelessWidget {
         child: Stack(
           fit: StackFit.expand,
           children: [
-            const CustomPaint(painter: _PreviewBackdrop()),
+            CustomPaint(
+              painter: _PreviewBackdrop(ice: AppSurface.of(context).isIce),
+            ),
             Center(
               child: Row(
                 mainAxisSize: MainAxisSize.min,
@@ -800,7 +823,9 @@ class _GlassPreview extends StatelessWidget {
 /// Bold stripes and dots behind the preview: detail for the lens to bend
 /// and the frost to soften.
 class _PreviewBackdrop extends CustomPainter {
-  const _PreviewBackdrop();
+  const _PreviewBackdrop({required this.ice});
+
+  final bool ice;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -808,8 +833,10 @@ class _PreviewBackdrop extends CustomPainter {
     canvas.drawRect(
       rect,
       Paint()
-        ..shader = const LinearGradient(
-          colors: [Color(0xFF0B3F63), Color(0xFF1D7F9C), Color(0xFF8FD8EE)],
+        ..shader = LinearGradient(
+          colors: ice
+              ? const [Color(0xFF0B3F63), Color(0xFF1D7F9C), Color(0xFF8FD8EE)]
+              : const [Color(0xFF3A1C71), Color(0xFFD76D77), Color(0xFFFFAF7B)],
         ).createShader(rect),
     );
     final stripe = Paint()..color = Colors.white.withValues(alpha: 0.35);
@@ -831,5 +858,5 @@ class _PreviewBackdrop extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_PreviewBackdrop old) => false;
+  bool shouldRepaint(_PreviewBackdrop old) => old.ice != ice;
 }

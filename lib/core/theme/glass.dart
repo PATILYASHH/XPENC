@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
 import 'package:flutter/rendering.dart';
@@ -12,10 +13,10 @@ import 'ice.dart';
 import 'theme_shape.dart';
 import '../../core/l10n/l10n.dart';
 
-/// The Ice theme's building blocks. Ice took over the Glass theme's place —
-/// its floating bars, lens and motion — so the code still says "glass" for a
-/// see-through surface, and `glass` is what is stored. What makes it ice is
-/// in `ice.dart`.
+/// The Glass theme's building blocks, modelled on iOS's Liquid Glass. A
+/// theme that sits on ice (Christmas 2026) is made of the same pieces on
+/// [GlassBackdrop.ice]; what makes it ice rather than glass is in
+/// `ice.dart`, and only drawn when [AppSurface.isIce].
 ///
 /// Two materials, two layers — the same split Apple draws:
 ///  * **Content** ([GlassPane]): cards and grouped lists. A thin, mostly
@@ -265,7 +266,8 @@ class GlassTone {
   );
 }
 
-/// The kind of ice the Ice theme is made of — Settings → Theme → Ice.
+/// The kind of glass the Glass theme is made of — Settings → Theme → Glass.
+/// A theme on ice offers the same two, as ice ([iceLabel]).
 ///
 /// The name is what gets stored, so **never rename a value**. Add new ones
 /// (Deep Glass is planned) at the end.
@@ -273,31 +275,50 @@ enum GlassMaterial {
   /// iOS's Liquid Glass: near-clear, lensed at the rim, lit by what's
   /// beneath it. Presses make it swell and glow under the finger.
   liquid(
-    label: 'Clear ice',
-    description: 'See-through ice that bends light and cracks where you press',
-    icon: Icons.diamond_outlined,
+    label: 'Liquid Glass',
+    description: 'Clear glass that bends and catches the light beneath it',
+    icon: Icons.water_drop_rounded,
+    iceLabel: 'Clear ice',
+    iceDescription:
+        'See-through ice that bends light and cracks where you press',
+    iceIcon: Icons.diamond_outlined,
   ),
 
   /// Classic glassmorphism: soft, evenly frosted panes behind a crisp
   /// light edge, no lens. Presses dip and settle.
   glassmorphism(
-    label: 'Frosted ice',
-    description: 'Cloudy slabs, white with frost, with an even edge',
-    icon: Icons.ac_unit_rounded,
+    label: 'Glassmorphism',
+    description: 'Soft frosted panes with a crisp, even edge',
+    icon: Icons.blur_on_rounded,
+    iceLabel: 'Frosted ice',
+    iceDescription: 'Cloudy slabs, white with frost, with an even edge',
+    iceIcon: Icons.ac_unit_rounded,
   );
 
   const GlassMaterial({
     required String label,
     required String description,
     required this.icon,
+    required String iceLabel,
+    required String iceDescription,
+    required this.iceIcon,
   }) : _label = label,
-       _description = description;
+       _description = description,
+       _iceLabel = iceLabel,
+       _iceDescription = iceDescription;
 
   final String _label;
   final String _description;
+  final String _iceLabel;
+  final String _iceDescription;
   String get label => tr(_label);
   String get description => tr(_description);
   final IconData icon;
+
+  /// The same material, named as ice.
+  String get iceLabel => tr(_iceLabel);
+  String get iceDescription => tr(_iceDescription);
+  final IconData iceIcon;
 
   static GlassMaterial? byName(String name) {
     for (final m in values) {
@@ -435,9 +456,14 @@ extension GlassToneTuning on GlassTone {
     );
     return GlassTone(
       brightness: brightness,
-      // Ice clouds over, but stays dark enough to read amounts on.
-      frostHigh: Color.alphaBlend(veil(0.04, 0.09), frostHigh),
-      frostLow: Color.alphaBlend(veil(0.02, 0.06), frostLow),
+      // Ice clouds over, but stays dark enough to read amounts on; glass is
+      // the veil itself.
+      frostHigh: identical(this, GlassTone.ice)
+          ? Color.alphaBlend(veil(0.04, 0.09), frostHigh)
+          : veil(0.1, 0.22),
+      frostLow: identical(this, GlassTone.ice)
+          ? Color.alphaBlend(veil(0.02, 0.06), frostLow)
+          : veil(0.05, 0.14),
       controlFrost: veil(0.09, 0.2),
       selected: veil(0.14, 0.26),
       sheetFrost: _alpha(sheetFrost, t, floor: 0.8, ceiling: 0.95),
@@ -680,6 +706,10 @@ class AppSurface extends ThemeExtension<AppSurface> {
 
   bool get isGlass => style == SurfaceStyle.glass;
 
+  /// Ice rather than Glass: the frozen-lake page an imported theme can sit
+  /// on (`"base": "ice"`, Christmas 2026). Glass is never ice.
+  bool get isIce => backdrop == GlassBackdrop.ice;
+
   /// Glassmorphism rather than Liquid Glass: no lens, an even edge.
   bool get isMorphism => feel.material == GlassMaterial.glassmorphism;
 
@@ -879,7 +909,9 @@ class GlassPane extends StatelessWidget {
     final tone = surface.tone;
 
     // Marks in the ice go over its colour and under what it holds.
-    final held = IceSlab(frost: surface.feel.intensity, child: child);
+    final held = surface.isIce
+        ? IceSlab(frost: surface.feel.intensity, child: child)
+        : child;
     Widget pane = DecoratedBox(
       decoration: BoxDecoration(
         color: frost,
@@ -909,6 +941,7 @@ class GlassPane extends StatelessWidget {
         continuous: true,
         topLit: !surface.isMorphism,
         uniform: surface.isMorphism,
+        ice: surface.isIce,
       ),
       child: pane,
     );
@@ -1067,6 +1100,7 @@ class GlassIconTile extends StatelessWidget {
             strength: 0.22,
             continuous: true,
             topLit: true,
+            ice: AppSurface.of(context).isIce,
           ),
           child: DecoratedBox(
             decoration: BoxDecoration(
@@ -1202,6 +1236,7 @@ class LiquidGlass extends StatelessWidget {
         strength: (tint == null ? 1 : 0.7) * tone.rimStrength,
         continuous: continuous,
         uniform: morphism,
+        ice: surface.isIce,
       ),
       child: body,
     );
@@ -1525,7 +1560,11 @@ class _GlassButtonState extends State<GlassButton>
           Positioned.fill(
             child: IgnorePointer(
               child: RepaintBoundary(
-                child: CustomPaint(painter: IceTouchPainter(_glow, _touch)),
+                child: CustomPaint(
+                  painter: AppSurface.of(context).isIce
+                      ? IceTouchPainter(_glow, _touch)
+                      : _TouchLightPainter(_glow, _touch),
+                ),
               ),
             ),
           ),
@@ -1581,6 +1620,43 @@ class _GlassButtonState extends State<GlassButton>
   }
 }
 
+/// The light a finger leaves in Liquid Glass: a soft white bloom centred on
+/// the touch, fading in fast and out slowly after the finger lifts.
+class _TouchLightPainter extends CustomPainter {
+  _TouchLightPainter(this.glow, this.touch)
+    : super(repaint: Listenable.merge([glow, touch]));
+
+  final Animation<double> glow;
+  final ValueListenable<Offset?> touch;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final g = Curves.easeOut.transform(glow.value);
+    if (g <= 0.001 || size.isEmpty) return;
+    final rect = Offset.zero & size;
+    final centre = touch.value ?? rect.center;
+    final radius = size.longestSide * 0.9;
+    canvas.drawRect(
+      rect,
+      Paint()
+        ..shader = ui.Gradient.radial(
+          centre,
+          radius,
+          [
+            Colors.white.withValues(alpha: 0.32 * g),
+            Colors.white.withValues(alpha: 0.08 * g),
+            Colors.white.withValues(alpha: 0),
+          ],
+          const [0, 0.45, 1],
+        ),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_TouchLightPainter old) =>
+      old.glow != glow || old.touch != touch;
+}
+
 /// The glyph inside a Glass back/close button: a small glass disc. Used by
 /// the Glass theme's `actionIconTheme`, so every AppBar's automatic
 /// back button wears it with no per-screen change.
@@ -1621,6 +1697,7 @@ class GlassRimPainter extends CustomPainter {
     this.continuous = false,
     this.topLit = false,
     this.uniform = false,
+    this.ice = false,
   });
 
   /// `null` = a capsule.
@@ -1635,8 +1712,13 @@ class GlassRimPainter extends CustomPainter {
   /// brighter top-left — rather than light caught on two corners.
   final bool uniform;
 
+  /// Ice's rim: cold light, and a second line inside a tall slab for how
+  /// thick it is. Glass catches plain white.
+  final bool ice;
+
   @override
   void paint(Canvas canvas, Size size) {
+    final light = ice ? iceLight : Colors.white;
     final rect = Offset.zero & size;
     final inner = rect.deflate(0.5);
     final Shader shader;
@@ -1645,9 +1727,9 @@ class GlassRimPainter extends CustomPainter {
         rect.topLeft,
         rect.bottomRight,
         [
-          iceLight.withValues(alpha: 0.55 * strength),
-          iceLight.withValues(alpha: 0.16 * strength),
-          iceLight.withValues(alpha: 0.3 * strength),
+          light.withValues(alpha: 0.55 * strength),
+          light.withValues(alpha: 0.16 * strength),
+          light.withValues(alpha: 0.3 * strength),
         ],
         const [0, 0.55, 1],
       );
@@ -1659,10 +1741,10 @@ class GlassRimPainter extends CustomPainter {
         rect.topCenter,
         rect.bottomCenter,
         [
-          iceLight.withValues(alpha: 0.85 * strength),
-          iceLight.withValues(alpha: 0.16 * strength),
-          iceLight.withValues(alpha: 0.08 * strength),
-          iceLight.withValues(alpha: 0.14 * strength),
+          light.withValues(alpha: 0.85 * strength),
+          light.withValues(alpha: 0.16 * strength),
+          light.withValues(alpha: 0.08 * strength),
+          light.withValues(alpha: 0.14 * strength),
         ],
         [0, lit, 1 - lit * 0.5, 1],
       );
@@ -1685,7 +1767,7 @@ class GlassRimPainter extends CustomPainter {
             0.08, // top-right
             0.22, // right again
           ])
-            iceLight.withValues(alpha: a * strength),
+            light.withValues(alpha: a * strength),
         ],
         const [0, 0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 0.875, 1],
       );
@@ -1695,7 +1777,7 @@ class GlassRimPainter extends CustomPainter {
       ..strokeWidth = 1
       ..shader = shader;
     final r = _resolve(radius, size);
-    if (topLit && size.height >= 40) {
+    if (ice && topLit && size.height >= 40) {
       // The cut edge of the slab: a second, fainter line just inside shows
       // how thick the ice is.
       canvas.drawRSuperellipse(
@@ -1707,9 +1789,9 @@ class GlassRimPainter extends CustomPainter {
             rect.topLeft,
             rect.bottomRight,
             [
-              iceLight.withValues(alpha: 0.34 * strength),
-              iceLight.withValues(alpha: 0.03 * strength),
-              iceLight.withValues(alpha: 0.16 * strength),
+              light.withValues(alpha: 0.34 * strength),
+              light.withValues(alpha: 0.03 * strength),
+              light.withValues(alpha: 0.16 * strength),
             ],
             const [0, 0.5, 1],
           ),
@@ -1728,7 +1810,8 @@ class GlassRimPainter extends CustomPainter {
       old.strength != strength ||
       old.continuous != continuous ||
       old.topLit != topLit ||
-      old.uniform != uniform;
+      old.uniform != uniform ||
+      old.ice != ice;
 }
 
 /// A soft drop shadow drawn only *outside* the pane — under translucent

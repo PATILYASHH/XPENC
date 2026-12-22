@@ -79,11 +79,11 @@ void main() {
       });
     });
 
-    test('Ice is one look: always dark whatever background or mode is '
+    test('Glass is black-only: always dark whatever background or mode is '
         'stored', () {
       const glass = ThemeChoice(ThemeStyle.glass, ThemeMode.light);
       expect(ThemeStyle.glass.supportsModes, isFalse);
-      expect(ThemeChoice.glassBackdrop, GlassBackdrop.ice);
+      expect(ThemeChoice.glassBackdrop, GlassBackdrop.black);
       for (final b in GlassBackdrop.values) {
         final c = glass.withBackdrop(b);
         expect(c.effectiveMode, ThemeMode.dark, reason: b.name);
@@ -361,7 +361,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 400));
       expect(find.text('Dark'), findsNothing);
       expect(find.text('Ocean'), findsNothing);
-      expect(find.textContaining('Ice is always dark'), findsOneWidget);
+      expect(find.textContaining('Glass sits on black'), findsOneWidget);
       await unmount(tester);
     });
 

@@ -1158,7 +1158,8 @@ class _GlassTabbedBodyState extends State<GlassTabbedBody> {
     final i = v.floor();
     final a = _offsets[i] ?? 0;
     final b = _offsets[math.min(i + 1, last)] ?? 0;
-    final pixels = math.max(0.0, a + (b - a) * (v - i));
+    final pixels =
+        largeTitleExtentOf(context) + math.max(0.0, a + (b - a) * (v - i));
     if (pixels == _reported) return;
     _reported = pixels;
     TopBarScrollNotification(pixels).dispatch(context);
@@ -1167,7 +1168,10 @@ class _GlassTabbedBodyState extends State<GlassTabbedBody> {
   @override
   Widget build(BuildContext context) {
     final mq = MediaQuery.of(context);
-    final barBottom = mq.padding.top;
+    // The bar's bottom edge: the large-title row is given back.
+    final barBottom = widget.underShellBar
+        ? math.max(0.0, mq.padding.top - largeTitleExtentOf(context))
+        : mq.padding.top;
     final switchTop = barBottom + 2;
     return Stack(
       children: [

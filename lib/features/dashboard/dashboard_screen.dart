@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -516,10 +518,14 @@ class _NetWorthCardState extends ConsumerState<_NetWorthCard>
         viewport is RenderBox &&
         viewport.attached) {
       // The bar's bottom edge: the top of the scroll view, plus — under
-      // Glass, where the page runs under the bar — the bar itself.
+      // Glass, where the page runs under the bar — the bar itself, less
+      // the large title's room that collapses away.
       final barBottom =
           viewport.localToGlobal(Offset.zero).dy +
-          MediaQuery.paddingOf(context).top;
+          math.max(
+            0.0,
+            MediaQuery.paddingOf(context).top - largeTitleExtentOf(context),
+          );
       final figureBottom = box.localToGlobal(Offset(0, box.size.height)).dy;
       under = figureBottom <= barBottom;
     }

@@ -68,7 +68,7 @@ void main() {
     expect(from.radius, 0);
   });
 
-  testWidgets('Ice: a transaction slides in from its card and back', (
+  testWidgets('a transaction zooms out of its card and back into it', (
     tester,
   ) async {
     await tester.runAsync(() async {
@@ -97,10 +97,33 @@ void main() {
     await settle(tester);
 
     final row = find.text('Blue Tokai').first;
+    final card = tester.getRect(
+      find.ancestor(of: row, matching: find.byType(ZoomSource)).first,
+    );
+
     await tester.tap(row);
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 100));
-    expect(find.byType(BarPageTransition), findsNothing);
+    final transition = find.byType(BarPageTransition);
+    for (var f = 0; f < 6 && transition.evaluate().isEmpty; f++) {
+      await tester.pump();
+    }
+    expect(transition, findsOneWidget);
+    // The window starts as the card itself.
+    final window = find.descendant(
+      of: transition,
+      matching: find.byKey(const ValueKey('zoom-window')),
+    );
+    expect(tester.getRect(window).top, closeTo(card.top, 2));
+    expect(tester.getRect(window).height, closeTo(card.height, 2));
+
+    await tester.pump(const Duration(milliseconds: 24));
+    final growing = tester.getRect(window);
+    expect(growing.height, greaterThan(card.height + 40));
+
+    // A third of the way in the page is opaque and covers it exactly; the
+    // window stops being drawn (it was an offscreen pass every frame).
+    await tester.pump(const Duration(milliseconds: 120));
+    expect(window, findsNothing);
+
     await tester.pump(const Duration(milliseconds: 600));
     await settle(tester);
     expect(find.byType(TransactionDetailScreen), findsOneWidget);

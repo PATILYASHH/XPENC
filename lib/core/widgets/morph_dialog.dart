@@ -308,6 +308,7 @@ class _MorphDialogFrame extends StatelessWidget {
         foregroundPainter: GlassRimPainter(
           corners,
           strength: 0.85 * AppSurface.of(context).tone.rimStrength,
+          ice: AppSurface.of(context).isIce,
         ),
         child: pane,
       );
