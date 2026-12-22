@@ -12856,6 +12856,16 @@ class $SettingsTable extends Settings
         ),
         defaultValue: const Constant(true),
       );
+  @override
+  late final GeneratedColumnWithTypeConverter<ModesViewMode, String>
+  modesViewMode = GeneratedColumn<String>(
+    'modes_view_mode',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('cards'),
+  ).withConverter<ModesViewMode>($SettingsTable.$convertermodesViewMode);
   static const VerificationMeta _quickAddAccountIdMeta = const VerificationMeta(
     'quickAddAccountId',
   );
@@ -13500,6 +13510,7 @@ class $SettingsTable extends Settings
     expenseReminderMinute,
     notificationQuickAddEnabled,
     notificationSummaryEnabled,
+    modesViewMode,
     quickAddAccountId,
     autoBackupEnabled,
     autoBackupFrequency,
@@ -14479,6 +14490,12 @@ class $SettingsTable extends Settings
         DriftSqlType.bool,
         data['${effectivePrefix}notification_summary_enabled'],
       )!,
+      modesViewMode: $SettingsTable.$convertermodesViewMode.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}modes_view_mode'],
+        )!,
+      ),
       quickAddAccountId: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}quick_add_account_id'],
@@ -14709,6 +14726,10 @@ class $SettingsTable extends Settings
   static JsonTypeConverter2<UnlockMethod, String, String>
   $converterunlockMethod = const EnumNameConverter<UnlockMethod>(
     UnlockMethod.values,
+  );
+  static JsonTypeConverter2<ModesViewMode, String, String>
+  $convertermodesViewMode = const EnumNameConverter<ModesViewMode>(
+    ModesViewMode.values,
   );
   static JsonTypeConverter2<AutoBackupFrequency, String, String>
   $converterautoBackupFrequency = const EnumNameConverter<AutoBackupFrequency>(
@@ -14941,6 +14962,9 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
   /// categories (GitHub #256). On by default; only seen once
   /// [notificationQuickAddEnabled] is on too.
   final bool notificationSummaryEnabled;
+
+  /// How More → Trips & events lays out — see [ModesViewMode].
+  final ModesViewMode modesViewMode;
 
   /// Which account a quick-add notification reply posts to. Null falls back
   /// to the first balance-holding account (by sort order) — see
@@ -15237,6 +15261,7 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
     required this.expenseReminderMinute,
     required this.notificationQuickAddEnabled,
     required this.notificationSummaryEnabled,
+    required this.modesViewMode,
     this.quickAddAccountId,
     required this.autoBackupEnabled,
     required this.autoBackupFrequency,
@@ -15390,6 +15415,11 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
     map['notification_summary_enabled'] = Variable<bool>(
       notificationSummaryEnabled,
     );
+    {
+      map['modes_view_mode'] = Variable<String>(
+        $SettingsTable.$convertermodesViewMode.toSql(modesViewMode),
+      );
+    }
     if (!nullToAbsent || quickAddAccountId != null) {
       map['quick_add_account_id'] = Variable<int>(quickAddAccountId);
     }
@@ -15578,6 +15608,7 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
       expenseReminderMinute: Value(expenseReminderMinute),
       notificationQuickAddEnabled: Value(notificationQuickAddEnabled),
       notificationSummaryEnabled: Value(notificationSummaryEnabled),
+      modesViewMode: Value(modesViewMode),
       quickAddAccountId: quickAddAccountId == null && nullToAbsent
           ? const Value.absent()
           : Value(quickAddAccountId),
@@ -15746,6 +15777,9 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
       notificationSummaryEnabled: serializer.fromJson<bool>(
         json['notificationSummaryEnabled'],
       ),
+      modesViewMode: $SettingsTable.$convertermodesViewMode.fromJson(
+        serializer.fromJson<String>(json['modesViewMode']),
+      ),
       quickAddAccountId: serializer.fromJson<int?>(json['quickAddAccountId']),
       autoBackupEnabled: serializer.fromJson<bool>(json['autoBackupEnabled']),
       autoBackupFrequency: $SettingsTable.$converterautoBackupFrequency
@@ -15904,6 +15938,9 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
       'notificationSummaryEnabled': serializer.toJson<bool>(
         notificationSummaryEnabled,
       ),
+      'modesViewMode': serializer.toJson<String>(
+        $SettingsTable.$convertermodesViewMode.toJson(modesViewMode),
+      ),
       'quickAddAccountId': serializer.toJson<int?>(quickAddAccountId),
       'autoBackupEnabled': serializer.toJson<bool>(autoBackupEnabled),
       'autoBackupFrequency': serializer.toJson<String>(
@@ -16031,6 +16068,7 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
     int? expenseReminderMinute,
     bool? notificationQuickAddEnabled,
     bool? notificationSummaryEnabled,
+    ModesViewMode? modesViewMode,
     Value<int?> quickAddAccountId = const Value.absent(),
     bool? autoBackupEnabled,
     AutoBackupFrequency? autoBackupFrequency,
@@ -16142,6 +16180,7 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
         notificationQuickAddEnabled ?? this.notificationQuickAddEnabled,
     notificationSummaryEnabled:
         notificationSummaryEnabled ?? this.notificationSummaryEnabled,
+    modesViewMode: modesViewMode ?? this.modesViewMode,
     quickAddAccountId: quickAddAccountId.present
         ? quickAddAccountId.value
         : this.quickAddAccountId,
@@ -16332,6 +16371,9 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
       notificationSummaryEnabled: data.notificationSummaryEnabled.present
           ? data.notificationSummaryEnabled.value
           : this.notificationSummaryEnabled,
+      modesViewMode: data.modesViewMode.present
+          ? data.modesViewMode.value
+          : this.modesViewMode,
       quickAddAccountId: data.quickAddAccountId.present
           ? data.quickAddAccountId.value
           : this.quickAddAccountId,
@@ -16529,6 +16571,7 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
           ..write('expenseReminderMinute: $expenseReminderMinute, ')
           ..write('notificationQuickAddEnabled: $notificationQuickAddEnabled, ')
           ..write('notificationSummaryEnabled: $notificationSummaryEnabled, ')
+          ..write('modesViewMode: $modesViewMode, ')
           ..write('quickAddAccountId: $quickAddAccountId, ')
           ..write('autoBackupEnabled: $autoBackupEnabled, ')
           ..write('autoBackupFrequency: $autoBackupFrequency, ')
@@ -16632,6 +16675,7 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
     expenseReminderMinute,
     notificationQuickAddEnabled,
     notificationSummaryEnabled,
+    modesViewMode,
     quickAddAccountId,
     autoBackupEnabled,
     autoBackupFrequency,
@@ -16734,6 +16778,7 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
           other.notificationQuickAddEnabled ==
               this.notificationQuickAddEnabled &&
           other.notificationSummaryEnabled == this.notificationSummaryEnabled &&
+          other.modesViewMode == this.modesViewMode &&
           other.quickAddAccountId == this.quickAddAccountId &&
           other.autoBackupEnabled == this.autoBackupEnabled &&
           other.autoBackupFrequency == this.autoBackupFrequency &&
@@ -16833,6 +16878,7 @@ class SettingsCompanion extends UpdateCompanion<SettingRow> {
   final Value<int> expenseReminderMinute;
   final Value<bool> notificationQuickAddEnabled;
   final Value<bool> notificationSummaryEnabled;
+  final Value<ModesViewMode> modesViewMode;
   final Value<int?> quickAddAccountId;
   final Value<bool> autoBackupEnabled;
   final Value<AutoBackupFrequency> autoBackupFrequency;
@@ -16929,6 +16975,7 @@ class SettingsCompanion extends UpdateCompanion<SettingRow> {
     this.expenseReminderMinute = const Value.absent(),
     this.notificationQuickAddEnabled = const Value.absent(),
     this.notificationSummaryEnabled = const Value.absent(),
+    this.modesViewMode = const Value.absent(),
     this.quickAddAccountId = const Value.absent(),
     this.autoBackupEnabled = const Value.absent(),
     this.autoBackupFrequency = const Value.absent(),
@@ -17026,6 +17073,7 @@ class SettingsCompanion extends UpdateCompanion<SettingRow> {
     this.expenseReminderMinute = const Value.absent(),
     this.notificationQuickAddEnabled = const Value.absent(),
     this.notificationSummaryEnabled = const Value.absent(),
+    this.modesViewMode = const Value.absent(),
     this.quickAddAccountId = const Value.absent(),
     this.autoBackupEnabled = const Value.absent(),
     this.autoBackupFrequency = const Value.absent(),
@@ -17123,6 +17171,7 @@ class SettingsCompanion extends UpdateCompanion<SettingRow> {
     Expression<int>? expenseReminderMinute,
     Expression<bool>? notificationQuickAddEnabled,
     Expression<bool>? notificationSummaryEnabled,
+    Expression<String>? modesViewMode,
     Expression<int>? quickAddAccountId,
     Expression<bool>? autoBackupEnabled,
     Expression<String>? autoBackupFrequency,
@@ -17233,6 +17282,7 @@ class SettingsCompanion extends UpdateCompanion<SettingRow> {
         'notification_quick_add_enabled': notificationQuickAddEnabled,
       if (notificationSummaryEnabled != null)
         'notification_summary_enabled': notificationSummaryEnabled,
+      if (modesViewMode != null) 'modes_view_mode': modesViewMode,
       if (quickAddAccountId != null) 'quick_add_account_id': quickAddAccountId,
       if (autoBackupEnabled != null) 'auto_backup_enabled': autoBackupEnabled,
       if (autoBackupFrequency != null)
@@ -17349,6 +17399,7 @@ class SettingsCompanion extends UpdateCompanion<SettingRow> {
     Value<int>? expenseReminderMinute,
     Value<bool>? notificationQuickAddEnabled,
     Value<bool>? notificationSummaryEnabled,
+    Value<ModesViewMode>? modesViewMode,
     Value<int?>? quickAddAccountId,
     Value<bool>? autoBackupEnabled,
     Value<AutoBackupFrequency>? autoBackupFrequency,
@@ -17455,6 +17506,7 @@ class SettingsCompanion extends UpdateCompanion<SettingRow> {
           notificationQuickAddEnabled ?? this.notificationQuickAddEnabled,
       notificationSummaryEnabled:
           notificationSummaryEnabled ?? this.notificationSummaryEnabled,
+      modesViewMode: modesViewMode ?? this.modesViewMode,
       quickAddAccountId: quickAddAccountId ?? this.quickAddAccountId,
       autoBackupEnabled: autoBackupEnabled ?? this.autoBackupEnabled,
       autoBackupFrequency: autoBackupFrequency ?? this.autoBackupFrequency,
@@ -17686,6 +17738,11 @@ class SettingsCompanion extends UpdateCompanion<SettingRow> {
     if (notificationSummaryEnabled.present) {
       map['notification_summary_enabled'] = Variable<bool>(
         notificationSummaryEnabled.value,
+      );
+    }
+    if (modesViewMode.present) {
+      map['modes_view_mode'] = Variable<String>(
+        $SettingsTable.$convertermodesViewMode.toSql(modesViewMode.value),
       );
     }
     if (quickAddAccountId.present) {
@@ -17923,6 +17980,7 @@ class SettingsCompanion extends UpdateCompanion<SettingRow> {
           ..write('expenseReminderMinute: $expenseReminderMinute, ')
           ..write('notificationQuickAddEnabled: $notificationQuickAddEnabled, ')
           ..write('notificationSummaryEnabled: $notificationSummaryEnabled, ')
+          ..write('modesViewMode: $modesViewMode, ')
           ..write('quickAddAccountId: $quickAddAccountId, ')
           ..write('autoBackupEnabled: $autoBackupEnabled, ')
           ..write('autoBackupFrequency: $autoBackupFrequency, ')
@@ -47026,6 +47084,7 @@ typedef $$SettingsTableCreateCompanionBuilder =
       Value<int> expenseReminderMinute,
       Value<bool> notificationQuickAddEnabled,
       Value<bool> notificationSummaryEnabled,
+      Value<ModesViewMode> modesViewMode,
       Value<int?> quickAddAccountId,
       Value<bool> autoBackupEnabled,
       Value<AutoBackupFrequency> autoBackupFrequency,
@@ -47124,6 +47183,7 @@ typedef $$SettingsTableUpdateCompanionBuilder =
       Value<int> expenseReminderMinute,
       Value<bool> notificationQuickAddEnabled,
       Value<bool> notificationSummaryEnabled,
+      Value<ModesViewMode> modesViewMode,
       Value<int?> quickAddAccountId,
       Value<bool> autoBackupEnabled,
       Value<AutoBackupFrequency> autoBackupFrequency,
@@ -47445,6 +47505,12 @@ class $$SettingsTableFilterComposer
   ColumnFilters<bool> get notificationSummaryEnabled => $composableBuilder(
     column: $table.notificationSummaryEnabled,
     builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<ModesViewMode, ModesViewMode, String>
+  get modesViewMode => $composableBuilder(
+    column: $table.modesViewMode,
+    builder: (column) => ColumnWithTypeConverterFilters(column),
   );
 
   ColumnFilters<bool> get autoBackupEnabled => $composableBuilder(
@@ -47968,6 +48034,11 @@ class $$SettingsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get modesViewMode => $composableBuilder(
+    column: $table.modesViewMode,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<bool> get autoBackupEnabled => $composableBuilder(
     column: $table.autoBackupEnabled,
     builder: (column) => ColumnOrderings(column),
@@ -48455,6 +48526,12 @@ class $$SettingsTableAnnotationComposer
     builder: (column) => column,
   );
 
+  GeneratedColumnWithTypeConverter<ModesViewMode, String> get modesViewMode =>
+      $composableBuilder(
+        column: $table.modesViewMode,
+        builder: (column) => column,
+      );
+
   GeneratedColumn<bool> get autoBackupEnabled => $composableBuilder(
     column: $table.autoBackupEnabled,
     builder: (column) => column,
@@ -48793,6 +48870,7 @@ class $$SettingsTableTableManager
                 Value<int> expenseReminderMinute = const Value.absent(),
                 Value<bool> notificationQuickAddEnabled = const Value.absent(),
                 Value<bool> notificationSummaryEnabled = const Value.absent(),
+                Value<ModesViewMode> modesViewMode = const Value.absent(),
                 Value<int?> quickAddAccountId = const Value.absent(),
                 Value<bool> autoBackupEnabled = const Value.absent(),
                 Value<AutoBackupFrequency> autoBackupFrequency =
@@ -48892,6 +48970,7 @@ class $$SettingsTableTableManager
                 expenseReminderMinute: expenseReminderMinute,
                 notificationQuickAddEnabled: notificationQuickAddEnabled,
                 notificationSummaryEnabled: notificationSummaryEnabled,
+                modesViewMode: modesViewMode,
                 quickAddAccountId: quickAddAccountId,
                 autoBackupEnabled: autoBackupEnabled,
                 autoBackupFrequency: autoBackupFrequency,
@@ -48991,6 +49070,7 @@ class $$SettingsTableTableManager
                 Value<int> expenseReminderMinute = const Value.absent(),
                 Value<bool> notificationQuickAddEnabled = const Value.absent(),
                 Value<bool> notificationSummaryEnabled = const Value.absent(),
+                Value<ModesViewMode> modesViewMode = const Value.absent(),
                 Value<int?> quickAddAccountId = const Value.absent(),
                 Value<bool> autoBackupEnabled = const Value.absent(),
                 Value<AutoBackupFrequency> autoBackupFrequency =
@@ -49090,6 +49170,7 @@ class $$SettingsTableTableManager
                 expenseReminderMinute: expenseReminderMinute,
                 notificationQuickAddEnabled: notificationQuickAddEnabled,
                 notificationSummaryEnabled: notificationSummaryEnabled,
+                modesViewMode: modesViewMode,
                 quickAddAccountId: quickAddAccountId,
                 autoBackupEnabled: autoBackupEnabled,
                 autoBackupFrequency: autoBackupFrequency,

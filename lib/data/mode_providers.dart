@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/budget_cycle.dart';
+import '../core/group_split_math.dart';
 import '../core/money.dart';
 import 'database.dart';
 import 'modes_db.dart';
@@ -418,6 +419,69 @@ final tripBalancesProvider = Provider.family<Map<int, Money>, int>((
     out[e.personId] = (out[e.personId] ?? const Money.zero()) + signed;
   }
   return out;
+});
+
+/// The whole trip as the group sees it (GitHub #251): what it cost all of
+/// you together — every split bill, whoever paid, plus what I spent on my
+/// own — and each person's part of it. `null` in [members] is me.
+typedef ModeGroupView = ({
+  Money total,
+  Map<int?, TripMemberStat> members,
+  List<GroupExpenseRow> expenses,
+});
+
+final modeGroupViewProvider = Provider.family<ModeGroupView, int>((
+  ref,
+  modeId,
+) {
+  final groupId = ref.watch(modeMapProvider)[modeId]?.groupId;
+  final groupBorn =
+      ref.watch(transactionGroupIdsProvider).valueOrNull ?? const <int, int>{};
+  var solo = const Money.zero();
+  for (final t in ref.watch(modeTransactionsProvider(modeId))) {
+    if (t.type == TxType.expense && !groupBorn.containsKey(t.id)) {
+      solo += t.amount;
+    }
+  }
+  final expenses = groupId == null
+      ? const <GroupExpenseRow>[]
+      : ref.watch(groupExpensesProvider(groupId)).valueOrNull ??
+            const <GroupExpenseRow>[];
+  final shares = groupId == null
+      ? const <GroupExpenseShareRow>[]
+      : ref.watch(groupExpenseSharesProvider(groupId)).valueOrNull ??
+            const <GroupExpenseShareRow>[];
+  final known = {for (final e in expenses) e.id};
+  var total = solo;
+  for (final e in expenses) {
+    total += e.amount;
+  }
+  return (
+    total: total,
+    members: computeTripMembers(
+      expenses: [
+        for (final e in expenses) (payerId: e.payerId, amount: e.amount),
+      ],
+      shares: [
+        for (final s in shares)
+          if (known.contains(s.groupExpenseId))
+            (memberId: s.personId, amount: s.amount),
+      ],
+      mySolo: solo,
+    ),
+    expenses: expenses,
+  );
+});
+
+/// Who still owes whom on the trip, everyone against everyone, and the
+/// fewest payments that settle it — the trip group's debts.
+typedef ModeSettleView = ({Map<int?, Money> net, List<GroupDebt> plan});
+
+final modeSettleProvider = Provider.family<ModeSettleView, int>((ref, modeId) {
+  final groupId = ref.watch(modeMapProvider)[modeId]?.groupId;
+  if (groupId == null) return (net: const <int?, Money>{}, plan: const []);
+  final net = groupNetBalances(ref.watch(groupDebtsProvider(groupId)));
+  return (net: net, plan: simplifyGroupDebts(net));
 });
 
 /// Every person entry made in a mode.

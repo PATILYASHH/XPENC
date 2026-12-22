@@ -32,7 +32,9 @@ Map<int?, Money> computeGroupShares({
 
     case GroupSplitMethod.percentage:
       if (percentBasisPoints == null) {
-        throw ArgumentError(tr('Percentages are required for a percentage split.'));
+        throw ArgumentError(
+          tr('Percentages are required for a percentage split.'),
+        );
       }
       final totalBp = percentBasisPoints.values.fold(0, (a, b) => a + b);
       // ±0.5% (50 basis points) of slack for display rounding — a manual
@@ -131,7 +133,9 @@ Map<int, Money> allocateGroupDues(Iterable<PersonLedgerItem> items) {
       final owed = groups[id]!.paise;
       // Only a payment running against the group's direction settles it.
       if (owed == 0 || (owed > 0) == (remaining > 0)) continue;
-      final settled = owed.abs() < remaining.abs() ? owed.abs() : remaining.abs();
+      final settled = owed.abs() < remaining.abs()
+          ? owed.abs()
+          : remaining.abs();
       final towardZero = owed > 0 ? -settled : settled;
       groups[id] = Money.fromPaise(owed + towardZero);
       remaining -= towardZero;
@@ -234,4 +238,39 @@ List<GroupDebt> simplifyGroupDebts(Map<int?, Money> net) {
     if (debtors[d].$2 == 0) d++;
   }
   return plan;
+}
+
+/// What one person put into a trip and what their part of it was (GitHub
+/// #251): [paid] is every bill they paid, [share] what those bills cost them.
+/// `paid − share` is what they get back (`+`) or still owe (`-`), before any
+/// settling up.
+typedef TripMemberStat = ({Money paid, Money share});
+
+/// Each person's [TripMemberStat] on a trip, `null` = me — always present.
+///
+/// [expenses] are the trip group's bills (who paid, how much), [shares]
+/// everyone's part of them. [mySolo] is what I spent on the trip on my own,
+/// outside any split: mine both to pay and to bear.
+Map<int?, TripMemberStat> computeTripMembers({
+  required Iterable<({int? payerId, Money amount})> expenses,
+  required Iterable<({int? memberId, Money amount})> shares,
+  Money mySolo = const Money.zero(),
+}) {
+  final paid = <int?, int>{null: mySolo.paise};
+  final share = <int?, int>{null: mySolo.paise};
+  for (final e in expenses) {
+    paid[e.payerId] = (paid[e.payerId] ?? 0) + e.amount.paise;
+    share.putIfAbsent(e.payerId, () => 0);
+  }
+  for (final s in shares) {
+    share[s.memberId] = (share[s.memberId] ?? 0) + s.amount.paise;
+    paid.putIfAbsent(s.memberId, () => 0);
+  }
+  return {
+    for (final id in {...paid.keys, ...share.keys})
+      id: (
+        paid: Money.fromPaise(paid[id] ?? 0),
+        share: Money.fromPaise(share[id] ?? 0),
+      ),
+  };
 }

@@ -58,7 +58,9 @@ String encodeModeModules(Set<String> keys) {
   ].join(',');
 }
 
-/// A starting point for a new mode.
+/// A starting point for a new trip or event: its name, look, the modules it
+/// shows and the categories it starts with (GitHub #251). The categories
+/// are the mode's own — offered in the editor, where any can be dropped.
 class ModePreset {
   const ModePreset({
     required this.key,
@@ -69,7 +71,9 @@ class ModePreset {
     required this.colorValue,
     required this.modules,
     this.navSlots,
-  }) : _title = title, _subtitle = subtitle;
+    this.categories = const [],
+  }) : _title = title,
+       _subtitle = subtitle;
 
   final String key;
   final String _title;
@@ -82,6 +86,9 @@ class ModePreset {
   final Set<String> modules;
   final String? navSlots;
 
+  /// (English name, icon key) — the name is translated when it's offered.
+  final List<(String, String)> categories;
+
   static const trip = ModePreset(
     key: 'trip',
     title: 'Trip',
@@ -91,19 +98,125 @@ class ModePreset {
     colorValue: 0xFF0EA5E9,
     modules: {'accounts', 'transactions', 'persons', 'shopping', 'calculators'},
     navSlots: 'transactions,persons',
+    categories: [
+      ('Stay', 'hotel'),
+      ('Getting there', 'flight_takeoff'),
+      ('Local travel', 'taxi'),
+      ('Food & drinks', 'food'),
+      ('Sightseeing', 'attractions'),
+      ('Souvenirs', 'gift'),
+    ],
+  );
+
+  static const businessTrip = ModePreset(
+    key: 'business',
+    title: 'Business trip',
+    subtitle: 'Work travel, with every bill kept for the claim',
+    name: 'Business trip',
+    iconKey: 'briefcase',
+    colorValue: 0xFF475569,
+    modules: {'accounts', 'transactions', 'calendar', 'calculators', 'data'},
+    categories: [
+      ('Flights & trains', 'flight_takeoff'),
+      ('Hotel', 'hotel'),
+      ('Meals', 'lunch'),
+      ('Local travel', 'taxi'),
+      ('Client meetings', 'meeting'),
+    ],
+  );
+
+  static const wedding = ModePreset(
+    key: 'wedding',
+    title: 'Wedding',
+    subtitle: 'Venue, catering, outfits, gifts — with the family',
+    name: 'Wedding',
+    iconKey: 'heart',
+    colorValue: 0xFFE11D48,
+    modules: {
+      'accounts',
+      'transactions',
+      'persons',
+      'budgets',
+      'shopping',
+      'calendar',
+      'calculators',
+    },
+    navSlots: 'transactions,persons',
+    categories: [
+      ('Venue', 'stadium'),
+      ('Catering', 'food'),
+      ('Decor & flowers', 'florist'),
+      ('Outfits', 'clothing'),
+      ('Jewellery', 'jewelry'),
+      ('Photos & video', 'camera'),
+      ('Music', 'music'),
+      ('Gifts', 'gift'),
+    ],
+  );
+
+  static const party = ModePreset(
+    key: 'party',
+    title: 'Party',
+    subtitle: 'A birthday or a get-together, split with whoever chips in',
+    name: 'Party',
+    iconKey: 'celebration',
+    colorValue: 0xFFF59E0B,
+    modules: {'transactions', 'persons', 'shopping', 'calculators'},
+    navSlots: 'transactions,persons',
+    categories: [
+      ('Food', 'food'),
+      ('Drinks', 'bar'),
+      ('Cake', 'cake'),
+      ('Decorations', 'sparkle'),
+      ('Venue', 'house'),
+    ],
+  );
+
+  static const festival = ModePreset(
+    key: 'festival',
+    title: 'Festival',
+    subtitle: 'Diwali, Eid, Christmas — sweets, gifts, new clothes',
+    name: 'Festival',
+    iconKey: 'festival',
+    colorValue: 0xFFEA580C,
+    modules: {'accounts', 'transactions', 'persons', 'budgets', 'shopping'},
+    categories: [
+      ('Sweets & food', 'cake'),
+      ('Gifts', 'gift'),
+      ('Clothes', 'clothing'),
+      ('Decorations', 'lightbulb'),
+      ('Prayers & offerings', 'temple'),
+    ],
+  );
+
+  static const move = ModePreset(
+    key: 'move',
+    title: 'Moving home',
+    subtitle: 'Packers, deposit, furniture and fixing the new place',
+    name: 'Moving home',
+    iconKey: 'house',
+    colorValue: 0xFF16A34A,
+    modules: {'accounts', 'transactions', 'shopping', 'calendar', 'calculators'},
+    categories: [
+      ('Packers & movers', 'shipping'),
+      ('Deposit & brokerage', 'key'),
+      ('Furniture', 'furniture'),
+      ('Repairs', 'handyman'),
+      ('Cleaning', 'cleaning'),
+    ],
   );
 
   static const blank = ModePreset(
     key: 'blank',
     title: 'Blank',
-    subtitle: 'A wedding, a festival, a move — set it up your way',
+    subtitle: 'Anything else — set it up your way',
     name: '',
     iconKey: 'festival',
     colorValue: 0xFFA855F7,
     modules: {},
   );
 
-  static const all = [trip, blank];
+  static const all = [trip, businessTrip, wedding, party, festival, move, blank];
 
   static ModePreset byKey(String? key) =>
       all.where((p) => p.key == key).firstOrNull ?? blank;

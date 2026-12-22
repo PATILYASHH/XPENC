@@ -127,6 +127,47 @@ Trip
 Travel spends, split with friends, abroad or at home
 Blank
 A wedding, a festival, a move — set it up your way
+Anything else — set it up your way
+Business trip
+Work travel, with every bill kept for the claim
+Wedding
+Venue, catering, outfits, gifts — with the family
+Party
+A birthday or a get-together, split with whoever chips in
+Festival
+Diwali, Eid, Christmas — sweets, gifts, new clothes
+Moving home
+Packers, deposit, furniture and fixing the new place
+Stay
+Getting there
+Local travel
+Food & drinks
+Sightseeing
+Souvenirs
+Flights & trains
+Hotel
+Meals
+Client meetings
+Venue
+Catering
+Decor & flowers
+Outfits
+Jewellery
+Photos & video
+Music
+Gifts
+Food
+Drinks
+Cake
+Decorations
+Sweets & food
+Clothes
+Prayers & offerings
+Packers & movers
+Deposit & brokerage
+Furniture
+Repairs
+Cleaning
 Yearly Auto rules
 Where you're heading
 Running balance

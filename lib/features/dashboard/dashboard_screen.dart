@@ -41,6 +41,7 @@ import 'dashboard_layout.dart';
 import 'pinned_total.dart';
 import 'sparkline.dart';
 import '../../core/widgets/nav_bar_inset.dart';
+import '../modes/mode_cards.dart';
 import '../modes/mode_home.dart';
 import '../modes/mode_widgets.dart';
 import '../../core/l10n/l10n.dart';
@@ -73,6 +74,7 @@ class DashboardScreen extends ConsumerStatefulWidget {
     DashboardWidget.shortcuts => const _ShortcutsSection(),
     DashboardWidget.groups => const _GroupsSection(),
     DashboardWidget.shopping => const _ShoppingSection(),
+    DashboardWidget.trips => const _TripsSection(),
   };
 
   @override
@@ -3531,6 +3533,55 @@ class _ShoppingSection extends ConsumerWidget {
             );
           }(),
       ],
+    );
+  }
+}
+
+/// Trips & events (GitHub #251): the one that's ON, then the next planned
+/// ones, each as its big card. Steps aside while a past month is picked.
+class _TripsSection extends ConsumerWidget {
+  const _TripsSection();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (ref.watch(viewingPastPeriodProvider)) return const SizedBox.shrink();
+    final modes = ref.watch(modesProvider).valueOrNull;
+    if (modes == null) return const SizedBox.shrink();
+    DateTime when(ModeRow m) => m.startDate ?? m.createdAt;
+    final planned =
+        modes.where((m) => m.status == ModeStatus.planned).toList()
+          ..sort((a, b) => when(a).compareTo(when(b)));
+    final shown = [
+      ...modes.where((m) => m.status == ModeStatus.active),
+      ...planned,
+    ].take(ref.dashCount(DashboardWidget.trips) ?? 1).toList();
+    if (shown.isEmpty) {
+      return _NudgeCard(
+        icon: Icons.luggage_outlined,
+        title: tr('Plan a trip or event'),
+        subtitle: tr('A budget, the people with you, and who owes whom'),
+        route: '/more/modes',
+      );
+    }
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 24),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _SectionHeader(
+            tr('Trips & events'),
+            trailing: TextButton(
+              onPressed: () => context.push('/more/modes'),
+              child: const Tr('See all'),
+            ),
+          ),
+          for (final m in shown)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
+              child: ModeBigCard(mode: m),
+            ),
+        ],
+      ),
     );
   }
 }

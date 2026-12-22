@@ -63,6 +63,7 @@ void main() {
       expenseReminderMinute: 0,
       notificationQuickAddEnabled: false,
       notificationSummaryEnabled: true,
+      modesViewMode: ModesViewMode.cards,
       autoBackupEnabled: enabled,
       autoBackupFrequency: frequency,
       autoBackupCustomDays: customDays,

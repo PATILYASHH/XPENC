@@ -163,6 +163,11 @@ enum UnlockMethod { pin, masterPhrase, totp }
 /// row instead, still grouped the same way.
 enum MoreScreenViewMode { list, cards }
 
+/// How More → Trips & events lays out its trips (GitHub #251). `cards` is
+/// a big card per trip with its colour, dates, spend, budget and people;
+/// `list` the original one-line rows; `grid` two small cards per row.
+enum ModesViewMode { cards, list, grid }
+
 /// How the Dashboard's Accounts widget lays out (GitHub #164). `slider` is
 /// the original row of cards, swiped sideways; `oneCard` lists every
 /// account and its balance in a single card, so all of them read at a
@@ -1410,6 +1415,10 @@ class Settings extends Table {
   /// [notificationQuickAddEnabled] is on too.
   BoolColumn get notificationSummaryEnabled =>
       boolean().withDefault(const Constant(true))();
+
+  /// How More → Trips & events lays out — see [ModesViewMode].
+  TextColumn get modesViewMode =>
+      textEnum<ModesViewMode>().withDefault(const Constant('cards'))();
 
   /// Which account a quick-add notification reply posts to. Null falls back
   /// to the first balance-holding account (by sort order) — see

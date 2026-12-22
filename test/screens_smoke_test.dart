@@ -1021,7 +1021,7 @@ void main() {
   testWidgets('More hub renders every tile', (tester) async {
     await pump(tester, const MoreScreen());
     expect(tester.takeException(), isNull);
-    expect(find.text('Modes'), findsOneWidget);
+    expect(find.text('Trips & events'), findsOneWidget);
     await tester.scrollUntilVisible(find.text('Stats'), 240);
     expect(find.text('Stats'), findsOneWidget);
     // Sits below the fold at phone size — bring it into the viewport first.

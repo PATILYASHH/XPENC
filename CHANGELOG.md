@@ -9,6 +9,25 @@ Release process: see [docs/RELEASING.md](docs/RELEASING.md).
 ## [Unreleased]
 
 ### Added
+- **Trips & events** (#251), what Modes is now called (More → Trips &
+  events).
+  - **Cards, list or grid.** Each trip is a card in its own colour with its
+    dates, what you spent, its budget bar and who's on it. Pick Cards, List
+    or Grid from the top bar.
+  - **People & settle up.** In a trip with people: what it cost all of you,
+    who paid what and each person's part, and the fewest payments that
+    settle it, everyone against everyone. Tap one of your own payments to
+    record it. **Split a bill** sits on the trip's home, whoever paid.
+  - **More ways to start.** Business trip, Wedding, Party, Festival and
+    Moving home join Trip and Blank. Each brings its own categories, and you
+    can drop any of them before saving.
+  - **Day by day.** A trip's page shows a bar for each day's spending,
+    summed by week on long trips.
+  - **Export as CSV** from a trip's page: every transaction, every split
+    bill with each person's part, and each person's totals. The shared PDF
+    now also says who paid what.
+  - **A Trips & events card for the Dashboard**: the trip that's ON, or the
+    next one. Add it from Customize.
 - **A new first run**, on Android, iPhone and web. Seven animated pages: new or
   returning (returning opens Backup & Restore), how to track money, the
   theme, then country, currency and language, accounts, budgets, and
@@ -138,6 +157,9 @@ Release process: see [docs/RELEASING.md](docs/RELEASING.md).
   no longer takes over the tab bar.
 
 ### Fixed
+- A split bill a friend paid on a trip now counts in that trip's balances.
+  Before, only bills you paid did. Bills already recorded are fixed when
+  the app updates.
 - **Editing an Auto rule no longer loses its category** when the sheet
   opens before the categories have loaded, which made Save ask you to pick
   a category again.

@@ -34,6 +34,7 @@ import '../../features/categories/categories_screen.dart';
 import '../../features/categories/category_detail_screen.dart';
 import '../../features/modes/mode_detail_screen.dart';
 import '../../features/modes/mode_editor_screen.dart';
+import '../../features/modes/mode_people_screen.dart';
 import '../../features/modes/mode_summary_screen.dart';
 import '../../features/modes/modes_screen.dart';
 import '../../features/categories/category_templates_screen.dart';
@@ -900,6 +901,13 @@ final appRouter = GoRouter(
       parentNavigatorKey: _rootKey,
       builder: (_, state) =>
           ModeSummaryScreen(modeId: int.parse(state.pathParameters['id']!)),
+    ),
+
+    GoRoute(
+      path: '/mode/:id/people',
+      parentNavigatorKey: _rootKey,
+      builder: (_, state) =>
+          ModePeopleScreen(modeId: int.parse(state.pathParameters['id']!)),
     ),
 
     GoRoute(

@@ -324,6 +324,8 @@ ModeShare buildModeShare(WidgetRef ref, ModeRow mode) {
   final balances = ref.watch(tripBalancesProvider(mode.id));
   final persons = ref.watch(allPersonsByIdProvider);
   final days = modeDaysElapsed(mode, DateTime.now());
+  final group = ref.watch(modeGroupViewProvider(mode.id));
+  final hasGroup = people.isNotEmpty;
   final byCategory = summary.byCategory.entries.toList()
     ..sort((a, b) => b.value.paise.compareTo(a.value.paise));
   final byAccount = summary.byAccount.entries.toList()
@@ -331,6 +333,16 @@ ModeShare buildModeShare(WidgetRef ref, ModeRow mode) {
   return ModeShare(
     name: mode.name,
     colorValue: mode.colorValue,
+    groupTotal: hasGroup ? group.total : null,
+    members: [
+      if (hasGroup)
+        for (final MapEntry(key: id, value: s) in group.members.entries)
+          (
+            name: id == null ? tr('You') : persons[id]?.name ?? tr('Someone'),
+            paid: s.paid,
+            share: s.share,
+          ),
+    ],
     dates: modeDateRange(mode),
     spent: summary.spent,
     budget: b.budget,

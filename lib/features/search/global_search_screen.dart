@@ -143,7 +143,7 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen> {
       ..._section('persons', tr('Persons'), persons, _personTile),
       ..._section('payees', tr('Payees'), payees, _payeeTile),
       ..._section('tags', tr('Tags'), tags, _tagTile),
-      ..._section('modes', tr('Modes'), modes, _modeTile),
+      ..._section('modes', tr('Trips & events'), modes, _modeTile),
       ..._section('lists', tr('Shopping List'), lists, _listTile),
       ..._section(
         'transactions',

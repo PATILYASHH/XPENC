@@ -679,10 +679,19 @@ class ModeShare {
     required this.people,
     required this.plannedCosts,
     required this.lines,
+    this.groupTotal,
+    this.members = const [],
   });
 
   final String name;
   final int colorValue;
+
+  /// What the trip cost everyone together — every split bill, whoever
+  /// paid, plus your own spends. Null without people on the trip.
+  final Money? groupTotal;
+
+  /// Who paid what and whose part was what, you first (GitHub #251).
+  final List<({String name, Money paid, Money share})> members;
 
   /// "12–18 Oct", or null when it never had dates.
   final String? dates;

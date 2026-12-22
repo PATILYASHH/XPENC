@@ -109,6 +109,10 @@ class _ModeEditorScreenState extends ConsumerState<ModeEditorScreen> {
       _slotRight = slots[1];
     }
     if (_isNew) {
+      if (preset.name.isNotEmpty) _name.text = tr(preset.name);
+      for (final (name, icon) in preset.categories) {
+        _newCategories.add((name: tr(name), iconKey: icon));
+      }
       _loaded = true;
     } else {
       WidgetsBinding.instance.addPostFrameCallback((_) => _load());
@@ -737,7 +741,7 @@ class _ModeEditorScreenState extends ConsumerState<ModeEditorScreen> {
 
     return Scaffold(
       appBar: AppTopBar(
-        title: Text(_isNew ? tr('New mode') : tr('Edit mode')),
+        title: Text(_isNew ? tr('New trip or event') : tr('Edit mode')),
         actions: [
           TextButton(
             onPressed: _saving ? null : _save,

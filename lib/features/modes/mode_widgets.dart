@@ -127,7 +127,9 @@ Future<void> startModeWithConfirm(
       builder: (context) => AlertDialog(
         title: Text(tr('Start {0}?', [mode.name])),
         content: Text(
-          tr('{0} is ON. Only one mode runs at a time, so it ends.', [active.name]),
+          tr('{0} is ON. Only one mode runs at a time, so it ends.', [
+            active.name,
+          ]),
         ),
         actions: [
           TextButton(
@@ -304,7 +306,9 @@ Future<void> showModeOrbSheet(BuildContext context, ModeRow mode) async {
             leading: AppIcon(
               fullApp ? Icons.filter_center_focus_rounded : Icons.apps_rounded,
             ),
-            title: Text(fullApp ? tr('Back to {0}', [mode.name]) : tr('Full app')),
+            title: Text(
+              fullApp ? tr('Back to {0}', [mode.name]) : tr('Full app'),
+            ),
             subtitle: Text(
               fullApp
                   ? tr('Show only the mode again')
@@ -405,10 +409,22 @@ class ModeSpendCard extends StatelessWidget {
               const SizedBox(height: 8),
               Text(
                 over
-                    ? tr('Over the {0} budget by '
-                          '{1}', [MoneyFormat.symbol(budget), MoneyFormat.symbol(summary.spent - budget)])
-                    : tr('{0} left of '
-                          '{1}', [MoneyFormat.symbol(budget - summary.spent), MoneyFormat.symbol(budget)]),
+                    ? tr(
+                        'Over the {0} budget by '
+                        '{1}',
+                        [
+                          MoneyFormat.symbol(budget),
+                          MoneyFormat.symbol(summary.spent - budget),
+                        ],
+                      )
+                    : tr(
+                        '{0} left of '
+                        '{1}',
+                        [
+                          MoneyFormat.symbol(budget - summary.spent),
+                          MoneyFormat.symbol(budget),
+                        ],
+                      ),
                 style: theme.textTheme.bodyMedium?.copyWith(
                   color: over ? AppColors.expense : cs.onSurfaceVariant,
                   fontWeight: over ? FontWeight.w600 : null,
@@ -935,8 +951,12 @@ class ModeLimitsCard extends ConsumerWidget {
                   ),
                   trailing: Text(
                     over
-                        ? tr('{0} over', [MoneyFormat.compact(l.spent - l.limit)])
-                        : tr('{0} left', [MoneyFormat.compact(l.limit - l.spent)]),
+                        ? tr('{0} over', [
+                            MoneyFormat.compact(l.spent - l.limit),
+                          ])
+                        : tr('{0} left', [
+                            MoneyFormat.compact(l.limit - l.spent),
+                          ]),
                     style: theme.textTheme.titleSmall?.copyWith(
                       fontWeight: FontWeight.w600,
                       color: over ? AppColors.expense : null,
@@ -994,7 +1014,9 @@ class ModeAccountsCard extends ConsumerWidget {
               subtitle: Text(
                 e.value.allocation == null
                     ? tr('Real balance')
-                    : tr('Of {0} for the trip', [MoneyFormat.symbol(e.value.allocation!)]),
+                    : tr('Of {0} for the trip', [
+                        MoneyFormat.symbol(e.value.allocation!),
+                      ]),
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: cs.onSurfaceVariant,
                 ),
@@ -1003,6 +1025,146 @@ class ModeAccountsCard extends ConsumerWidget {
             ),
           ],
         ],
+      ),
+    );
+  }
+}
+
+/// What a mode spent on each day, as bars (GitHub #251): one bar a day from
+/// its first spend to its last, the tallest the biggest day. Past five weeks
+/// the days are summed by week so the bars stay readable. Hold a bar for its
+/// day and amount.
+class ModeDailyBars extends StatelessWidget {
+  const ModeDailyBars({required this.txs, required this.color, super.key});
+
+  /// The mode's transactions; only expenses count.
+  final List<TransactionRow> txs;
+  final Color color;
+
+  /// Day (or week start) → spent, oldest first, gaps filled with zero.
+  static List<(DateTime, Money)> buckets(List<TransactionRow> txs) {
+    final byDay = <DateTime, int>{};
+    for (final t in txs) {
+      if (t.type != TxType.expense) continue;
+      final d = DateTime(t.date.year, t.date.month, t.date.day);
+      byDay[d] = (byDay[d] ?? 0) + t.amount.paise;
+    }
+    if (byDay.isEmpty) return const [];
+    final days = byDay.keys.toList()..sort();
+    final first = days.first;
+    final span = days.last.difference(first).inDays + 1;
+    final step = span > 35 ? 7 : 1;
+    final out = <(DateTime, Money)>[];
+    for (var i = 0; i < span; i += step) {
+      var sum = 0;
+      for (var k = i; k < i + step && k < span; k++) {
+        sum += byDay[DateTime(first.year, first.month, first.day + k)] ?? 0;
+      }
+      out.add((
+        DateTime(first.year, first.month, first.day + i),
+        Money.fromPaise(sum),
+      ));
+    }
+    return out;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final data = buckets(txs);
+    if (data.length < 2) return const SizedBox.shrink();
+    final weekly =
+        data.length > 1 && data[1].$1.difference(data[0].$1).inDays == 7;
+    var max = 1;
+    var peak = data.first;
+    for (final d in data) {
+      if (d.$2.paise > max) {
+        max = d.$2.paise;
+        peak = d;
+      }
+    }
+    final day = DateFormat('d MMM');
+    return AppCard(
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              weekly
+                  ? tr('Biggest week {0}: {1}', [
+                      day.format(peak.$1),
+                      MoneyFormat.symbol(peak.$2),
+                    ])
+                  : tr('Biggest day {0}: {1}', [
+                      day.format(peak.$1),
+                      MoneyFormat.symbol(peak.$2),
+                    ]),
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: cs.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 12),
+            SizedBox(
+              height: 96,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  for (final (d, m) in data)
+                    Expanded(
+                      child: Tooltip(
+                        message: '${day.format(d)} · ${MoneyFormat.symbol(m)}',
+                        child: Padding(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: data.length > 20 ? 1 : 3,
+                          ),
+                          child: Align(
+                            alignment: Alignment.bottomCenter,
+                            child: FractionallySizedBox(
+                              heightFactor: m.isZero
+                                  ? 0.02
+                                  : (m.paise / max).clamp(0.04, 1.0),
+                              child: DecoratedBox(
+                                decoration: BoxDecoration(
+                                  color: d == peak.$1
+                                      ? color
+                                      : color.withValues(alpha: 0.45),
+                                  borderRadius: const BorderRadius.vertical(
+                                    top: Radius.circular(4),
+                                  ),
+                                ),
+                                child: const SizedBox(width: double.infinity),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 6),
+            Row(
+              children: [
+                Text(
+                  day.format(data.first.$1),
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: cs.onSurfaceVariant,
+                  ),
+                ),
+                const Spacer(),
+                Text(
+                  day.format(data.last.$1),
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: cs.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }

@@ -8,6 +8,8 @@ import '../../core/widgets/nav_bar_inset.dart';
 import '../../data/database.dart';
 import '../../data/mode_providers.dart';
 import '../../data/tables.dart';
+import '../../data/providers.dart';
+import 'mode_cards.dart';
 import 'mode_detail_screen.dart';
 import 'mode_modules.dart';
 import 'mode_widgets.dart';
@@ -25,21 +27,21 @@ class ModesScreen extends ConsumerWidget {
     final modes = modesAsync.valueOrNull ?? const <ModeRow>[];
     final sections = [
       (
-        'ON',
+        tr('ON'),
         [
           for (final m in modes)
             if (m.status == ModeStatus.active) m,
         ],
       ),
       (
-        'PLANNED',
+        tr('PLANNED'),
         [
           for (final m in modes)
             if (m.status == ModeStatus.planned) m,
         ],
       ),
       (
-        'ENDED',
+        tr('ENDED'),
         [
           for (final m in modes)
             if (m.status == ModeStatus.ended) m,
@@ -47,13 +49,57 @@ class ModesScreen extends ConsumerWidget {
       ),
     ];
 
+    final view = ref.watch(modesViewModeProvider);
+    Widget layout(List<ModeRow> list) => switch (view) {
+      ModesViewMode.grid => GridView.count(
+        crossAxisCount: 2,
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        mainAxisSpacing: 10,
+        crossAxisSpacing: 10,
+        childAspectRatio: 1.25,
+        children: [for (final m in list) ModeGridCard(mode: m)],
+      ),
+      ModesViewMode.cards => Column(
+        children: [
+          for (final m in list)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: ModeBigCard(mode: m),
+            ),
+        ],
+      ),
+      ModesViewMode.list => Column(
+        children: [
+          for (final m in list)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: _ModeCard(mode: m),
+            ),
+        ],
+      ),
+    };
+
     return Scaffold(
       appBar: AppTopBar(
-        title: const Tr('Modes'),
+        title: const Tr('Trips & events'),
         actions: [
+          PopupMenuButton<ModesViewMode>(
+            tooltip: tr('View'),
+            icon: AppIcon(_viewIcon(view)),
+            onSelected: (v) => ref.read(dbProvider).setModesViewMode(v),
+            itemBuilder: (_) => [
+              for (final v in ModesViewMode.values)
+                CheckedPopupMenuItem(
+                  value: v,
+                  checked: v == view,
+                  child: Text(_viewLabel(v)),
+                ),
+            ],
+          ),
           IconButton(
             icon: const AppIcon(Icons.add_rounded),
-            tooltip: tr('New mode'),
+            tooltip: tr('New trip or event'),
             onPressed: () => showNewModeSheet(context),
           ),
         ],
@@ -72,22 +118,30 @@ class ModesScreen extends ConsumerWidget {
                 for (final (title, list) in sections)
                   if (list.isNotEmpty) ...[
                     modeSectionLabel(theme, title),
-                    for (final m in list)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 10),
-                        child: _ModeCard(mode: m),
-                      ),
+                    layout(list),
                   ],
                 const SizedBox(height: 12),
                 FilledButton.tonalIcon(
                   onPressed: () => showNewModeSheet(context),
                   icon: const AppIcon(Icons.add_rounded),
-                  label: const Tr('New mode'),
+                  label: const Tr('New trip or event'),
                 ),
               ],
             ),
     );
   }
+
+  static IconData _viewIcon(ModesViewMode v) => switch (v) {
+    ModesViewMode.cards => Icons.view_agenda_outlined,
+    ModesViewMode.list => Icons.view_list_outlined,
+    ModesViewMode.grid => Icons.grid_view_outlined,
+  };
+
+  static String _viewLabel(ModesViewMode v) => switch (v) {
+    ModesViewMode.cards => tr('Cards'),
+    ModesViewMode.list => tr('List'),
+    ModesViewMode.grid => tr('Grid'),
+  };
 }
 
 class _Intro extends StatelessWidget {
@@ -172,21 +226,21 @@ class _ModeCard extends ConsumerWidget {
   }
 }
 
-/// "Start from Trip or Blank", then the editor.
+/// "Start from a Trip, a Wedding, a Party… or Blank", then the editor.
 Future<void> showNewModeSheet(BuildContext context) async {
   final preset = await showAppSheet<ModePreset>(
     context: context,
     showDragHandle: true,
+    isScrollControlled: true,
     builder: (context) => SafeArea(
       top: false,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+      child: ListView(
+        shrinkWrap: true,
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
             child: Tr(
-              'New mode',
+              'New trip or event',
               style: Theme.of(context).textTheme.titleLarge,
             ),
           ),

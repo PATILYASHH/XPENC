@@ -1782,6 +1782,12 @@ final lockScreenStyleProvider = Provider<LockScreenStyle>((ref) {
       LockScreenStyle.classic;
 });
 
+/// How More → Trips & events lays out — see [ModesViewMode].
+final modesViewModeProvider = Provider<ModesViewMode>((ref) {
+  return ref.watch(settingsProvider).valueOrNull?.modesViewMode ??
+      ModesViewMode.cards;
+});
+
 /// How the More hub lays out its items — see [MoreScreenViewMode].
 final moreScreenViewModeProvider = Provider<MoreScreenViewMode>((ref) {
   return ref.watch(settingsProvider).valueOrNull?.moreScreenViewMode ??

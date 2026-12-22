@@ -340,7 +340,7 @@ void main() {
       expect(find.text('Payees'), findsNothing);
       // Persons is a tab on the bar already.
       expect(find.text('Persons'), findsNothing);
-      expect(find.text('Modes'), findsOneWidget);
+      expect(find.text('Trips & events'), findsOneWidget);
       expect(find.text('Settings'), findsOneWidget);
       expect(tester.takeException(), isNull);
       await unmount(tester);

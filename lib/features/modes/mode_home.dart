@@ -55,8 +55,10 @@ class ModeHome extends ConsumerWidget {
                   ModeAccountsCard(balances: accounts),
                 ],
                 if (people.isNotEmpty) ...[
-                  modeSectionLabel(theme, 'PEOPLE'),
+                  modeSectionLabel(theme, tr('PEOPLE')),
                   _PeopleCard(mode: mode, people: people),
+                  const SizedBox(height: 10),
+                  _PeopleActions(mode: mode),
                 ],
                 if (planned.isNotEmpty) ...[
                   modeSectionLabel(theme, 'PLANNED'),
@@ -109,7 +111,9 @@ class _TodayRow extends ConsumerWidget {
       children: [
         Expanded(
           child: _Stat(
-            label: daily == null ? tr('Today') : tr('Today of {0}', [_s(daily)]),
+            label: daily == null
+                ? tr('Today')
+                : tr('Today of {0}', [_s(daily)]),
             value: _s(b.today),
             warn: overToday,
           ),
@@ -214,11 +218,7 @@ class _WhereItWent extends ConsumerWidget {
           child: Column(
             children: [
               for (final (i, e) in byCategory.take(5).indexed) ...[
-                if (i > 0)
-                  Divider(
-                    height: 1,
-                    indent: 60,
-                  ),
+                if (i > 0) Divider(height: 1, indent: 60),
                 ModeShareRow(
                   iconKey: categories[e.key]?.iconKey ?? 'other',
                   colorValue:
@@ -301,4 +301,32 @@ class _PeopleCard extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// Split a bill with the trip's people, or see who paid what and settle up.
+class _PeopleActions extends StatelessWidget {
+  const _PeopleActions({required this.mode});
+
+  final ModeRow mode;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    children: [
+      Expanded(
+        child: FilledButton.tonalIcon(
+          onPressed: () => context.push('/group/${mode.groupId}/add-expense'),
+          icon: const AppIcon(Icons.call_split_rounded),
+          label: const Tr('Split a bill'),
+        ),
+      ),
+      const SizedBox(width: 10),
+      Expanded(
+        child: FilledButton.tonalIcon(
+          onPressed: () => context.push('/mode/${mode.id}/people'),
+          icon: const AppIcon(Icons.handshake_outlined),
+          label: const Tr('Settle up'),
+        ),
+      ),
+    ],
+  );
 }

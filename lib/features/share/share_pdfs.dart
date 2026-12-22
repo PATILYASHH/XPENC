@@ -522,6 +522,7 @@ Future<Uint8List> buildModeSummaryPdf(ModeShare s) async {
         kit.tiles([
           PdfTile('Spent', m(s.spent), color: PdfKit.expense),
           PdfTile('Per day', m(s.perDay)),
+          if (s.groupTotal != null) PdfTile('All of you', m(s.groupTotal!)),
           if (budget != null)
             PdfTile(
               over ? 'Over budget' : 'Under budget',
@@ -558,6 +559,24 @@ Future<Uint8List> buildModeSummaryPdf(ModeShare s) async {
             rows: [
               for (final a in s.accounts)
                 [PdfCell(a.name), PdfCell(m(a.amount), strong: true)],
+            ],
+          ),
+        ],
+        if (s.members.length > 1) ...[
+          kit.section('Who paid what', trailing: 'Split bills'),
+          kit.table(
+            columns: const [
+              PdfColumn('Person', flex: 3),
+              PdfColumn('Paid', flex: 1.6, numeric: true),
+              PdfColumn('Their part', flex: 1.6, numeric: true),
+            ],
+            rows: [
+              for (final x in s.members)
+                [
+                  PdfCell(x.name),
+                  PdfCell(m(x.paid), strong: true),
+                  PdfCell(m(x.share)),
+                ],
             ],
           ),
         ],

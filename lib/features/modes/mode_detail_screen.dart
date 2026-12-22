@@ -12,6 +12,7 @@ import '../../data/mode_providers.dart';
 import '../../data/modes_db.dart';
 import '../../data/providers.dart';
 import '../../data/tables.dart';
+import 'mode_export.dart';
 import 'mode_widgets.dart';
 import '../../core/l10n/l10n.dart';
 
@@ -63,10 +64,14 @@ class ModeDetailScreen extends ConsumerWidget {
           PopupMenuButton<String>(
             onSelected: (v) {
               if (v == 'summary') context.push('/mode/${mode.id}/summary');
+              if (v == 'people') context.push('/mode/${mode.id}/people');
+              if (v == 'csv') exportModeCsv(context, ref, mode);
               if (v == 'delete') _delete(context, ref, mode);
             },
             itemBuilder: (_) => const [
               PopupMenuItem(value: 'summary', child: Tr('Summary & share')),
+              PopupMenuItem(value: 'people', child: Tr('People & settle up')),
+              PopupMenuItem(value: 'csv', child: Tr('Export as CSV')),
               PopupMenuItem(value: 'delete', child: Tr('Delete mode')),
             ],
           ),
@@ -82,6 +87,10 @@ class ModeDetailScreen extends ConsumerWidget {
             summary: summary,
             currencyNote: mode.currencyCode,
           ),
+          if (ModeDailyBars.buckets(txs).length > 1) ...[
+            modeSectionLabel(theme, tr('DAY BY DAY')),
+            ModeDailyBars(txs: txs, color: Color(mode.colorValue)),
+          ],
           if (byCategory.isNotEmpty) ...[
             modeSectionLabel(theme, tr('BY CATEGORY')),
             AppCard(
@@ -133,19 +142,25 @@ class ModeDetailScreen extends ConsumerWidget {
             ),
           ],
           if (group != null) ...[
-            modeSectionLabel(theme, 'GROUP'),
+            modeSectionLabel(theme, tr('PEOPLE')),
             AppCard(
               margin: EdgeInsets.zero,
               clipBehavior: Clip.antiAlias,
               child: AppListTile(
                 leading: const AppIcon(Icons.groups_outlined),
-                title: Text(group.name),
-                subtitle: const Tr('Its expenses join this mode'),
+                title: const Tr('People & settle up'),
+                subtitle: Text(
+                  tr('The trip cost all of you {0}', [
+                    MoneyFormat.symbol(
+                      ref.watch(modeGroupViewProvider(mode.id)).total,
+                    ),
+                  ]),
+                ),
                 trailing: MoneyText(
                   ref.watch(groupBalanceProvider(group.id)),
                   signed: true,
                 ),
-                onTap: () => context.push('/group/${group.id}'),
+                onTap: () => context.push('/mode/${mode.id}/people'),
               ),
             ),
           ],

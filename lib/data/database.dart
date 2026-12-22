@@ -293,7 +293,7 @@ class AppDatabase extends _$AppDatabase {
       );
 
   @override
-  int get schemaVersion => 114;
+  int get schemaVersion => 115;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -1038,6 +1038,24 @@ class AppDatabase extends _$AppDatabase {
           m,
           settings,
           settings.notificationSummaryEnabled,
+        );
+      }
+      if (from < 115) {
+        // Trips & events (GitHub #251): the layout of the list, and the
+        // "I owe them" entry of a bill a friend paid on a trip now joins
+        // the trip like every other share did.
+        await _addColumnIfMissing(m, settings, settings.modesViewMode);
+        await customStatement(
+          'UPDATE person_entries SET mode_id = ('
+          'SELECT m.id FROM modes m '
+          'JOIN group_expenses ge ON ge.group_id = m.group_id '
+          'JOIN group_expense_shares s ON s.group_expense_id = ge.id '
+          'WHERE s.person_entry_id = person_entries.id LIMIT 1) '
+          'WHERE mode_id IS NULL AND id IN ('
+          'SELECT s.person_entry_id FROM group_expense_shares s '
+          'JOIN group_expenses ge ON ge.id = s.group_expense_id '
+          'JOIN modes m ON m.group_id = ge.group_id '
+          'WHERE s.person_entry_id IS NOT NULL)',
         );
       }
     },
@@ -6064,6 +6082,7 @@ class AppDatabase extends _$AppDatabase {
             amount: share,
             date: date,
             note: note,
+            modeId: modeId,
           );
         }
         // else: memberId == payerId (their own share, their money, not
@@ -7606,6 +7625,9 @@ class AppDatabase extends _$AppDatabase {
   Future<void> setMoreScreenViewMode(MoreScreenViewMode mode) => update(
     settings,
   ).write(SettingsCompanion(moreScreenViewMode: Value(mode)));
+
+  Future<void> setModesViewMode(ModesViewMode mode) =>
+      update(settings).write(SettingsCompanion(modesViewMode: Value(mode)));
 
   /// Turning Ready to Assign on is meant to be the only step — GitHub #100
   /// asked that every account join the shared pool at once rather than

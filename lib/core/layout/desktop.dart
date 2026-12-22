@@ -416,7 +416,7 @@ List<_Section> _sections(WidgetRef ref) {
         ),
       _Destination(
         Icons.luggage_outlined,
-        tr('Modes'),
+        tr('Trips & events'),
         '/more/modes',
         also: ['/mode/'],
       ),

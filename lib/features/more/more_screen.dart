@@ -157,13 +157,13 @@ class MoreScreen extends ConsumerWidget {
         ),
         _Item(
           Icons.luggage_outlined,
-          tr('Modes'),
+          tr('Trips & events'),
           route: '/more/modes',
           subtitle: active != null
               ? tr('{0} is ON', [active.name])
               : modeCount == 0
               ? tr('Trips and events, each in focus')
-              : plural(modeCount, '1 mode', '{0} modes'),
+              : plural(modeCount, '1 trip or event', '{0} trips and events'),
         ),
       ]),
       _Group(tr('Insights'), [
