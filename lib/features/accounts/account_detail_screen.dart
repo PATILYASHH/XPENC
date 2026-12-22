@@ -439,16 +439,32 @@ class _HeaderCard extends ConsumerWidget {
       ? MoneyFormat.symbol(m)
       : MoneyFormat.symbolIn(m, currency!);
 
+  /// Whether the starting balance can be changed here (GitHub #261). A
+  /// loan's is its principal, set on the loan itself; a goal has its own.
+  bool get _canChangeStart =>
+      account.type != AccountType.loan && account.type != AccountType.goal;
+
   /// "My cash is really ₹75, the app says ₹100": the user types what the
   /// account actually holds and the difference is posted as one
   /// "Correction" transaction dated today (see
   /// [AppDatabase.correctAccountBalance]) — no fake spend, history left
   /// alone, and it counts against the XPENC Score's Tracking habit.
+  ///
+  /// Or, when the balance was wrong from the start — say it already held
+  /// money a person owed, later entered on Persons too (GitHub #261) — the
+  /// starting balance itself changes, and every balance since moves with
+  /// it ([AppDatabase.correctAccountOpeningBalance]). Nothing is added.
   Future<void> _correctBalance(BuildContext context, WidgetRef ref) async {
-    final label = _entersAsOwed ? tr('Actual outstanding') : tr('Actual balance');
+    var fixStart = false;
+    String label() => fixStart
+        ? (_entersAsOwed ? tr('Starting outstanding') : tr('Starting balance'))
+        : (_entersAsOwed ? tr('Actual outstanding') : tr('Actual balance'));
     final shown = _entersAsOwed
         ? account.currentBalance.abs
         : account.currentBalance;
+    final shownStart = _entersAsOwed
+        ? account.openingBalance.abs
+        : account.openingBalance;
     // Starts empty: pre-filling the shown balance would propose a
     // correction before the user typed anything (and the keypad has no
     // minus sign, so a negative balance would flip).
@@ -464,7 +480,8 @@ class _HeaderCard extends ConsumerWidget {
 
     final confirmed = await showAppDialog<bool>(
       context: context,
-      builder: (dialogContext) {
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialog) {
         final theme = Theme.of(dialogContext);
         return AlertDialog(
           title: const Tr('Correct balance'),
@@ -473,15 +490,44 @@ class _HeaderCard extends ConsumerWidget {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                if (_canChangeStart) ...[
+                  SegmentedButton<bool>(
+                    key: const Key('correctBalanceMode'),
+                    showSelectedIcon: false,
+                    segments: [
+                      ButtonSegment(value: false, label: Tr('Correction today')),
+                      ButtonSegment(
+                        value: true,
+                        label: Tr('Starting balance'),
+                      ),
+                    ],
+                    selected: {fixStart},
+                    onSelectionChanged: (s) => setDialog(() {
+                      fixStart = s.single;
+                      // A figure typed for one means nothing for the other.
+                      controller.text = '';
+                    }),
+                  ),
+                  const SizedBox(height: 16),
+                ],
                 Text(
-                  tr('XPENC shows {0}{1}. '
+                  fixStart
+                      ? tr('It started at {0}{1}. Enter what it really '
+                            'started with: every balance since moves by the '
+                            'difference, and no transaction is added. Use '
+                            'this when the starting figure was wrong.', [
+                          _fmt(shownStart),
+                          _entersAsOwed ? tr(' owed') : '',
+                        ])
+                      : tr('XPENC shows {0}{1}. '
                   'Enter what {2} '
                   'and the difference is recorded as a Correction.', [_fmt(shown), _entersAsOwed ? tr(' owed') : '', _entersAsOwed ? tr('you really owe') : tr('you really have')]),
                 ),
                 const SizedBox(height: 16),
                 AmountKeypadField(
+                  key: ValueKey(fixStart),
                   controller: controller,
-                  label: label,
+                  label: label(),
                   autofocus: true,
                   yieldTo: const [],
                 ),
@@ -490,7 +536,12 @@ class _HeaderCard extends ConsumerWidget {
                   listenable: controller,
                   builder: (context, _) {
                     final t = target();
-                    final diff = t == null ? null : t - account.currentBalance;
+                    final diff = t == null
+                        ? null
+                        : t -
+                              (fixStart
+                                  ? account.openingBalance
+                                  : account.currentBalance);
                     final String text;
                     final Color color;
                     if (diff == null) {
@@ -499,6 +550,12 @@ class _HeaderCard extends ConsumerWidget {
                     } else if (diff.isZero) {
                       text = tr('Matches — nothing to correct.');
                       color = theme.colorScheme.onSurfaceVariant;
+                    } else if (fixStart) {
+                      final now = account.currentBalance + diff;
+                      text = tr('The balance becomes {0}.', [
+                        _fmt(_entersAsOwed ? now.abs : now),
+                      ]);
+                      color = theme.colorScheme.onSurface;
                     } else {
                       text =
                           tr('Correction of {0}'
@@ -514,6 +571,7 @@ class _HeaderCard extends ConsumerWidget {
                     );
                   },
                 ),
+                if (!fixStart) ...[
                 const SizedBox(height: 12),
                 TextField(
                   controller: noteController,
@@ -533,6 +591,7 @@ class _HeaderCard extends ConsumerWidget {
                     height: 1.35,
                   ),
                 ),
+                ],
               ],
             ),
           ),
@@ -558,6 +617,7 @@ class _HeaderCard extends ConsumerWidget {
           ],
         );
       },
+      ),
     );
     // Deliberately not disposed — see the same note in
     // persons_screen.dart's _createGroup: the dialog's widget tree is still
@@ -567,6 +627,38 @@ class _HeaderCard extends ConsumerWidget {
     final actual = target();
     if (confirmed != true || actual == null) return;
     final note = noteController.text.trim();
+
+    if (fixStart) {
+      try {
+        await ref
+            .read(dbProvider)
+            .correctAccountOpeningBalance(
+              accountId: account.id,
+              openingBalance: actual,
+            );
+      } catch (e) {
+        if (!context.mounted) return;
+        messenger
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(content: Text(tr("Couldn't save: {0}", [e]))),
+          );
+        return;
+      }
+      if (!context.mounted) return;
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(
+              tr('Starting balance changed to {0}', [
+                _fmt(_entersAsOwed ? actual.abs : actual),
+              ]),
+            ),
+          ),
+        );
+      return;
+    }
 
     final int? id;
     try {

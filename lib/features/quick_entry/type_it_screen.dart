@@ -501,81 +501,25 @@ class _TypeItScreenState extends ConsumerState<TypeItScreen> {
         ),
         title: Text(voiceOn ? tr('Type or say it') : tr('Type it')),
       ),
+      // The words and what they could be sit right on the keyboard, where
+      // the thumbs are (GitHub #246); the rest grows up from them.
       body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+        child: Column(
           children: [
-            TextField(
-              key: const Key('type-it-field'),
-              controller: _text,
-              autofocus: true,
-              textInputAction: TextInputAction.done,
-              style: theme.textTheme.titleLarge,
-              decoration: InputDecoration(
-                hintText: tr('34 supermarket'),
-                prefixIcon: const AppIcon(Icons.keyboard_alt_outlined),
-                suffixIcon: voiceOn
-                    ? _MicButton(
-                        listening: listening,
-                        level: voice?.level ?? 0,
-                        onTap: listening
-                            ? () => ref.read(voiceAddProvider.notifier).stop()
-                            : _startMic,
-                      )
-                    : null,
-              ),
-              onChanged: voiceOn ? _onTyped : null,
-              onSubmitted: (_) => abroad
-                  ? (canSave ? _editFirst() : null)
-                  : (canSave ? _save() : null),
-            ),
-            if (typed.isNotEmpty &&
-                (hints.isNotEmpty || reading.suggestions.isNotEmpty)) ...[
-              const SizedBox(height: 8),
-              SizedBox(
-                height: 40,
-                child: ListView.separated(
-                  key: const Key('type-it-suggestions'),
-                  scrollDirection: Axis.horizontal,
-                  itemCount: hints.length + reading.suggestions.length,
-                  separatorBuilder: (_, _) => const SizedBox(width: 8),
-                  itemBuilder: (context, i) {
-                    if (i < hints.length) {
-                      final h = hints[i];
-                      final category = categories[h.categoryId];
-                      return ActionChip(
-                        key: Key('type-it-hint-${h.word}'),
-                        avatar: category == null
-                            ? null
-                            : IconWell.forKey(
-                                category.iconKey,
-                                color: Color(category.colorValue),
-                                size: 16,
-                              ),
-                        label: Text(
-                          category == null ||
-                                  category.name.toLowerCase() == h.word
-                              ? h.word
-                              : '${h.word} · ${category.name}',
-                        ),
-                        onPressed: () => _useHint(h),
-                      );
-                    }
-                    final e = reading.suggestions[i - hints.length];
-                    return ActionChip(
-                      avatar: AppIcon(
-                        Icons.history_rounded,
-                        size: 16,
-                        color: cs.onSurfaceVariant,
-                      ),
-                      label: Text(e.label),
-                      onPressed: () => _useSuggestion(e),
-                    );
-                  },
-                ),
-              ),
-            ],
-            const SizedBox(height: 8),
+            Expanded(
+              child: LayoutBuilder(
+                builder: (context, box) => SingleChildScrollView(
+                  key: const Key('type-it-body'),
+                  // Starts at the bottom: Save and the accounts stay in
+                  // reach when there's more than fits.
+                  reverse: true,
+                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(minHeight: box.maxHeight - 24),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
             if (problem != null)
               VoiceProblem(code: problem)
             else if (listening && typed.isEmpty)
@@ -592,7 +536,7 @@ class _TypeItScreenState extends ConsumerState<TypeItScreen> {
                   color: cs.onSurfaceVariant,
                 ),
               ),
-            // Above the keyboard, while there's nothing typed to preview.
+            // While there's nothing typed to preview.
             if (typed.isEmpty && templates.isNotEmpty) ...[
               const SizedBox(height: 20),
               Text(
@@ -633,10 +577,13 @@ class _TypeItScreenState extends ConsumerState<TypeItScreen> {
               _Hint(
                 key: const Key('type-it-smart-tag-hint'),
                 icon: Icons.sell_outlined,
-                text: tr(
-                  'Want {0} on every new entry? Open the tag in Categories & '
-                  'Tags and turn on "Add to new transactions".',
-                  [idleSmartTags(ref).first.name],
+                text: tr('Want {0} on every new entry?', [
+                  idleSmartTags(ref).first.name,
+                ]),
+                action: TextButton(
+                  key: const Key('type-it-smart-tag-on'),
+                  onPressed: () => _turnOnSmartTag(idleSmartTags(ref).first),
+                  child: const Tr('Turn on'),
                 ),
               ),
             ],
@@ -754,10 +701,119 @@ class _TypeItScreenState extends ConsumerState<TypeItScreen> {
                 ),
               ),
             ],
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+            if (typed.isNotEmpty &&
+                (hints.isNotEmpty || reading.suggestions.isNotEmpty)) ...[
+              SizedBox(
+                height: 40,
+                child: ListView.separated(
+                  key: const Key('type-it-suggestions'),
+                  scrollDirection: Axis.horizontal,
+                  itemCount: hints.length + reading.suggestions.length,
+                  separatorBuilder: (_, _) => const SizedBox(width: 8),
+                  itemBuilder: (context, i) {
+                    if (i < hints.length) {
+                      final h = hints[i];
+                      final category = categories[h.categoryId];
+                      return ActionChip(
+                        key: Key('type-it-hint-${h.word}'),
+                        avatar: category == null
+                            ? null
+                            : IconWell.forKey(
+                                category.iconKey,
+                                color: Color(category.colorValue),
+                                size: 16,
+                              ),
+                        label: Text(
+                          category == null ||
+                                  category.name.toLowerCase() == h.word
+                              ? h.word
+                              : '${h.word} · ${category.name}',
+                        ),
+                        onPressed: () => _useHint(h),
+                      );
+                    }
+                    final e = reading.suggestions[i - hints.length];
+                    return ActionChip(
+                      avatar: AppIcon(
+                        Icons.history_rounded,
+                        size: 16,
+                        color: cs.onSurfaceVariant,
+                      ),
+                      label: Text(e.label),
+                      onPressed: () => _useSuggestion(e),
+                    );
+                  },
+                ),
+              ),
+              const SizedBox(height: 8),
+            ],
+            TextField(
+              key: const Key('type-it-field'),
+              controller: _text,
+              autofocus: true,
+              textInputAction: TextInputAction.done,
+              style: theme.textTheme.titleLarge,
+              decoration: InputDecoration(
+                hintText: tr('34 supermarket'),
+                prefixIcon: const AppIcon(Icons.keyboard_alt_outlined),
+                suffixIcon: voiceOn
+                    ? _MicButton(
+                        listening: listening,
+                        level: voice?.level ?? 0,
+                        onTap: listening
+                            ? () => ref.read(voiceAddProvider.notifier).stop()
+                            : _startMic,
+                      )
+                    : null,
+              ),
+              onChanged: voiceOn ? _onTyped : null,
+              onSubmitted: (_) => abroad
+                  ? (canSave ? _editFirst() : null)
+                  : (canSave ? _save() : null),
+            ),
+                ],
+              ),
+            ),
           ],
         ),
       ),
     );
+  }
+
+  /// Switches [tag] to "Add to new transactions" from the hint (GitHub
+  /// #247), so the entry being typed gets it too.
+  Future<void> _turnOnSmartTag(TagRow tag) async {
+    final messenger = ScaffoldMessenger.of(context);
+    await ref
+        .read(dbProvider)
+        .updateTag(
+          id: tag.id,
+          name: tag.name,
+          colorValue: tag.colorValue,
+          addToNew: true,
+        );
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            tr('{0} goes on every new entry now. Change it in Categories & '
+                'Tags.', [tag.name]),
+          ),
+        ),
+      );
   }
 }
 
@@ -1184,11 +1240,15 @@ class _Hint extends StatelessWidget {
   const _Hint({
     required this.text,
     this.icon = Icons.info_outline_rounded,
+    this.action,
     super.key,
   });
 
   final String text;
   final IconData icon;
+
+  /// A button at the end, for a hint that can be acted on.
+  final Widget? action;
 
   @override
   Widget build(BuildContext context) {
@@ -1207,6 +1267,7 @@ class _Hint extends StatelessWidget {
             ),
           ),
         ),
+        ?action,
       ],
     );
   }

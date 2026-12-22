@@ -31,6 +31,15 @@ Release process: see [docs/RELEASING.md](docs/RELEASING.md).
   category templates you can download from xpenc.in and import. Below it,
   **More on xpenc.in** links to all features, XPENC in your browser, XPENC for
   iPhone, SheetConv and the privacy policy.
+- **Change an account's starting balance** (#261). Account → ✎ Correct
+  balance → **Starting balance**: when the figure you started with was wrong,
+  for example it already held money a person owed that you've since added on
+  Persons, change it there. Every balance since moves by the difference and
+  no transaction is added. **Correction today** still records a Correction,
+  as before. Loans and goals keep their own editors.
+- **Turn a smart tag on from Type it** (#247). The hint about `{month}` and
+  other smart tags now has a **Turn on** button, so they go on every new
+  entry without a trip to Categories & Tags.
 - **A budget over several categories** (#229). Budgets → **New budget**: give
   it a name, an amount, a colour and icon, and pick any main categories or
   subcategories. Everything spent in them counts towards the one limit. It
@@ -92,6 +101,9 @@ Release process: see [docs/RELEASING.md](docs/RELEASING.md).
   real date.
 
 ### Changed
+- **Type it keeps your words on the keyboard** (#246). The field and its
+  suggestions sit at the bottom, right above the keyboard, and the preview,
+  accounts and Save sit above them.
 - **App levels renamed**: Medium is now **Moderate** and Pro is now
   **Expert**. Basic keeps its name, and nothing about your data changes.
 - **Add starts short** (#218). Amount, account and category come first;

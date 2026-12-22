@@ -4861,7 +4861,11 @@ class AppDatabase extends _$AppDatabase {
       final account = await (select(
         accounts,
       )..where((a) => a.id.equals(accountId))).getSingleOrNull();
-      if (account == null || account.type == AccountType.goal) {
+      // A goal has its own correction; a loan's opening balance is its
+      // principal, which its schedule and EMIs are worked out from.
+      if (account == null ||
+          account.type == AccountType.goal ||
+          account.type == AccountType.loan) {
         throw ArgumentError(tr('This account cannot be corrected here.'));
       }
       if (account.linkedAccountId != null) {
