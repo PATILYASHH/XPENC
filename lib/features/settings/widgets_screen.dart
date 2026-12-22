@@ -6,7 +6,7 @@ import '../../core/widgets/app_surfaces.dart';
 import '../../data/providers.dart';
 import '../../core/l10n/l10n.dart';
 
-/// Home-screen widgets — three presets, not a from-scratch designer (Android's
+/// Home-screen widgets — eight presets, not a from-scratch designer (Android's
 /// RemoteViews format has hard limits on what a widget can even be: no
 /// free-form layouts, no real text entry, so "design your own" here means
 /// "pick one of these", not a canvas). Each card can prompt the launcher to
@@ -36,9 +36,10 @@ class WidgetsScreen extends ConsumerWidget {
             widget: HomeScreenWidget.balance,
             icon: Icons.account_balance_wallet_outlined,
             title: tr('Balance'),
-            description:
-                tr('Your total balance, plus "+ Money out" / "+ Money in" '
-                'shortcuts.'),
+            description: tr(
+              'Your total balance, plus "+ Money out" / "+ Money in" '
+              'shortcuts.',
+            ),
             canPin: canPin,
           ),
           const SizedBox(height: 12),
@@ -46,9 +47,11 @@ class WidgetsScreen extends ConsumerWidget {
             widget: HomeScreenWidget.budgets,
             icon: Icons.pie_chart_outline_rounded,
             title: tr('Budgets'),
-            description:
-                tr('Your top budgets, closest to their limit first — up to '
-                '{0}.', [HomeWidgetService.maxBudgetLines]),
+            description: tr(
+              'Your top budgets, closest to their limit first — up to '
+              '{0}.',
+              [HomeWidgetService.maxBudgetLines],
+            ),
             canPin: canPin,
           ),
           const SizedBox(height: 12),
@@ -56,9 +59,10 @@ class WidgetsScreen extends ConsumerWidget {
             widget: HomeScreenWidget.quickAdd,
             icon: Icons.flash_on_outlined,
             title: tr('Quick Add'),
-            description:
-                tr('Just the "+ Money out" / "+ Money in" shortcuts, enlarged — '
-                'for a dedicated one-tap-to-log tile.'),
+            description: tr(
+              '"+ Money out" / "+ Money in", enlarged, plus Type it and '
+              'Voice — the whole entry in one line, typed or said.',
+            ),
             canPin: canPin,
           ),
           const SizedBox(height: 12),
@@ -66,7 +70,55 @@ class WidgetsScreen extends ConsumerWidget {
             widget: HomeScreenWidget.monthSummary,
             icon: Icons.calendar_month_outlined,
             title: tr('This Month'),
-            description: tr("This month's money in and out totals, side by side."),
+            description: tr(
+              "This month's money in and out totals, side by side.",
+            ),
+            canPin: canPin,
+          ),
+          const SizedBox(height: 12),
+          _WidgetCard(
+            widget: HomeScreenWidget.budgetRing,
+            icon: Icons.donut_large_rounded,
+            title: tr('Budget ring'),
+            description: tr(
+              'Every budget as one arc of a ring, filled as far as it\'s '
+              'spent, with what you\'ve spent of your budgets in the middle.',
+            ),
+            canPin: canPin,
+          ),
+          const SizedBox(height: 12),
+          _WidgetCard(
+            widget: HomeScreenWidget.budgetRings,
+            icon: Icons.track_changes_rounded,
+            title: tr('Budget rings'),
+            description: tr(
+              'Your top three budgets as rings inside each other, each '
+              'closing as you spend.',
+            ),
+            canPin: canPin,
+          ),
+          const SizedBox(height: 12),
+          _WidgetCard(
+            widget: HomeScreenWidget.goals,
+            icon: Icons.savings_outlined,
+            title: tr('Goals'),
+            description: tr(
+              "What you've saved toward each goal, most funded first — up "
+              'to {0}.',
+              [HomeWidgetService.maxProgressLines],
+            ),
+            canPin: canPin,
+          ),
+          const SizedBox(height: 12),
+          _WidgetCard(
+            widget: HomeScreenWidget.loans,
+            icon: Icons.request_quote_outlined,
+            title: tr('Loans'),
+            description: tr(
+              "What's left on each loan, and a bar for how much is paid "
+              'off — up to {0}.',
+              [HomeWidgetService.maxProgressLines],
+            ),
             canPin: canPin,
           ),
         ],
@@ -99,13 +151,17 @@ class _IntroCard extends StatelessWidget {
             Expanded(
               child: Text(
                 canPin
-                    ? tr('Tap "Add to home screen" on any of these, or add '
-                          'them the usual way: long-press your home screen '
-                          '→ Widgets → XPENC.')
-                    : tr('Add any of these the usual way: long-press your '
-                          'home screen → Widgets → XPENC — your launcher '
-                          "doesn't support adding widgets from inside an "
-                          'app.'),
+                    ? tr(
+                        'Tap "Add to home screen" on any of these, or add '
+                        'them the usual way: long-press your home screen '
+                        '→ Widgets → XPENC.',
+                      )
+                    : tr(
+                        'Add any of these the usual way: long-press your '
+                        'home screen → Widgets → XPENC — your launcher '
+                        "doesn't support adding widgets from inside an "
+                        'app.',
+                      ),
                 style: theme.textTheme.bodyMedium?.copyWith(
                   color: cs.onSurfaceVariant,
                   height: 1.4,

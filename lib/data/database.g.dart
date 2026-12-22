@@ -12841,6 +12841,21 @@ class $SettingsTable extends Settings
         ),
         defaultValue: const Constant(false),
       );
+  static const VerificationMeta _notificationSummaryEnabledMeta =
+      const VerificationMeta('notificationSummaryEnabled');
+  @override
+  late final GeneratedColumn<bool> notificationSummaryEnabled =
+      GeneratedColumn<bool>(
+        'notification_summary_enabled',
+        aliasedName,
+        false,
+        type: DriftSqlType.bool,
+        requiredDuringInsert: false,
+        defaultConstraints: GeneratedColumn.constraintIsAlways(
+          'CHECK ("notification_summary_enabled" IN (0, 1))',
+        ),
+        defaultValue: const Constant(true),
+      );
   static const VerificationMeta _quickAddAccountIdMeta = const VerificationMeta(
     'quickAddAccountId',
   );
@@ -13484,6 +13499,7 @@ class $SettingsTable extends Settings
     expenseReminderHour,
     expenseReminderMinute,
     notificationQuickAddEnabled,
+    notificationSummaryEnabled,
     quickAddAccountId,
     autoBackupEnabled,
     autoBackupFrequency,
@@ -13872,6 +13888,15 @@ class $SettingsTable extends Settings
         notificationQuickAddEnabled.isAcceptableOrUnknown(
           data['notification_quick_add_enabled']!,
           _notificationQuickAddEnabledMeta,
+        ),
+      );
+    }
+    if (data.containsKey('notification_summary_enabled')) {
+      context.handle(
+        _notificationSummaryEnabledMeta,
+        notificationSummaryEnabled.isAcceptableOrUnknown(
+          data['notification_summary_enabled']!,
+          _notificationSummaryEnabledMeta,
         ),
       );
     }
@@ -14450,6 +14475,10 @@ class $SettingsTable extends Settings
         DriftSqlType.bool,
         data['${effectivePrefix}notification_quick_add_enabled'],
       )!,
+      notificationSummaryEnabled: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}notification_summary_enabled'],
+      )!,
       quickAddAccountId: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}quick_add_account_id'],
@@ -14907,6 +14936,12 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
   /// same as any other transaction.
   final bool notificationQuickAddEnabled;
 
+  /// Whether the quick-add notification also shows this budget period's
+  /// spending — "X of Y spent", a progress bar, what's left and the top
+  /// categories (GitHub #256). On by default; only seen once
+  /// [notificationQuickAddEnabled] is on too.
+  final bool notificationSummaryEnabled;
+
   /// Which account a quick-add notification reply posts to. Null falls back
   /// to the first balance-holding account (by sort order) — see
   /// `AppDatabase.resolveQuickAddAccountId`.
@@ -15201,6 +15236,7 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
     required this.expenseReminderHour,
     required this.expenseReminderMinute,
     required this.notificationQuickAddEnabled,
+    required this.notificationSummaryEnabled,
     this.quickAddAccountId,
     required this.autoBackupEnabled,
     required this.autoBackupFrequency,
@@ -15350,6 +15386,9 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
     map['expense_reminder_minute'] = Variable<int>(expenseReminderMinute);
     map['notification_quick_add_enabled'] = Variable<bool>(
       notificationQuickAddEnabled,
+    );
+    map['notification_summary_enabled'] = Variable<bool>(
+      notificationSummaryEnabled,
     );
     if (!nullToAbsent || quickAddAccountId != null) {
       map['quick_add_account_id'] = Variable<int>(quickAddAccountId);
@@ -15538,6 +15577,7 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
       expenseReminderHour: Value(expenseReminderHour),
       expenseReminderMinute: Value(expenseReminderMinute),
       notificationQuickAddEnabled: Value(notificationQuickAddEnabled),
+      notificationSummaryEnabled: Value(notificationSummaryEnabled),
       quickAddAccountId: quickAddAccountId == null && nullToAbsent
           ? const Value.absent()
           : Value(quickAddAccountId),
@@ -15703,6 +15743,9 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
       notificationQuickAddEnabled: serializer.fromJson<bool>(
         json['notificationQuickAddEnabled'],
       ),
+      notificationSummaryEnabled: serializer.fromJson<bool>(
+        json['notificationSummaryEnabled'],
+      ),
       quickAddAccountId: serializer.fromJson<int?>(json['quickAddAccountId']),
       autoBackupEnabled: serializer.fromJson<bool>(json['autoBackupEnabled']),
       autoBackupFrequency: $SettingsTable.$converterautoBackupFrequency
@@ -15858,6 +15901,9 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
       'notificationQuickAddEnabled': serializer.toJson<bool>(
         notificationQuickAddEnabled,
       ),
+      'notificationSummaryEnabled': serializer.toJson<bool>(
+        notificationSummaryEnabled,
+      ),
       'quickAddAccountId': serializer.toJson<int?>(quickAddAccountId),
       'autoBackupEnabled': serializer.toJson<bool>(autoBackupEnabled),
       'autoBackupFrequency': serializer.toJson<String>(
@@ -15984,6 +16030,7 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
     int? expenseReminderHour,
     int? expenseReminderMinute,
     bool? notificationQuickAddEnabled,
+    bool? notificationSummaryEnabled,
     Value<int?> quickAddAccountId = const Value.absent(),
     bool? autoBackupEnabled,
     AutoBackupFrequency? autoBackupFrequency,
@@ -16093,6 +16140,8 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
     expenseReminderMinute: expenseReminderMinute ?? this.expenseReminderMinute,
     notificationQuickAddEnabled:
         notificationQuickAddEnabled ?? this.notificationQuickAddEnabled,
+    notificationSummaryEnabled:
+        notificationSummaryEnabled ?? this.notificationSummaryEnabled,
     quickAddAccountId: quickAddAccountId.present
         ? quickAddAccountId.value
         : this.quickAddAccountId,
@@ -16280,6 +16329,9 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
       notificationQuickAddEnabled: data.notificationQuickAddEnabled.present
           ? data.notificationQuickAddEnabled.value
           : this.notificationQuickAddEnabled,
+      notificationSummaryEnabled: data.notificationSummaryEnabled.present
+          ? data.notificationSummaryEnabled.value
+          : this.notificationSummaryEnabled,
       quickAddAccountId: data.quickAddAccountId.present
           ? data.quickAddAccountId.value
           : this.quickAddAccountId,
@@ -16476,6 +16528,7 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
           ..write('expenseReminderHour: $expenseReminderHour, ')
           ..write('expenseReminderMinute: $expenseReminderMinute, ')
           ..write('notificationQuickAddEnabled: $notificationQuickAddEnabled, ')
+          ..write('notificationSummaryEnabled: $notificationSummaryEnabled, ')
           ..write('quickAddAccountId: $quickAddAccountId, ')
           ..write('autoBackupEnabled: $autoBackupEnabled, ')
           ..write('autoBackupFrequency: $autoBackupFrequency, ')
@@ -16578,6 +16631,7 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
     expenseReminderHour,
     expenseReminderMinute,
     notificationQuickAddEnabled,
+    notificationSummaryEnabled,
     quickAddAccountId,
     autoBackupEnabled,
     autoBackupFrequency,
@@ -16679,6 +16733,7 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
           other.expenseReminderMinute == this.expenseReminderMinute &&
           other.notificationQuickAddEnabled ==
               this.notificationQuickAddEnabled &&
+          other.notificationSummaryEnabled == this.notificationSummaryEnabled &&
           other.quickAddAccountId == this.quickAddAccountId &&
           other.autoBackupEnabled == this.autoBackupEnabled &&
           other.autoBackupFrequency == this.autoBackupFrequency &&
@@ -16777,6 +16832,7 @@ class SettingsCompanion extends UpdateCompanion<SettingRow> {
   final Value<int> expenseReminderHour;
   final Value<int> expenseReminderMinute;
   final Value<bool> notificationQuickAddEnabled;
+  final Value<bool> notificationSummaryEnabled;
   final Value<int?> quickAddAccountId;
   final Value<bool> autoBackupEnabled;
   final Value<AutoBackupFrequency> autoBackupFrequency;
@@ -16872,6 +16928,7 @@ class SettingsCompanion extends UpdateCompanion<SettingRow> {
     this.expenseReminderHour = const Value.absent(),
     this.expenseReminderMinute = const Value.absent(),
     this.notificationQuickAddEnabled = const Value.absent(),
+    this.notificationSummaryEnabled = const Value.absent(),
     this.quickAddAccountId = const Value.absent(),
     this.autoBackupEnabled = const Value.absent(),
     this.autoBackupFrequency = const Value.absent(),
@@ -16968,6 +17025,7 @@ class SettingsCompanion extends UpdateCompanion<SettingRow> {
     this.expenseReminderHour = const Value.absent(),
     this.expenseReminderMinute = const Value.absent(),
     this.notificationQuickAddEnabled = const Value.absent(),
+    this.notificationSummaryEnabled = const Value.absent(),
     this.quickAddAccountId = const Value.absent(),
     this.autoBackupEnabled = const Value.absent(),
     this.autoBackupFrequency = const Value.absent(),
@@ -17064,6 +17122,7 @@ class SettingsCompanion extends UpdateCompanion<SettingRow> {
     Expression<int>? expenseReminderHour,
     Expression<int>? expenseReminderMinute,
     Expression<bool>? notificationQuickAddEnabled,
+    Expression<bool>? notificationSummaryEnabled,
     Expression<int>? quickAddAccountId,
     Expression<bool>? autoBackupEnabled,
     Expression<String>? autoBackupFrequency,
@@ -17172,6 +17231,8 @@ class SettingsCompanion extends UpdateCompanion<SettingRow> {
         'expense_reminder_minute': expenseReminderMinute,
       if (notificationQuickAddEnabled != null)
         'notification_quick_add_enabled': notificationQuickAddEnabled,
+      if (notificationSummaryEnabled != null)
+        'notification_summary_enabled': notificationSummaryEnabled,
       if (quickAddAccountId != null) 'quick_add_account_id': quickAddAccountId,
       if (autoBackupEnabled != null) 'auto_backup_enabled': autoBackupEnabled,
       if (autoBackupFrequency != null)
@@ -17287,6 +17348,7 @@ class SettingsCompanion extends UpdateCompanion<SettingRow> {
     Value<int>? expenseReminderHour,
     Value<int>? expenseReminderMinute,
     Value<bool>? notificationQuickAddEnabled,
+    Value<bool>? notificationSummaryEnabled,
     Value<int?>? quickAddAccountId,
     Value<bool>? autoBackupEnabled,
     Value<AutoBackupFrequency>? autoBackupFrequency,
@@ -17391,6 +17453,8 @@ class SettingsCompanion extends UpdateCompanion<SettingRow> {
           expenseReminderMinute ?? this.expenseReminderMinute,
       notificationQuickAddEnabled:
           notificationQuickAddEnabled ?? this.notificationQuickAddEnabled,
+      notificationSummaryEnabled:
+          notificationSummaryEnabled ?? this.notificationSummaryEnabled,
       quickAddAccountId: quickAddAccountId ?? this.quickAddAccountId,
       autoBackupEnabled: autoBackupEnabled ?? this.autoBackupEnabled,
       autoBackupFrequency: autoBackupFrequency ?? this.autoBackupFrequency,
@@ -17617,6 +17681,11 @@ class SettingsCompanion extends UpdateCompanion<SettingRow> {
     if (notificationQuickAddEnabled.present) {
       map['notification_quick_add_enabled'] = Variable<bool>(
         notificationQuickAddEnabled.value,
+      );
+    }
+    if (notificationSummaryEnabled.present) {
+      map['notification_summary_enabled'] = Variable<bool>(
+        notificationSummaryEnabled.value,
       );
     }
     if (quickAddAccountId.present) {
@@ -17853,6 +17922,7 @@ class SettingsCompanion extends UpdateCompanion<SettingRow> {
           ..write('expenseReminderHour: $expenseReminderHour, ')
           ..write('expenseReminderMinute: $expenseReminderMinute, ')
           ..write('notificationQuickAddEnabled: $notificationQuickAddEnabled, ')
+          ..write('notificationSummaryEnabled: $notificationSummaryEnabled, ')
           ..write('quickAddAccountId: $quickAddAccountId, ')
           ..write('autoBackupEnabled: $autoBackupEnabled, ')
           ..write('autoBackupFrequency: $autoBackupFrequency, ')
@@ -46955,6 +47025,7 @@ typedef $$SettingsTableCreateCompanionBuilder =
       Value<int> expenseReminderHour,
       Value<int> expenseReminderMinute,
       Value<bool> notificationQuickAddEnabled,
+      Value<bool> notificationSummaryEnabled,
       Value<int?> quickAddAccountId,
       Value<bool> autoBackupEnabled,
       Value<AutoBackupFrequency> autoBackupFrequency,
@@ -47052,6 +47123,7 @@ typedef $$SettingsTableUpdateCompanionBuilder =
       Value<int> expenseReminderHour,
       Value<int> expenseReminderMinute,
       Value<bool> notificationQuickAddEnabled,
+      Value<bool> notificationSummaryEnabled,
       Value<int?> quickAddAccountId,
       Value<bool> autoBackupEnabled,
       Value<AutoBackupFrequency> autoBackupFrequency,
@@ -47367,6 +47439,11 @@ class $$SettingsTableFilterComposer
 
   ColumnFilters<bool> get notificationQuickAddEnabled => $composableBuilder(
     column: $table.notificationQuickAddEnabled,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get notificationSummaryEnabled => $composableBuilder(
+    column: $table.notificationSummaryEnabled,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -47886,6 +47963,11 @@ class $$SettingsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<bool> get notificationSummaryEnabled => $composableBuilder(
+    column: $table.notificationSummaryEnabled,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<bool> get autoBackupEnabled => $composableBuilder(
     column: $table.autoBackupEnabled,
     builder: (column) => ColumnOrderings(column),
@@ -48368,6 +48450,11 @@ class $$SettingsTableAnnotationComposer
     builder: (column) => column,
   );
 
+  GeneratedColumn<bool> get notificationSummaryEnabled => $composableBuilder(
+    column: $table.notificationSummaryEnabled,
+    builder: (column) => column,
+  );
+
   GeneratedColumn<bool> get autoBackupEnabled => $composableBuilder(
     column: $table.autoBackupEnabled,
     builder: (column) => column,
@@ -48705,6 +48792,7 @@ class $$SettingsTableTableManager
                 Value<int> expenseReminderHour = const Value.absent(),
                 Value<int> expenseReminderMinute = const Value.absent(),
                 Value<bool> notificationQuickAddEnabled = const Value.absent(),
+                Value<bool> notificationSummaryEnabled = const Value.absent(),
                 Value<int?> quickAddAccountId = const Value.absent(),
                 Value<bool> autoBackupEnabled = const Value.absent(),
                 Value<AutoBackupFrequency> autoBackupFrequency =
@@ -48803,6 +48891,7 @@ class $$SettingsTableTableManager
                 expenseReminderHour: expenseReminderHour,
                 expenseReminderMinute: expenseReminderMinute,
                 notificationQuickAddEnabled: notificationQuickAddEnabled,
+                notificationSummaryEnabled: notificationSummaryEnabled,
                 quickAddAccountId: quickAddAccountId,
                 autoBackupEnabled: autoBackupEnabled,
                 autoBackupFrequency: autoBackupFrequency,
@@ -48901,6 +48990,7 @@ class $$SettingsTableTableManager
                 Value<int> expenseReminderHour = const Value.absent(),
                 Value<int> expenseReminderMinute = const Value.absent(),
                 Value<bool> notificationQuickAddEnabled = const Value.absent(),
+                Value<bool> notificationSummaryEnabled = const Value.absent(),
                 Value<int?> quickAddAccountId = const Value.absent(),
                 Value<bool> autoBackupEnabled = const Value.absent(),
                 Value<AutoBackupFrequency> autoBackupFrequency =
@@ -48999,6 +49089,7 @@ class $$SettingsTableTableManager
                 expenseReminderHour: expenseReminderHour,
                 expenseReminderMinute: expenseReminderMinute,
                 notificationQuickAddEnabled: notificationQuickAddEnabled,
+                notificationSummaryEnabled: notificationSummaryEnabled,
                 quickAddAccountId: quickAddAccountId,
                 autoBackupEnabled: autoBackupEnabled,
                 autoBackupFrequency: autoBackupFrequency,

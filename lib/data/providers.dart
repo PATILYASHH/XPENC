@@ -1,4 +1,6 @@
+import 'package:flutter/widgets.dart' show Color;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../core/app_icons.dart';
 
 import '../core/budget_cycle.dart';
 import '../core/currency.dart';
@@ -7,6 +9,7 @@ import '../core/loan_amortization.dart';
 import '../core/group_split_math.dart';
 import '../core/money.dart';
 import '../core/notifications/notification_service.dart';
+import '../core/notifications/quick_add_summary.dart';
 import '../core/platform/platform_features.dart';
 import '../core/routing/quick_actions.dart';
 import '../core/routing/top_bar_buttons.dart';
@@ -165,10 +168,7 @@ final accountMapProvider = Provider<Map<int, AccountRow>>((ref) {
 final allAccountMapProvider = Provider<Map<int, AccountRow>>((ref) {
   final archived = ref.watch(archivedAccountsProvider).valueOrNull ?? const [];
   final active = ref.watch(accountsProvider).valueOrNull ?? const [];
-  return {
-    for (final a in archived) a.id: a,
-    for (final a in active) a.id: a,
-  };
+  return {for (final a in archived) a.id: a, for (final a in active) a.id: a};
 });
 
 // ── Transactions ────────────────────────────────────────────────────────────
@@ -704,9 +704,8 @@ final multiBudgetsProvider = StreamProvider<List<MultiBudget>>(
 
 final _spendBetweenProvider = StreamProvider.autoDispose
     .family<Map<int, Money>, ({DateTime start, DateTime end})>(
-      (ref, window) => ref
-          .watch(dbProvider)
-          .watchSpendByCategory(window.start, window.end),
+      (ref, window) =>
+          ref.watch(dbProvider).watchSpendByCategory(window.start, window.end),
     );
 
 /// A budget over several categories joined with what was spent. [categories]
@@ -786,10 +785,13 @@ final multiBudgetTransactionsProvider = Provider.autoDispose
       if (progress == null) return const [];
       return _budgetLines(
         ref,
-        multiBudgetCoverage({for (final c in progress.categories) c.id}, [
-          ...ref.watch(categoryMapProvider).values,
-          ...?ref.watch(archivedCategoriesProvider).valueOrNull,
-        ]),
+        multiBudgetCoverage(
+          {for (final c in progress.categories) c.id},
+          [
+            ...ref.watch(categoryMapProvider).values,
+            ...?ref.watch(archivedCategoriesProvider).valueOrNull,
+          ],
+        ),
         progress.window,
       );
     });
@@ -801,7 +803,58 @@ final widgetBudgetSummaryProvider = Provider<List<WidgetBudgetLine>>((ref) {
   final progress = ref.watch(budgetProgressProvider);
   return [
     for (final p in progress.take(HomeWidgetService.maxBudgetLines))
-      (name: p.category.name, spent: p.spent, limit: p.effectiveAmount),
+      _widgetBudgetLine(p),
+  ];
+});
+
+WidgetBudgetLine _widgetBudgetLine(BudgetProgress p) => (
+  name: p.category.name,
+  color: Color(p.category.colorValue),
+  icon: AppIcons.resolve(p.category.iconKey),
+  spent: p.spent,
+  limit: p.effectiveAmount,
+);
+
+/// The Budget ring widget's arcs (GitHub #256): every budget not inside
+/// another budgeted category (whose spend already counts it, as on the
+/// Budgets screen), in the categories' own order so the arcs don't swap
+/// places as spending changes.
+final widgetBudgetRingProvider = Provider<List<WidgetBudgetLine>>((ref) {
+  final progress = ref.watch(budgetProgressProvider);
+  final budgeted = {for (final p in progress) p.category.id};
+  final top = [
+    for (final p in progress)
+      if (p.category.parentId == null ||
+          !budgeted.contains(p.category.parentId))
+        p,
+  ]..sort((a, b) => a.category.sortOrder.compareTo(b.category.sortOrder));
+  return [for (final p in top) _widgetBudgetLine(p)];
+});
+
+/// The Goals widget's rows — most funded first, as on the Goals screen.
+final widgetGoalsProvider = Provider<List<WidgetProgressLine>>((ref) {
+  return [
+    for (final g in ref.watch(goalProgressListProvider))
+      (
+        name: g.account.name,
+        color: Color(g.account.colorValue),
+        done: g.saved,
+        total: g.detail.targetAmount,
+      ),
+  ];
+});
+
+/// The Loans widget's rows — paid off of each loan, oldest loan first.
+final widgetLoansProvider = Provider<List<WidgetProgressLine>>((ref) {
+  return [
+    for (final l in ref.watch(loanProgressListProvider))
+      if (l.outstanding.isPositive)
+        (
+          name: l.account.name,
+          color: Color(l.account.colorValue),
+          done: l.principal - l.outstanding,
+          total: l.principal,
+        ),
   ];
 });
 
@@ -819,6 +872,47 @@ final widgetMonthSummaryProvider = Provider<({Money income, Money expense})>((
   }
   final current = months.single;
   return (income: current.income, expense: current.expense);
+});
+
+/// What the quick-add notification shows (GitHub #256) — null while it's
+/// off, or its summary is. This budget period's figures, like the Budgets
+/// screen: see [buildQuickAddSummary].
+final quickAddSummaryProvider = Provider<QuickAddSummary?>((ref) {
+  if (!PlatformFeatures.quickAddNotification) return null;
+  if (!ref.watch(notificationQuickAddEnabledProvider)) return null;
+  if (!ref.watch(notificationSummaryEnabledProvider)) return null;
+  final totals = ref.watch(monthTotalsProvider).valueOrNull;
+  final spend = ref.watch(spendByCategoryProvider).valueOrNull;
+  if (totals == null || spend == null) return null;
+
+  final cats = ref.watch(categoryMapProvider);
+  final top = [
+    for (final e in spend.entries)
+      if (e.value.isPositive && cats[e.key] != null)
+        (cats[e.key]!.name, e.value),
+  ]..sort((a, b) => b.$2.paise.compareTo(a.$2.paise));
+
+  final period = budgetPeriodFor(
+    ref.watch(selectedMonthProvider),
+    ref.watch(budgetStartDayProvider),
+  );
+  return buildQuickAddSummary(
+    budgets: [
+      for (final p in ref.watch(budgetProgressProvider))
+        (
+          parentId: p.category.parentId,
+          categoryId: p.category.id,
+          spent: p.spent,
+          limit: p.effectiveAmount,
+        ),
+    ],
+    periodSpent: totals.expense,
+    periodIncome: totals.income,
+    topCategories: top,
+    periodEnd: period.end,
+    now: DateTime.now(),
+    hideAmounts: ref.watch(hideAmountsProvider),
+  );
 });
 
 // ── Envelope Mode ────────────────────────────────────────────────────────────
@@ -1774,6 +1868,11 @@ final shareDuesWithPlanrProvider = Provider<bool>((ref) {
 final notificationQuickAddEnabledProvider = Provider<bool>((ref) {
   return ref.watch(settingsProvider).valueOrNull?.notificationQuickAddEnabled ??
       false;
+});
+
+final notificationSummaryEnabledProvider = Provider<bool>((ref) {
+  return ref.watch(settingsProvider).valueOrNull?.notificationSummaryEnabled ??
+      true;
 });
 
 /// The account a quick-add reply posts to — null means "use the first

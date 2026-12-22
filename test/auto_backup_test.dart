@@ -62,6 +62,7 @@ void main() {
       expenseReminderHour: 20,
       expenseReminderMinute: 0,
       notificationQuickAddEnabled: false,
+      notificationSummaryEnabled: true,
       autoBackupEnabled: enabled,
       autoBackupFrequency: frequency,
       autoBackupCustomDays: customDays,

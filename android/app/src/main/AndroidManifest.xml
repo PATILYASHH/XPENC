@@ -168,6 +168,46 @@
                 android:resource="@xml/month_summary_widget_info"/>
         </receiver>
 
+        <!-- The home-screen Budget ring widget (GitHub #256). -->
+        <receiver android:name=".BudgetRingWidgetProvider"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider"
+                android:resource="@xml/budget_ring_widget_info"/>
+        </receiver>
+
+        <!-- The home-screen Budget rings widget (GitHub #256). -->
+        <receiver android:name=".BudgetRingsWidgetProvider"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider"
+                android:resource="@xml/budget_rings_widget_info"/>
+        </receiver>
+
+        <!-- The home-screen Goals widget (GitHub #256). -->
+        <receiver android:name=".GoalsWidgetProvider"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider"
+                android:resource="@xml/goals_widget_info"/>
+        </receiver>
+
+        <!-- The home-screen Loans widget (GitHub #256). -->
+        <receiver android:name=".LoansWidgetProvider"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider"
+                android:resource="@xml/loans_widget_info"/>
+        </receiver>
+
         <!-- Share → WhatsApp / Messages: the statement file handed straight
              to that app — see ShareTargetsChannel.kt. -->
         <provider

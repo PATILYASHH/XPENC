@@ -100,11 +100,24 @@ Release process: see [docs/RELEASING.md](docs/RELEASING.md).
   Withdrawing before the lock ends asks first, and Add warns too. Add funds
   and Withdraw can now be dated, so a deposit made earlier earns from its
   real date.
+- **Spending in the Quick add notification** (#256). The notification
+  reads like a progress card: "₹12,400 of ₹20,000 spent", a bar, what's
+  left and the days to go, and, expanded, your top categories. The reply
+  buttons stay. Off with Settings → Notifications → Show spending.
+- **Four new home-screen widgets** (#256): **Budget ring** (every budget as
+  one arc of a ring, filled as far as it's spent), **Budget rings** (your
+  top three budgets as rings inside each other), **Goals** and **Loans**.
+  The Budgets widget gets a bar per budget, and Quick Add gets **Type it**
+  and **Voice**.
+- **Widget previews.** The widget picker shows each widget with sample
+  figures (Android 12 and later) instead of the XPENC logo.
 
 ### Changed
 - **Type it keeps your words on the keyboard** (#246). The field and its
   suggestions sit at the bottom, right above the keyboard, and the preview,
   accounts and Save sit above them.
+- **What's new shows only this version.** The page had piled up cards from
+  many earlier versions; it now lists what's new in 1.6.8 and nothing older.
 - **App levels renamed**: Medium is now **Moderate** and Pro is now
   **Expert**. Basic keeps its name, and nothing about your data changes.
 - **Add starts short** (#218). Amount, account and category come first;

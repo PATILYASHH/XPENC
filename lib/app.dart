@@ -154,12 +154,21 @@ class _XpencAppState extends ConsumerState<XpencApp>
       monthSummary.income,
       monthSummary.expense,
     );
+    await homeWidget.updateBudgetCharts(
+      ring: ref.read(widgetBudgetRingProvider),
+      rings: ref.read(widgetBudgetSummaryProvider),
+    );
+    await homeWidget.updateGoals(ref.read(widgetGoalsProvider));
+    await homeWidget.updateLoans(ref.read(widgetLoansProvider));
 
     final notifications = ref.read(notificationServiceProvider);
     await notifications.init();
     await notifications.syncReminders();
     await notifications.syncCreditCardReminders();
     await notifications.syncExpenseReminder();
+    await notifications.updateQuickAddSummary(
+      ref.read(quickAddSummaryProvider),
+    );
     await notifications.syncQuickAddNotification();
 
     // `checkBudgets` no-ops before `init()` completes (it must not claim an
@@ -550,7 +559,22 @@ class _XpencAppState extends ConsumerState<XpencApp>
       }
     });
     ref.listen(widgetBudgetSummaryProvider, (_, next) {
-      ref.read(homeWidgetServiceProvider).updateBudgetSummary(next);
+      ref.read(homeWidgetServiceProvider)
+        ..updateBudgetSummary(next)
+        ..updateBudgetCharts(
+          ring: ref.read(widgetBudgetRingProvider),
+          rings: next,
+        );
+    });
+    ref.listen(widgetGoalsProvider, (_, next) {
+      ref.read(homeWidgetServiceProvider).updateGoals(next);
+    });
+    ref.listen(widgetLoansProvider, (_, next) {
+      ref.read(homeWidgetServiceProvider).updateLoans(next);
+    });
+    // The quick-add notification's spending summary (GitHub #256).
+    ref.listen(quickAddSummaryProvider, (_, next) {
+      ref.read(notificationServiceProvider).updateQuickAddSummary(next);
     });
     ref.listen(widgetMonthSummaryProvider, (_, next) {
       ref

@@ -308,8 +308,7 @@ class Accounts extends Table {
   /// Off = taken off the strip by holding it ("Remove from here") — still
   /// pickable from the strip's "More" card, and put back from the strip's
   /// edit mode. On by default.
-  BoolColumn get showOnAddPage =>
-      boolean().withDefault(const Constant(true))();
+  BoolColumn get showOnAddPage => boolean().withDefault(const Constant(true))();
 
   /// Whether this account's balance counts toward Net Worth (dashboard,
   /// Accounts screen total, More screen subtitle — see
@@ -1404,6 +1403,13 @@ class Settings extends Table {
   /// same as any other transaction.
   BoolColumn get notificationQuickAddEnabled =>
       boolean().withDefault(const Constant(false))();
+
+  /// Whether the quick-add notification also shows this budget period's
+  /// spending — "X of Y spent", a progress bar, what's left and the top
+  /// categories (GitHub #256). On by default; only seen once
+  /// [notificationQuickAddEnabled] is on too.
+  BoolColumn get notificationSummaryEnabled =>
+      boolean().withDefault(const Constant(true))();
 
   /// Which account a quick-add notification reply posts to. Null falls back
   /// to the first balance-holding account (by sort order) — see

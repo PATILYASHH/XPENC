@@ -6,4 +6,6 @@
     <color name="widget_text_secondary">#9CA3AF</color>
     <color name="widget_chip_background">#242427</color>
     <color name="widget_chip_text">#FFFFFF</color>
+    <color name="widget_progress">#818CF8</color>
+    <color name="widget_track">#2E2E33</color>
 </resources>

@@ -3,7 +3,6 @@
      anywhere just opens the app — RemoteViews can't host a real chart or
      the app's own currency-aware breakdown. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/widget_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
@@ -41,7 +40,7 @@
                 android:maxLines="1"
                 android:ellipsize="end"
                 android:textColor="@color/widget_income"
-                tools:text="&#8377;12,000.00" />
+                android:text="&#8377;42,000.00" />
 
             <TextView
                 android:layout_width="wrap_content"
@@ -66,7 +65,7 @@
                 android:maxLines="1"
                 android:ellipsize="end"
                 android:textColor="@color/widget_expense"
-                tools:text="&#8377;4,500.00" />
+                android:text="&#8377;18,450.00" />
 
             <TextView
                 android:layout_width="wrap_content"

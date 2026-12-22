@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- previewLayout (Android 12+) shows the widget itself, with sample
+     figures, in the launcher's widget picker instead of the app icon. previewImage is the picture for older Android. -->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:minWidth="250dp"
+    android:minHeight="110dp"
+    android:targetCellWidth="4"
+    android:targetCellHeight="2"
+    android:updatePeriodMillis="86400000"
+    android:initialLayout="@layout/budget_rings_widget"
+    android:previewLayout="@layout/budget_rings_widget"
+    android:previewImage="@drawable/widget_preview_budget_rings"
+    android:resizeMode="horizontal|vertical"
+    android:widgetCategory="home_screen"
+    android:description="@string/widget_budget_rings_description">
+</appwidget-provider>

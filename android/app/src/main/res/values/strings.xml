@@ -16,13 +16,32 @@
     <string name="widget_budgets_description">Your top budgets, closest to their limit first.</string>
 
     <!-- Quick Add home-screen widget. -->
-    <string name="widget_quick_add_description">One-tap shortcuts to log money in or out — nothing else.</string>
+    <string name="widget_quick_add_description">One-tap shortcuts to log money in or out, or type or say it in one line.</string>
+    <string name="widget_type_it">Type it</string>
+    <string name="widget_voice">Voice</string>
 
     <!-- This Month home-screen widget. -->
     <string name="widget_month_title">This month</string>
     <string name="widget_month_income_label">Money in</string>
     <string name="widget_month_expense_label">Money out</string>
     <string name="widget_month_description">This month\'s money in and out totals, at a glance.</string>
+
+    <!-- Budget ring home-screen widget (GitHub #256). -->
+    <string name="widget_budget_ring_description">Every budget as one arc of a ring, filled as far as it\'s spent.</string>
+
+    <!-- Budget rings home-screen widget (GitHub #256). -->
+    <string name="widget_budget_rings_title">Budget rings</string>
+    <string name="widget_budget_rings_description">Your top three budgets as rings that close as you spend.</string>
+
+    <!-- Goals home-screen widget (GitHub #256). -->
+    <string name="widget_goals_title">Goals</string>
+    <string name="widget_goals_empty">No goals yet — add one in the app.</string>
+    <string name="widget_goals_description">What you\'ve saved toward each goal.</string>
+
+    <!-- Loans home-screen widget (GitHub #256). -->
+    <string name="widget_loans_title">Loans</string>
+    <string name="widget_loans_empty">No loans to pay off.</string>
+    <string name="widget_loans_description">What\'s left on each loan, and how much is paid off.</string>
 
     <!-- App-icon shortcuts: hold XPENC's icon (GitHub #254). -->
     <string name="shortcut_add_expense">Money out</string>

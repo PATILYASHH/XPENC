@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A row's colour dot — white, tinted to the row's colour by WidgetRows.kt. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="oval">
+    <solid android:color="#FFFFFFFF"/>
+    <size android:width="10dp" android:height="10dp"/>
+</shape>

@@ -1,6 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Up to three budgets, closest to (or past) their limit first, matching
+     budgetProgressProvider's own sort. Rows past the real budget count are
+     hidden (GONE), never left blank.
+     The android:text values are sample figures: this layout is also the
+     widget's preview in the launcher's picker (previewLayout), and the
+     provider replaces every one of them before the widget is shown. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/widget_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
@@ -17,95 +22,148 @@
         android:letterSpacing="0.08"
         android:textColor="@color/widget_text_secondary" />
 
-    <!-- Up to three rows, one per budget — closest to (or past) its limit
-         first, matching budgetProgressProvider's own sort. Rows past the
-         real budget count are hidden (GONE), never left blank. -->
     <LinearLayout
         android:id="@+id/widget_budget_row_1"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="10dp"
-        android:orientation="horizontal">
+        android:orientation="vertical">
 
-        <TextView
-            android:id="@+id/widget_budget_name_1"
-            android:layout_width="0dp"
+        <LinearLayout
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:textSize="13sp"
-            android:textStyle="bold"
-            android:maxLines="1"
-            android:ellipsize="end"
-            android:textColor="@color/widget_text_primary"
-            tools:text="Food" />
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
 
-        <TextView
-            android:id="@+id/widget_budget_value_1"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:textSize="12sp"
-            android:textColor="@color/widget_text_secondary"
-            tools:text="&#8377;1,200 / &#8377;2,000" />
+            <TextView
+                android:id="@+id/widget_budget_name_1"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="Food"
+                android:textSize="13sp"
+                android:textStyle="bold"
+                android:maxLines="1"
+                android:ellipsize="end"
+                android:textColor="@color/widget_text_primary" />
+
+            <TextView
+                android:id="@+id/widget_budget_value_1"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:text="&#8377;4,200 / &#8377;5,000"
+                android:textSize="12sp"
+                android:maxLines="1"
+                android:textColor="@color/widget_text_secondary" />
+        </LinearLayout>
+
+        <ProgressBar
+            android:id="@+id/widget_budget_bar_1"
+            style="@android:style/Widget.ProgressBar.Horizontal"
+            android:layout_width="match_parent"
+            android:layout_height="6dp"
+            android:layout_marginTop="5dp"
+            android:max="100"
+            android:progress="84"
+            android:progressDrawable="@drawable/widget_progress" />
     </LinearLayout>
 
     <LinearLayout
         android:id="@+id/widget_budget_row_2"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="6dp"
-        android:orientation="horizontal">
+        android:layout_marginTop="8dp"
+        android:orientation="vertical">
 
-        <TextView
-            android:id="@+id/widget_budget_name_2"
-            android:layout_width="0dp"
+        <LinearLayout
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:textSize="13sp"
-            android:textStyle="bold"
-            android:maxLines="1"
-            android:ellipsize="end"
-            android:textColor="@color/widget_text_primary"
-            tools:text="Shopping" />
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
 
-        <TextView
-            android:id="@+id/widget_budget_value_2"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:textSize="12sp"
-            android:textColor="@color/widget_text_secondary"
-            tools:text="&#8377;900 / &#8377;1,500" />
+            <TextView
+                android:id="@+id/widget_budget_name_2"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="Shopping"
+                android:textSize="13sp"
+                android:textStyle="bold"
+                android:maxLines="1"
+                android:ellipsize="end"
+                android:textColor="@color/widget_text_primary" />
+
+            <TextView
+                android:id="@+id/widget_budget_value_2"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:text="&#8377;1,800 / &#8377;3,000"
+                android:textSize="12sp"
+                android:maxLines="1"
+                android:textColor="@color/widget_text_secondary" />
+        </LinearLayout>
+
+        <ProgressBar
+            android:id="@+id/widget_budget_bar_2"
+            style="@android:style/Widget.ProgressBar.Horizontal"
+            android:layout_width="match_parent"
+            android:layout_height="6dp"
+            android:layout_marginTop="5dp"
+            android:max="100"
+            android:progress="60"
+            android:progressDrawable="@drawable/widget_progress" />
     </LinearLayout>
 
     <LinearLayout
         android:id="@+id/widget_budget_row_3"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="6dp"
-        android:orientation="horizontal">
+        android:layout_marginTop="8dp"
+        android:orientation="vertical">
 
-        <TextView
-            android:id="@+id/widget_budget_name_3"
-            android:layout_width="0dp"
+        <LinearLayout
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:textSize="13sp"
-            android:textStyle="bold"
-            android:maxLines="1"
-            android:ellipsize="end"
-            android:textColor="@color/widget_text_primary"
-            tools:text="Travel" />
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
 
-        <TextView
-            android:id="@+id/widget_budget_value_3"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:textSize="12sp"
-            android:textColor="@color/widget_text_secondary"
-            tools:text="&#8377;300 / &#8377;1,000" />
+            <TextView
+                android:id="@+id/widget_budget_name_3"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="Travel"
+                android:textSize="13sp"
+                android:textStyle="bold"
+                android:maxLines="1"
+                android:ellipsize="end"
+                android:textColor="@color/widget_text_primary" />
+
+            <TextView
+                android:id="@+id/widget_budget_value_3"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:text="&#8377;900 / &#8377;2,500"
+                android:textSize="12sp"
+                android:maxLines="1"
+                android:textColor="@color/widget_text_secondary" />
+        </LinearLayout>
+
+        <ProgressBar
+            android:id="@+id/widget_budget_bar_3"
+            style="@android:style/Widget.ProgressBar.Horizontal"
+            android:layout_width="match_parent"
+            android:layout_height="6dp"
+            android:layout_marginTop="5dp"
+            android:max="100"
+            android:progress="36"
+            android:progressDrawable="@drawable/widget_progress" />
     </LinearLayout>
 
-    <!-- Shown instead of the three rows above when there is nothing to
-         summarise yet (no budgets set at all). -->
+    <!-- Shown instead of the rows when there is nothing to show yet. -->
     <TextView
         android:id="@+id/widget_budget_empty"
         android:layout_width="match_parent"

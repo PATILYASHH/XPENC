@@ -16,6 +16,7 @@ import '../money.dart';
 import '../platform/platform_features.dart';
 import '../../core/l10n/l10n.dart';
 import '../l10n/pack_store.dart';
+import 'quick_add_summary.dart';
 
 /// Local notifications only. Nothing leaves the device.
 /// Which of a budget's alert [levels] (ascending percents, GitHub #186) to
@@ -372,7 +373,10 @@ class NotificationService {
       if (!await _db.claimMultiBudgetAlerts(budget.id, periodKey, marks)) {
         continue;
       }
-      final amounts = [MoneyFormat.symbol(spent), MoneyFormat.symbol(budget.amount)];
+      final amounts = [
+        MoneyFormat.symbol(spent),
+        MoneyFormat.symbol(budget.amount),
+      ];
       final shown = await _show(
         900000 + budget.id,
         over
@@ -804,22 +808,44 @@ class NotificationService {
     }
 
     try {
-      await _showQuickAddShortcut(_plugin);
+      await _showQuickAddShortcut(
+        _plugin,
+        settings.notificationSummaryEnabled ? _summary : null,
+      );
     } catch (e) {
       debugPrint('quick add notification failed: $e');
     }
+  }
+
+  /// This period's spending, for the quick-add notification (GitHub #256)
+  /// — built by `quickAddSummaryProvider`, null until the ledger is read.
+  static QuickAddSummary? _summary;
+
+  /// Puts [summary] on the quick-add notification, if it changed. Saved
+  /// for the background isolate too — see [QuickAddSummary].
+  Future<void> updateQuickAddSummary(QuickAddSummary? summary) async {
+    if (summary == _summary) return;
+    _summary = summary;
+    await QuickAddSummary.store(summary);
+    await syncQuickAddNotification();
   }
 
   /// Posts the standing shortcut. Also re-posted, unchanged, after every
   /// reply: Android keeps the reply field spinning until the notification
   /// it was typed into is posted again — a result shown under another id
   /// never stops it.
+  ///
+  /// With a [summary] it reads like a progress card (GitHub #256): "X of Y
+  /// spent", a bar, what's left and, expanded, the top categories — the
+  /// reply buttons stay underneath. Private on the lock screen, since it
+  /// carries amounts.
   static Future<void> _showQuickAddShortcut(
-    FlutterLocalNotificationsPlugin plugin,
-  ) => plugin.show(
+    FlutterLocalNotificationsPlugin plugin, [
+    QuickAddSummary? summary,
+  ]) => plugin.show(
     id: _quickAddId,
-    title: tr('Quick add'),
-    body: tr('Reply with an amount to log money out or in.'),
+    title: summary?.title ?? tr('Quick add'),
+    body: summary?.body ?? tr('Reply with an amount to log money out or in.'),
     notificationDetails: NotificationDetails(
       android: AndroidNotificationDetails(
         _quickAddChannel.id,
@@ -831,6 +857,17 @@ class NotificationService {
         enableVibration: false,
         // Re-posting after a reply must not buzz or flash again.
         onlyAlertOnce: true,
+        subText: summary == null ? null : tr('Quick add'),
+        styleInformation: summary == null
+            ? null
+            : BigTextStyleInformation(
+                summary.expanded,
+                contentTitle: summary.title,
+              ),
+        showProgress: summary?.percent != null,
+        maxProgress: 100,
+        progress: (summary?.percent ?? 0).clamp(0, 100),
+        visibility: summary == null ? null : NotificationVisibility.private,
         // A shortcut, not an alert — stays until the setting is turned
         // back off, and a swipe shouldn't quietly disable the feature.
         ongoing: true,
@@ -901,7 +938,11 @@ Future<void> _handleQuickAddReply(NotificationResponse response) async {
     // Stops the reply field's spinner, whatever happened above. Before
     // this, it spun until the app was closed (reported on 1.6.4).
     try {
-      await NotificationService._showQuickAddShortcut(plugin);
+      // The summary the app last saved — null when it's switched off.
+      await NotificationService._showQuickAddShortcut(
+        plugin,
+        await QuickAddSummary.load(),
+      );
     } catch (e) {
       debugPrint('quick add shortcut re-post failed: $e');
     }

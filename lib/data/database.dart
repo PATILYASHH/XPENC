@@ -293,7 +293,7 @@ class AppDatabase extends _$AppDatabase {
       );
 
   @override
-  int get schemaVersion => 113;
+  int get schemaVersion => 114;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -955,11 +955,7 @@ class AppDatabase extends _$AppDatabase {
       }
       if (from < 99) {
         // Each Dashboard widget's own options (hold a widget to edit).
-        await _addColumnIfMissing(
-          m,
-          settings,
-          settings.dashboardWidgetOptions,
-        );
+        await _addColumnIfMissing(m, settings, settings.dashboardWidgetOptions);
       }
       if (from < 100) {
         // Where the user lives — country-specific defaults and voice add.
@@ -995,7 +991,11 @@ class AppDatabase extends _$AppDatabase {
         // A default account for new transactions (#226); Auto rules every
         // N days, weeks, months or years (#228).
         await _addColumnIfMissing(m, settings, settings.defaultAccountId);
-        await _addColumnIfMissing(m, recurringRules, recurringRules.repeatEvery);
+        await _addColumnIfMissing(
+          m,
+          recurringRules,
+          recurringRules.repeatEvery,
+        );
       }
       if (from < 107) {
         // Add's "More options" remembers whether it was left open (#218).
@@ -1031,6 +1031,14 @@ class AppDatabase extends _$AppDatabase {
         // Budgets over several categories (GitHub #229).
         await m.createTable(multiBudgets);
         await m.createTable(multiBudgetCategories);
+      }
+      if (from < 114) {
+        // Spending in the quick-add notification (GitHub #256).
+        await _addColumnIfMissing(
+          m,
+          settings,
+          settings.notificationSummaryEnabled,
+        );
       }
     },
     beforeOpen: (details) async {
@@ -1682,8 +1690,10 @@ class AppDatabase extends _$AppDatabase {
     if (code == null && amount == null) return;
     if (code == null || amount == null) {
       throw ArgumentError(
-        tr('A foreign amount needs a currency, and a foreign currency needs an '
-        'amount.'),
+        tr(
+          'A foreign amount needs a currency, and a foreign currency needs an '
+          'amount.',
+        ),
       );
     }
     if (!amount.isPositive) {
@@ -1733,7 +1743,9 @@ class AppDatabase extends _$AppDatabase {
       )..where((a) => a.id.equals(accountId))).getSingleOrNull();
       if (account?.type == AccountType.loan) {
         throw ArgumentError(
-          tr('A goal or loan account is not spendable — transfer funds instead.'),
+          tr(
+            'A goal or loan account is not spendable — transfer funds instead.',
+          ),
         );
       }
       if (account?.type == AccountType.goal) {
@@ -1744,10 +1756,14 @@ class AppDatabase extends _$AppDatabase {
         if (!allowed) {
           throw ArgumentError(
             type.isIncomeOrExpense
-                ? tr('Turn on "Show in Money in / out" on this goal to use it '
-                      'here — or transfer funds instead.')
-                : tr('A goal or loan account is not spendable — transfer funds '
-                      'instead.'),
+                ? tr(
+                    'Turn on "Show in Money in / out" on this goal to use it '
+                    'here — or transfer funds instead.',
+                  )
+                : tr(
+                    'A goal or loan account is not spendable — transfer funds '
+                    'instead.',
+                  ),
           );
         }
       }
@@ -1757,7 +1773,9 @@ class AppDatabase extends _$AppDatabase {
     // a label: balances come from PersonEntries, so it never counts toward
     // owe/due.
     if (!type.isPersonMovement && !type.isIncomeOrExpense && personId != null) {
-      throw ArgumentError(tr('Only a person movement or payee names a person.'));
+      throw ArgumentError(
+        tr('Only a person movement or payee names a person.'),
+      );
     }
     if (!type.isIncomeOrExpense && payee != null) {
       throw ArgumentError(tr('Only money in or money out can have a payee.'));
@@ -1801,7 +1819,9 @@ class AppDatabase extends _$AppDatabase {
         }
         if (categoryId != null) {
           throw ArgumentError(
-            tr('Lending is not spending — a person movement carries no category.'),
+            tr(
+              'Lending is not spending — a person movement carries no category.',
+            ),
           );
         }
         if (toAccountId != null) {
@@ -1852,8 +1872,11 @@ class AppDatabase extends _$AppDatabase {
     final rate = await latestRate(code, asOf: date);
     if (rate == null) {
       throw ArgumentError(
-        tr('No exchange rate set for {0} yet — add one in Settings > '
-        'Currency before posting this transaction.', [code]),
+        tr(
+          'No exchange rate set for {0} yet — add one in Settings > '
+          'Currency before posting this transaction.',
+          [code],
+        ),
       );
     }
     return (code, rate.rateToBaseMicros);
@@ -3253,7 +3276,9 @@ class AppDatabase extends _$AppDatabase {
         ? interestAmount
         : null;
     if (interest != null && interest.paise > amount.paise) {
-      throw ArgumentError(tr('Interest cannot be more than the total payment.'));
+      throw ArgumentError(
+        tr('Interest cannot be more than the total payment.'),
+      );
     }
     if (interest != null && interestCategoryId == null) {
       throw ArgumentError(tr('Pick a category for the interest portion.'));
@@ -3439,7 +3464,9 @@ class AppDatabase extends _$AppDatabase {
     if (account == null ||
         account.type != AccountType.card ||
         account.cardKind != CardKind.credit) {
-      throw ArgumentError(tr('Only a credit card can track a statement cycle.'));
+      throw ArgumentError(
+        tr('Only a credit card can track a statement cycle.'),
+      );
     }
     await into(creditCardDetails).insertOnConflictUpdate(
       CreditCardDetailsCompanion.insert(
@@ -3519,8 +3546,10 @@ class AppDatabase extends _$AppDatabase {
         )..where((c) => c.accountId.equals(cardId))).getSingleOrNull();
         if (detail == null) {
           throw ArgumentError(
-            tr("Turn on the card's statement tracking first — that's when the "
-            'bill is due.'),
+            tr(
+              "Turn on the card's statement tracking first — that's when the "
+              'bill is due.',
+            ),
           );
         }
         await _validateTransferTarget(
@@ -3817,7 +3846,9 @@ class AppDatabase extends _$AppDatabase {
         throw ArgumentError(tr('Only a repayment can be counted as money in.'));
       }
       if (accountId == null) {
-        throw ArgumentError(tr('A repayment counted as money in must move money.'));
+        throw ArgumentError(
+          tr('A repayment counted as money in must move money.'),
+        );
       }
     }
     return transaction(() async {
@@ -3969,7 +4000,9 @@ class AppDatabase extends _$AppDatabase {
         throw ArgumentError(tr('Only a repayment can be counted as money in.'));
       }
       if (accountId == null) {
-        throw ArgumentError(tr('A repayment counted as money in must move money.'));
+        throw ArgumentError(
+          tr('A repayment counted as money in must move money.'),
+        );
       }
     }
     return transaction(() async {
@@ -4409,13 +4442,12 @@ class AppDatabase extends _$AppDatabase {
     int id, {
     required bool transferIn,
     required bool transferOut,
-  }) =>
-      (update(accounts)..where((a) => a.id.equals(id))).write(
-        AccountsCompanion(
-          showTransferIn: Value(transferIn),
-          showTransferOut: Value(transferOut),
-        ),
-      );
+  }) => (update(accounts)..where((a) => a.id.equals(id))).write(
+    AccountsCompanion(
+      showTransferIn: Value(transferIn),
+      showTransferOut: Value(transferOut),
+    ),
+  );
 
   /// Puts [id] on Add Transaction's account strip, or takes it off — see
   /// [Accounts.showOnAddPage].
@@ -4636,8 +4668,11 @@ class AppDatabase extends _$AppDatabase {
         final sum = splits.fold(const Money.zero(), (s, e) => s + e.amount);
         if (sum != tx.amount) {
           throw ArgumentError(
-            tr('Split amounts ({0}) must add up to the transaction '
-            'total ({1}).', [sum.paise, tx.amount.paise]),
+            tr(
+              'Split amounts ({0}) must add up to the transaction '
+              'total ({1}).',
+              [sum.paise, tx.amount.paise],
+            ),
           );
         }
       }
@@ -4694,7 +4729,9 @@ class AppDatabase extends _$AppDatabase {
     final resolvedCurrencyCode = linkedAccountId == null ? currencyCode : null;
     if (resolvedCurrencyCode != null &&
         currencyForCode(resolvedCurrencyCode).code != resolvedCurrencyCode) {
-      throw ArgumentError(tr('Unknown currency code: {0}.', [resolvedCurrencyCode]));
+      throw ArgumentError(
+        tr('Unknown currency code: {0}.', [resolvedCurrencyCode]),
+      );
     }
 
     return transaction(() async {
@@ -4963,14 +5000,18 @@ class AppDatabase extends _$AppDatabase {
     )..where((a) => a.id.equals(id))).getSingleOrNull();
     final takesIncomingRules =
         account?.type == AccountType.goal || account?.type == AccountType.loan;
-    final linkedCard = await (select(accounts)
-          ..where((a) => a.linkedAccountId.equals(id))
-          ..limit(1))
-        .getSingleOrNull();
+    final linkedCard =
+        await (select(accounts)
+              ..where((a) => a.linkedAccountId.equals(id))
+              ..limit(1))
+            .getSingleOrNull();
     if (linkedCard != null) {
       throw ArgumentError(
-        tr('"{0}" draws from this account. Remove that card '
-        'first.', [linkedCard.name]),
+        tr(
+          '"{0}" draws from this account. Remove that card '
+          'first.',
+          [linkedCard.name],
+        ),
       );
     }
     if (await countTransactionsForAccount(id) > 0) {
@@ -4978,57 +5019,73 @@ class AppDatabase extends _$AppDatabase {
         tr('This account has transaction history — archive it instead.'),
       );
     }
-    final reminder = await (select(reminders)
-          ..where((r) => r.accountId.equals(id))
-          ..limit(1))
-        .getSingleOrNull();
+    final reminder =
+        await (select(reminders)
+              ..where((r) => r.accountId.equals(id))
+              ..limit(1))
+            .getSingleOrNull();
     if (reminder != null) {
       throw ArgumentError(tr('A reminder still points at this account.'));
     }
-    final rule = await (select(merchantRules)
-          ..where((r) => r.accountId.equals(id))
-          ..limit(1))
-        .getSingleOrNull();
+    final rule =
+        await (select(merchantRules)
+              ..where((r) => r.accountId.equals(id))
+              ..limit(1))
+            .getSingleOrNull();
     if (rule != null) {
       throw ArgumentError(tr('A merchant rule still points at this account.'));
     }
-    final recurring = await (select(recurringRules)
-          ..where((r) => r.accountId.equals(id))
-          ..limit(1))
-        .getSingleOrNull();
+    final recurring =
+        await (select(recurringRules)
+              ..where((r) => r.accountId.equals(id))
+              ..limit(1))
+            .getSingleOrNull();
     if (recurring != null) {
       throw ArgumentError(
-        tr('"{0}" auto-posts from this account. Delete that rule '
-        'first.', [recurring.name]),
+        tr(
+          '"{0}" auto-posts from this account. Delete that rule '
+          'first.',
+          [recurring.name],
+        ),
       );
     }
     if (!takesIncomingRules) {
-      final incoming = await (select(recurringRules)
-            ..where((r) => r.toAccountId.equals(id))
-            ..limit(1))
-          .getSingleOrNull();
+      final incoming =
+          await (select(recurringRules)
+                ..where((r) => r.toAccountId.equals(id))
+                ..limit(1))
+              .getSingleOrNull();
       if (incoming != null) {
         throw ArgumentError(
-          tr('"{0}" auto-posts into this account. Delete that rule '
-          'first.', [incoming.name]),
+          tr(
+            '"{0}" auto-posts into this account. Delete that rule '
+            'first.',
+            [incoming.name],
+          ),
         );
       }
     }
     final settingsRow = await getSettings();
     if (settingsRow.quickAddAccountId == id) {
       throw ArgumentError(
-        tr('The quick-add notification still posts to this account. Change '
-        'that in Settings first.'),
+        tr(
+          'The quick-add notification still posts to this account. Change '
+          'that in Settings first.',
+        ),
       );
     }
-    final template = await (select(transactionTemplates)
-          ..where((t) => t.accountId.equals(id) | t.toAccountId.equals(id))
-          ..limit(1))
-        .getSingleOrNull();
+    final template =
+        await (select(transactionTemplates)
+              ..where((t) => t.accountId.equals(id) | t.toAccountId.equals(id))
+              ..limit(1))
+            .getSingleOrNull();
     if (template != null) {
       throw ArgumentError(
-        tr('"{0}" template still points at this account. Delete '
-        'that template first.', [template.name]),
+        tr(
+          '"{0}" template still points at this account. Delete '
+          'that template first.',
+          [template.name],
+        ),
       );
     }
     return transaction(() async {
@@ -5482,8 +5539,11 @@ class AppDatabase extends _$AppDatabase {
               .getSingleOrNull();
       if (parentBudget != null && amount > parentBudget.amount) {
         throw ArgumentError(
-          tr("A subcategory's budget can't be more than its parent's "
-          '({0}).', [MoneyFormat.symbol(parentBudget.amount)]),
+          tr(
+            "A subcategory's budget can't be more than its parent's "
+            '({0}).',
+            [MoneyFormat.symbol(parentBudget.amount)],
+          ),
         );
       }
     } else {
@@ -5504,9 +5564,12 @@ class AppDatabase extends _$AppDatabase {
               (c) => c.id == childBudget.categoryId,
             );
             throw ArgumentError(
-              tr('{0} is already budgeted '
-              '{1} — lower that first, '
-              'or set this to at least that much.', [childCategory.name, MoneyFormat.symbol(childBudget.amount)]),
+              tr(
+                '{0} is already budgeted '
+                '{1} — lower that first, '
+                'or set this to at least that much.',
+                [childCategory.name, MoneyFormat.symbol(childBudget.amount)],
+              ),
             );
           }
         }
@@ -5581,8 +5644,10 @@ class AppDatabase extends _$AppDatabase {
       if (target.parentId == categoryId ||
           category.parentId == targetCategoryId) {
         throw ArgumentError(
-          tr("A category can't overflow into its own parent or child — the "
-          'budget roll-up already combines them.'),
+          tr(
+            "A category can't overflow into its own parent or child — the "
+            'budget roll-up already combines them.',
+          ),
         );
       }
       var cursor = targetCategoryId;
@@ -5595,8 +5660,10 @@ class AppDatabase extends _$AppDatabase {
         if (next?.overflowTargetCategoryId == null) break;
         if (next!.overflowTargetCategoryId == categoryId) {
           throw ArgumentError(
-            tr('That would create a loop — the target category already '
-            'overflows (directly or indirectly) back into this one.'),
+            tr(
+              'That would create a loop — the target category already '
+              'overflows (directly or indirectly) back into this one.',
+            ),
           );
         }
         cursor = next.overflowTargetCategoryId!;
@@ -6127,20 +6194,31 @@ class AppDatabase extends _$AppDatabase {
     _validateForeignCurrency(foreignCurrencyCode, foreignAmount);
     if (category != null && category.kind != kind) {
       throw ArgumentError(
-        tr('That is a {0} '
-        'category — pick one that matches.', [category.kind == CategoryKind.income ? tr('money-in') : tr('money-out')]),
+        tr(
+          'That is a {0} '
+          'category — pick one that matches.',
+          [
+            category.kind == CategoryKind.income
+                ? tr('money-in')
+                : tr('money-out'),
+          ],
+        ),
       );
     }
     if (frequency == RecurringFrequency.monthly) {
       if (dayOfMonth == null || dayOfMonth < 1 || dayOfMonth > 31) {
-        throw ArgumentError(tr('A monthly rule needs a day of the month (1–31).'));
+        throw ArgumentError(
+          tr('A monthly rule needs a day of the month (1–31).'),
+        );
       }
       if (monthOfYear != null) {
         throw ArgumentError(tr('Only a yearly rule pins a month.'));
       }
     } else if (frequency == RecurringFrequency.yearly) {
       if (dayOfMonth == null || dayOfMonth < 1 || dayOfMonth > 31) {
-        throw ArgumentError(tr('A yearly rule needs a day of the month (1–31).'));
+        throw ArgumentError(
+          tr('A yearly rule needs a day of the month (1–31).'),
+        );
       }
       if (monthOfYear == null || monthOfYear < 1 || monthOfYear > 12) {
         throw ArgumentError(tr('A yearly rule needs a month.'));
@@ -6188,7 +6266,9 @@ class AppDatabase extends _$AppDatabase {
     }
     if (to.linkedAccountId != null) {
       throw ArgumentError(
-        tr('"{0}" draws from its bank — send the money to the bank.', [to.name]),
+        tr('"{0}" draws from its bank — send the money to the bank.', [
+          to.name,
+        ]),
       );
     }
     final from = await (select(
@@ -7035,7 +7115,9 @@ class AppDatabase extends _$AppDatabase {
         pendingTxns,
       )..where((t) => t.id.equals(pendingId))).getSingle();
       if (p.parsedAmount == null || p.parsedDirection == null) {
-        throw ArgumentError(tr('This message has no amount or direction to post.'));
+        throw ArgumentError(
+          tr('This message has no amount or direction to post.'),
+        );
       }
       if (p.createdTransactionId != null) {
         throw ArgumentError(tr('This card was already posted.'));
@@ -7291,36 +7373,37 @@ class AppDatabase extends _$AppDatabase {
   /// go, new ones are added, and a word that belonged to another category
   /// moves here — a word means one category. Added ones never auto-approve
   /// a captured message; they only suggest, until a capture is remembered.
-  Future<void> setCategoryKeywords(int categoryId, Iterable<String> words) =>
-      transaction(() async {
-        final wanted = <String>{
-          for (final w in words)
-            if (normalizeCategoryKeyword(w).isNotEmpty)
-              normalizeCategoryKeyword(w),
-        };
-        final rules = await select(merchantRules).get();
-        for (final r in rules) {
-          final word = _normalizeMerchant(r.matchPattern);
-          final listed = wanted.contains(word);
-          if (r.categoryId == categoryId && !listed) {
-            await (delete(merchantRules)..where((x) => x.id.equals(r.id)))
-                .go();
-          } else if (r.categoryId != categoryId && listed) {
-            await (update(merchantRules)..where((x) => x.id.equals(r.id)))
-                .write(MerchantRulesCompanion(categoryId: Value(categoryId)));
-          }
-        }
-        final known = {for (final r in rules) _normalizeMerchant(r.matchPattern)};
-        for (final word in wanted.difference(known)) {
-          await into(merchantRules).insert(
-            MerchantRulesCompanion.insert(
-              matchPattern: word,
-              categoryId: categoryId,
-              autoApprove: const Value(false),
-            ),
-          );
-        }
-      });
+  Future<void> setCategoryKeywords(
+    int categoryId,
+    Iterable<String> words,
+  ) => transaction(() async {
+    final wanted = <String>{
+      for (final w in words)
+        if (normalizeCategoryKeyword(w).isNotEmpty) normalizeCategoryKeyword(w),
+    };
+    final rules = await select(merchantRules).get();
+    for (final r in rules) {
+      final word = _normalizeMerchant(r.matchPattern);
+      final listed = wanted.contains(word);
+      if (r.categoryId == categoryId && !listed) {
+        await (delete(merchantRules)..where((x) => x.id.equals(r.id))).go();
+      } else if (r.categoryId != categoryId && listed) {
+        await (update(merchantRules)..where((x) => x.id.equals(r.id))).write(
+          MerchantRulesCompanion(categoryId: Value(categoryId)),
+        );
+      }
+    }
+    final known = {for (final r in rules) _normalizeMerchant(r.matchPattern)};
+    for (final word in wanted.difference(known)) {
+      await into(merchantRules).insert(
+        MerchantRulesCompanion.insert(
+          matchPattern: word,
+          categoryId: categoryId,
+          autoApprove: const Value(false),
+        ),
+      );
+    }
+  });
 
   /// A keyword as it's kept and matched: trimmed, lower-case, single-spaced,
   /// at most 40 characters.
@@ -7360,13 +7443,9 @@ class AppDatabase extends _$AppDatabase {
     )..where((r) => r.senderPattern.equals(code))).getSingleOrNull();
     final int id;
     if (existing != null) {
-      await (update(senderRules)..where((r) => r.id.equals(existing.id)))
-          .write(
-            SenderRulesCompanion(
-              bankName: Value(name),
-              enabled: const Value(true),
-            ),
-          );
+      await (update(senderRules)..where((r) => r.id.equals(existing.id))).write(
+        SenderRulesCompanion(bankName: Value(name), enabled: const Value(true)),
+      );
       id = existing.id;
     } else {
       id = await into(senderRules).insert(
@@ -7413,13 +7492,16 @@ class AppDatabase extends _$AppDatabase {
     settings,
   ).write(SettingsCompanion(notificationsEnabled: Value(enabled)));
 
-  Future<void> setShareDuesWithPlanr(bool on) => update(
-    settings,
-  ).write(SettingsCompanion(shareDuesWithPlanr: Value(on)));
+  Future<void> setShareDuesWithPlanr(bool on) =>
+      update(settings).write(SettingsCompanion(shareDuesWithPlanr: Value(on)));
 
   Future<void> setNotificationQuickAddEnabled(bool enabled) => update(
     settings,
   ).write(SettingsCompanion(notificationQuickAddEnabled: Value(enabled)));
+
+  Future<void> setNotificationSummaryEnabled(bool enabled) => update(
+    settings,
+  ).write(SettingsCompanion(notificationSummaryEnabled: Value(enabled)));
 
   /// Null clears back to "use the first account" — see
   /// [resolveQuickAddAccountId].
@@ -7805,15 +7887,15 @@ class AppDatabase extends _$AppDatabase {
         throw ArgumentError(tr('Unknown top bar button.'));
       }
     }
-    await update(settings).write(
-      SettingsCompanion(topBarButtons: Value(ids?.join(','))),
-    );
+    await update(
+      settings,
+    ).write(SettingsCompanion(topBarButtons: Value(ids?.join(','))));
   }
 
   /// What swiping a transaction does each way (GitHub #243); null puts back
   /// the built-in pair.
-  Future<void> setTxSwipeActions(TxSwipeActions? actions) => update(settings)
-      .write(
+  Future<void> setTxSwipeActions(TxSwipeActions? actions) =>
+      update(settings).write(
         SettingsCompanion(
           txSwipeActions: Value(
             actions == null ? null : storeTxSwipeActions(actions),
@@ -7863,9 +7945,13 @@ class AppDatabase extends _$AppDatabase {
     final s = symbol.trim();
     final n = name.trim();
     if (s.isEmpty) throw ArgumentError(tr('Give it a symbol, like ¤ or Tk.'));
-    if (s.length > 8) throw ArgumentError(tr('Keep the symbol to 8 characters.'));
+    if (s.length > 8) {
+      throw ArgumentError(tr('Keep the symbol to 8 characters.'));
+    }
     if (n.isEmpty) throw ArgumentError(tr('Give it a name.'));
-    if (n.length > 40) throw ArgumentError(tr('Keep the name to 40 characters.'));
+    if (n.length > 40) {
+      throw ArgumentError(tr('Keep the name to 40 characters.'));
+    }
     if (decimalDigits < 0 || decimalDigits > 3) {
       throw ArgumentError(tr('Decimal places must be 0 to 3.'));
     }
@@ -7885,7 +7971,9 @@ class AppDatabase extends _$AppDatabase {
       throw ArgumentError(tr('The code is three letters, like XYZ.'));
     }
     if (isBuiltInCurrency(c)) {
-      throw ArgumentError(tr('{0} is already in the list — pick it from there.', [c]));
+      throw ArgumentError(
+        tr('{0} is already in the list — pick it from there.', [c]),
+      );
     }
     final fields = _checkCustomCurrency(
       symbol: symbol,
@@ -7937,7 +8025,9 @@ class AppDatabase extends _$AppDatabase {
   /// still does. Its exchange rates go with it.
   Future<void> deleteCustomCurrency(String code) => transaction(() async {
     if ((await getSettings()).currencyCode == code) {
-      throw ArgumentError(tr("It's your parent currency. Pick another one first."));
+      throw ArgumentError(
+        tr("It's your parent currency. Pick another one first."),
+      );
     }
     final account =
         await (select(accounts)
@@ -8511,14 +8601,18 @@ class AppDatabase extends _$AppDatabase {
         throw ArgumentError(tr("A category can't be its own parent."));
       }
       final self = await categoryById(id);
-      if (self == null) throw ArgumentError(tr('That category no longer exists.'));
+      if (self == null) {
+        throw ArgumentError(tr('That category no longer exists.'));
+      }
       await _assertValidParent(target, self.kind);
       // Two levels only: a category that already has children can't itself
       // become a child, or the tree would grow a third tier.
       if (await countChildCategories(id) > 0) {
         throw ArgumentError(
-          tr('This category has subcategories, so it must stay top-level. '
-          'Move or remove its subcategories first.'),
+          tr(
+            'This category has subcategories, so it must stay top-level. '
+            'Move or remove its subcategories first.',
+          ),
         );
       }
     }
@@ -8544,7 +8638,9 @@ class AppDatabase extends _$AppDatabase {
     }
     if (parent.kind != kind) {
       throw ArgumentError(
-        tr('A subcategory must match its parent — both money in or both money out.'),
+        tr(
+          'A subcategory must match its parent — both money in or both money out.',
+        ),
       );
     }
     if (parent.parentId != null) {
@@ -8642,8 +8738,11 @@ class AppDatabase extends _$AppDatabase {
               ..limit(1))
             .getSingleOrNull();
     if (child != null) {
-      return tr('It still has subcategories (like "{0}"). Delete those '
-          'first.', [child.name]);
+      return tr(
+        'It still has subcategories (like "{0}"). Delete those '
+        'first.',
+        [child.name],
+      );
     }
     return _categoryInUseReason(id);
   }
@@ -8728,34 +8827,39 @@ class AppDatabase extends _$AppDatabase {
     )..where((c) => c.id.isIn(fromCategoryIds))).get();
     if (from.any((c) => c.kind != target.kind)) {
       throw ArgumentError(
-        tr('Move money-out to a money-out category, and money-in to '
-            'money-in.'),
+        tr(
+          'Move money-out to a money-out category, and money-in to '
+          'money-in.',
+        ),
       );
     }
     final now = DateTime.now();
     final moved = <int>{};
-    final direct = await (select(transactions)..where(
-          (t) =>
-              t.id.isIn(transactionIds) & t.categoryId.isIn(fromCategoryIds),
-        ))
-        .get();
+    final direct =
+        await (select(transactions)..where(
+              (t) =>
+                  t.id.isIn(transactionIds) &
+                  t.categoryId.isIn(fromCategoryIds),
+            ))
+            .get();
     if (direct.isNotEmpty) {
-      await (update(transactions)
-            ..where((t) => t.id.isIn([for (final t in direct) t.id])))
-          .write(
-            TransactionsCompanion(
-              categoryId: Value(toCategoryId),
-              updatedAt: Value(now),
-            ),
-          );
+      await (update(
+        transactions,
+      )..where((t) => t.id.isIn([for (final t in direct) t.id]))).write(
+        TransactionsCompanion(
+          categoryId: Value(toCategoryId),
+          updatedAt: Value(now),
+        ),
+      );
       moved.addAll(direct.map((t) => t.id));
     }
-    final legs = await (select(transactionSplits)..where(
-          (s) =>
-              s.transactionId.isIn(transactionIds) &
-              s.categoryId.isIn(fromCategoryIds),
-        ))
-        .get();
+    final legs =
+        await (select(transactionSplits)..where(
+              (s) =>
+                  s.transactionId.isIn(transactionIds) &
+                  s.categoryId.isIn(fromCategoryIds),
+            ))
+            .get();
     if (legs.isNotEmpty) {
       await (update(transactionSplits)
             ..where((s) => s.id.isIn([for (final s in legs) s.id])))
@@ -8793,8 +8897,10 @@ class AppDatabase extends _$AppDatabase {
       return tr("A category can't merge into one of its own subcategories.");
     }
     if (fromHasChildren && into.parentId != null) {
-      return tr('A category with subcategories merges only into a main '
-          'category.');
+      return tr(
+        'A category with subcategories merges only into a main '
+        'category.',
+      );
     }
     return null;
   }
@@ -8810,134 +8916,132 @@ class AppDatabase extends _$AppDatabase {
   /// the rules [setBudgetOverflowTarget] keeps). Covers every table with a
   /// `references(Categories, #id)` column, like [_categoryInUseReason].
   /// Returns how many transactions moved.
-  Future<int> mergeCategory({required int fromId, required int intoId}) =>
-      transaction(() async {
-        final from = await categoryById(fromId);
-        final into = await categoryById(intoId);
-        if (from == null || into == null) {
-          throw ArgumentError(tr('That category no longer exists.'));
-        }
-        final children = await (select(
-          categories,
-        )..where((c) => c.parentId.equals(fromId))).get();
-        final blocker = categoryMergeBlocker(
-          from,
-          into,
-          fromHasChildren: children.isNotEmpty,
-        );
-        if (blocker != null) throw ArgumentError(blocker);
-        final now = DateTime.now();
+  Future<int> mergeCategory({
+    required int fromId,
+    required int intoId,
+  }) => transaction(() async {
+    final from = await categoryById(fromId);
+    final into = await categoryById(intoId);
+    if (from == null || into == null) {
+      throw ArgumentError(tr('That category no longer exists.'));
+    }
+    final children = await (select(
+      categories,
+    )..where((c) => c.parentId.equals(fromId))).get();
+    final blocker = categoryMergeBlocker(
+      from,
+      into,
+      fromHasChildren: children.isNotEmpty,
+    );
+    if (blocker != null) throw ArgumentError(blocker);
+    final now = DateTime.now();
 
-        // Transactions, and those whose split lines used it.
-        final moved = <int>{
-          for (final t in await (select(
-            transactions,
-          )..where((t) => t.categoryId.equals(fromId))).get())
-            t.id,
-        };
-        await (update(transactions)
-              ..where((t) => t.categoryId.equals(fromId)))
-            .write(
-              TransactionsCompanion(
-                categoryId: Value(intoId),
-                updatedAt: Value(now),
-              ),
-            );
-        final legs = await (select(
-          transactionSplits,
-        )..where((s) => s.categoryId.equals(fromId))).get();
-        if (legs.isNotEmpty) {
-          await (update(transactionSplits)
-                ..where((s) => s.categoryId.equals(fromId)))
-              .write(TransactionSplitsCompanion(categoryId: Value(intoId)));
-          final split = {for (final s in legs) s.transactionId};
-          await (update(transactions)..where((t) => t.id.isIn(split))).write(
-            TransactionsCompanion(updatedAt: Value(now)),
-          );
-          moved.addAll(split);
-        }
+    // Transactions, and those whose split lines used it.
+    final moved = <int>{
+      for (final t in await (select(
+        transactions,
+      )..where((t) => t.categoryId.equals(fromId))).get())
+        t.id,
+    };
+    await (update(
+      transactions,
+    )..where((t) => t.categoryId.equals(fromId))).write(
+      TransactionsCompanion(categoryId: Value(intoId), updatedAt: Value(now)),
+    );
+    final legs = await (select(
+      transactionSplits,
+    )..where((s) => s.categoryId.equals(fromId))).get();
+    if (legs.isNotEmpty) {
+      await (update(transactionSplits)
+            ..where((s) => s.categoryId.equals(fromId)))
+          .write(TransactionSplitsCompanion(categoryId: Value(intoId)));
+      final split = {for (final s in legs) s.transactionId};
+      await (update(transactions)..where((t) => t.id.isIn(split))).write(
+        TransactionsCompanion(updatedAt: Value(now)),
+      );
+      moved.addAll(split);
+    }
 
-        // One budget per category: [intoId]'s wins.
-        final intoBudget = await (select(
-          budgets,
-        )..where((b) => b.categoryId.equals(intoId))).getSingleOrNull();
-        if (intoBudget != null) {
-          await (delete(
-            budgets,
-          )..where((b) => b.categoryId.equals(fromId))).go();
-        } else {
-          await (update(budgets)..where((b) => b.categoryId.equals(fromId)))
-              .write(BudgetsCompanion(categoryId: Value(intoId)));
-        }
-        await (update(budgets)
-              ..where((b) => b.overflowTargetCategoryId.equals(fromId)))
-            .write(const BudgetsCompanion(overflowTargetCategoryId: Value(null)));
+    // One budget per category: [intoId]'s wins.
+    final intoBudget = await (select(
+      budgets,
+    )..where((b) => b.categoryId.equals(intoId))).getSingleOrNull();
+    if (intoBudget != null) {
+      await (delete(budgets)..where((b) => b.categoryId.equals(fromId))).go();
+    } else {
+      await (update(budgets)..where((b) => b.categoryId.equals(fromId))).write(
+        BudgetsCompanion(categoryId: Value(intoId)),
+      );
+    }
+    await (update(budgets)
+          ..where((b) => b.overflowTargetCategoryId.equals(fromId)))
+        .write(const BudgetsCompanion(overflowTargetCategoryId: Value(null)));
 
-        // Unique per category (and period, or mode): move what doesn't
-        // collide with [intoId]'s own, drop what does.
-        for (final table in ['budget_alerts', 'mode_category_limits']) {
-          await customUpdate(
-            'UPDATE OR IGNORE $table SET category_id = ? WHERE category_id = ?',
-            variables: [Variable.withInt(intoId), Variable.withInt(fromId)],
-            updates: {budgetAlerts, modeCategoryLimits},
-          );
-        }
-        await (delete(
-          budgetAlerts,
-        )..where((a) => a.categoryId.equals(fromId))).go();
-        await (delete(
-          modeCategoryLimits,
-        )..where((l) => l.categoryId.equals(fromId))).go();
-        await customUpdate(
-          'UPDATE OR IGNORE mode_categories SET category_id = ? '
-          'WHERE category_id = ?',
-          variables: [Variable.withInt(intoId), Variable.withInt(fromId)],
-          updates: {modeCategories},
-        );
-        await (delete(
-          modeCategories,
-        )..where((l) => l.categoryId.equals(fromId))).go();
+    // Unique per category (and period, or mode): move what doesn't
+    // collide with [intoId]'s own, drop what does.
+    for (final table in ['budget_alerts', 'mode_category_limits']) {
+      await customUpdate(
+        'UPDATE OR IGNORE $table SET category_id = ? WHERE category_id = ?',
+        variables: [Variable.withInt(intoId), Variable.withInt(fromId)],
+        updates: {budgetAlerts, modeCategoryLimits},
+      );
+    }
+    await (delete(
+      budgetAlerts,
+    )..where((a) => a.categoryId.equals(fromId))).go();
+    await (delete(
+      modeCategoryLimits,
+    )..where((l) => l.categoryId.equals(fromId))).go();
+    await customUpdate(
+      'UPDATE OR IGNORE mode_categories SET category_id = ? '
+      'WHERE category_id = ?',
+      variables: [Variable.withInt(intoId), Variable.withInt(fromId)],
+      updates: {modeCategories},
+    );
+    await (delete(
+      modeCategories,
+    )..where((l) => l.categoryId.equals(fromId))).go();
 
-        await customUpdate(
-          'UPDATE OR IGNORE multi_budget_categories SET category_id = ? '
-          'WHERE category_id = ?',
-          variables: [Variable.withInt(intoId), Variable.withInt(fromId)],
-          updates: {multiBudgetCategories},
-        );
-        await (delete(
-          multiBudgetCategories,
-        )..where((l) => l.categoryId.equals(fromId))).go();
+    await customUpdate(
+      'UPDATE OR IGNORE multi_budget_categories SET category_id = ? '
+      'WHERE category_id = ?',
+      variables: [Variable.withInt(intoId), Variable.withInt(fromId)],
+      updates: {multiBudgetCategories},
+    );
+    await (delete(
+      multiBudgetCategories,
+    )..where((l) => l.categoryId.equals(fromId))).go();
 
-        // Everything else just follows.
-        await (update(personEntries)..where((e) => e.categoryId.equals(fromId)))
-            .write(PersonEntriesCompanion(categoryId: Value(intoId)));
-        await (update(groupExpenses)..where((e) => e.categoryId.equals(fromId)))
-            .write(GroupExpensesCompanion(categoryId: Value(intoId)));
-        await (update(allocations)..where((a) => a.categoryId.equals(fromId)))
-            .write(AllocationsCompanion(categoryId: Value(intoId)));
-        await (update(modePlannedCosts)
-              ..where((c) => c.categoryId.equals(fromId)))
-            .write(ModePlannedCostsCompanion(categoryId: Value(intoId)));
-        await (update(reminders)..where((r) => r.categoryId.equals(fromId)))
-            .write(RemindersCompanion(categoryId: Value(intoId)));
-        await (update(recurringRules)
-              ..where((r) => r.categoryId.equals(fromId)))
-            .write(RecurringRulesCompanion(categoryId: Value(intoId)));
-        await (update(merchantRules)..where((r) => r.categoryId.equals(fromId)))
-            .write(MerchantRulesCompanion(categoryId: Value(intoId)));
-        await (update(transactionTemplates)
-              ..where((t) => t.categoryId.equals(fromId)))
-            .write(TransactionTemplatesCompanion(categoryId: Value(intoId)));
-        await (update(goalDetails)..where((g) => g.categoryId.equals(fromId)))
-            .write(GoalDetailsCompanion(categoryId: Value(intoId)));
-        await (update(loanDetails)..where((l) => l.categoryId.equals(fromId)))
-            .write(LoanDetailsCompanion(categoryId: Value(intoId)));
-        await (update(categories)..where((c) => c.parentId.equals(fromId)))
-            .write(CategoriesCompanion(parentId: Value(intoId)));
+    // Everything else just follows.
+    await (update(personEntries)..where((e) => e.categoryId.equals(fromId)))
+        .write(PersonEntriesCompanion(categoryId: Value(intoId)));
+    await (update(groupExpenses)..where((e) => e.categoryId.equals(fromId)))
+        .write(GroupExpensesCompanion(categoryId: Value(intoId)));
+    await (update(allocations)..where((a) => a.categoryId.equals(fromId)))
+        .write(AllocationsCompanion(categoryId: Value(intoId)));
+    await (update(modePlannedCosts)..where((c) => c.categoryId.equals(fromId)))
+        .write(ModePlannedCostsCompanion(categoryId: Value(intoId)));
+    await (update(reminders)..where((r) => r.categoryId.equals(fromId))).write(
+      RemindersCompanion(categoryId: Value(intoId)),
+    );
+    await (update(recurringRules)..where((r) => r.categoryId.equals(fromId)))
+        .write(RecurringRulesCompanion(categoryId: Value(intoId)));
+    await (update(merchantRules)..where((r) => r.categoryId.equals(fromId)))
+        .write(MerchantRulesCompanion(categoryId: Value(intoId)));
+    await (update(transactionTemplates)
+          ..where((t) => t.categoryId.equals(fromId)))
+        .write(TransactionTemplatesCompanion(categoryId: Value(intoId)));
+    await (update(goalDetails)..where((g) => g.categoryId.equals(fromId)))
+        .write(GoalDetailsCompanion(categoryId: Value(intoId)));
+    await (update(loanDetails)..where((l) => l.categoryId.equals(fromId)))
+        .write(LoanDetailsCompanion(categoryId: Value(intoId)));
+    await (update(categories)..where((c) => c.parentId.equals(fromId))).write(
+      CategoriesCompanion(parentId: Value(intoId)),
+    );
 
-        await (delete(categories)..where((c) => c.id.equals(fromId))).go();
-        return moved.length;
-      });
+    await (delete(categories)..where((c) => c.id.equals(fromId))).go();
+    return moved.length;
+  });
 
   Future<int> countTransactionsForCategory(int categoryId) async {
     final rows = await (select(

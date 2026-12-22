@@ -146,6 +146,25 @@ class NotificationsSettingsScreen extends ConsumerWidget {
                   if (notificationQuickAddEnabled) ...[
                     Divider(height: 1, indent: 60),
                     _QuickAddAccountTile(trailingStyle: trailingStyle),
+                    Divider(height: 1, indent: 60),
+                    // GitHub #256: the notification as a progress card.
+                    AppSwitchListTile(
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                      ),
+                      secondary: const AppIcon(Icons.donut_large_rounded),
+                      title: const Tr('Show spending'),
+                      subtitle: Tr(
+                        'This period\'s spending against your budgets, with '
+                        'a bar, what\'s left and your top categories.',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: cs.onSurfaceVariant,
+                        ),
+                      ),
+                      value: ref.watch(notificationSummaryEnabledProvider),
+                      onChanged: (v) =>
+                          ref.read(dbProvider).setNotificationSummaryEnabled(v),
+                    ),
                   ],
                 ],
               ),

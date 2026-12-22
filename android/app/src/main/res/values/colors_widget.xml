@@ -13,4 +13,8 @@
          not theme-dependent, so identical in the night variant too. -->
     <color name="widget_income">#16A34A</color>
     <color name="widget_expense">#DC2626</color>
+    <!-- A widget bar before Android 12, which can't colour each bar its
+         own category's colour. -->
+    <color name="widget_progress">#4F46E5</color>
+    <color name="widget_track">#E5E7EB</color>
 </resources>
