@@ -1,50 +1,48 @@
-name: 🏦 Bank SMS support
-description: Request auto-capture support for your bank (or contribute the template!)
+name: 🏦 Add your bank's SMS
+description: Share your bank's messages so XPENC can read them
 title: "bank: "
-labels: [bank-template, good first issue]
+labels: [good first issue]
 body:
   - type: markdown
     attributes:
       value: |
-        The most valuable contribution to XPENC. Bank templates are config + regex,
-        no app internals needed — see the "Adding a bank SMS template" section of
-        [CONTRIBUTING.md](https://github.com/PATILYASHH/XPENC/blob/master/CONTRIBUTING.md).
-
-        ⚠️ **Redact everything personal**: replace amounts, full account numbers,
-        names and reference numbers with `XX`. Keep the message structure intact.
+        ⚠️ **This page is public.** Replace names, account digits, amounts, phone
+        numbers and reference numbers with `X`. Leave every other word, space and
+        symbol as it is — that's what XPENC learns from.
   - type: input
     id: bank
     attributes:
       label: Bank name
-      placeholder: India Post Payments Bank
+      placeholder: Federal Bank
     validations:
       required: true
   - type: input
     id: senders
     attributes:
-      label: SMS sender IDs
-      description: The sender shown in your SMS app (often like XX-IPBMSG)
-      placeholder: JD-IPBMSG, VM-IPBMSG
+      label: Sender name
+      description: Shown at the top of the message in your SMS app. List them all if there are several.
+      placeholder: AX-FEDBNK-S, VM-FEDBNK-S
     validations:
       required: true
   - type: textarea
     id: debit
     attributes:
-      label: Redacted debit (Money Out) samples
+      label: Money out messages
+      description: One of each kind you get — UPI, card, ATM, transfer.
       render: text
-      placeholder: "Rs.XX debited from A/c XX1234 on 01-01-26 to VPA xxxx@ybl. Ref 1234XX. Avl Bal Rs.XX"
+      placeholder: "Debited Rs XX.XX from a/c XXXXX on XXXXXXX XX:XX via UPI to XXXXXX. Ref XXXXXXXXXXXX. Bal Rs XX.XX"
     validations:
       required: true
   - type: textarea
     id: credit
     attributes:
-      label: Redacted credit (Money In) samples
+      label: Money in messages (optional)
+      description: Don't have one? Leave it empty — you can add it later.
       render: text
-    validations:
-      required: true
+      placeholder: "Rs.XX credited to your A/c XXXXXX on XXXXXXXXX XX:XX:XX. BAL-Rs.XX.XX"
   - type: textarea
     id: noise
     attributes:
-      label: Other messages from the same sender (OTP, promos, balance-only)
-      description: So the parser can learn what to ignore.
+      label: Other messages from the same sender (optional)
+      description: OTPs, offers, balance alerts — so XPENC knows what to ignore.
       render: text

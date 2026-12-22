@@ -1,0 +1,256 @@
+@hi
+3431	नया स्वागत
+3432	XPENC पहली बार खुलने पर
+3433	सात एनिमेटेड पेज तय करते हैं कि पैसे का हिसाब कैसे रखना है, थीम, देश, मुद्रा और भाषा, खाते और बजट। पहले से इस्तेमाल करते हैं? यह आपको सीधे बैकअप और रीस्टोर पर ले जाता है।
+3434	निवेश
+3435	और → Plan & Automate → निवेश
+3436	शेयर, क्रिप्टो, म्यूचुअल फ़ंड या सोने को अपने नाम दिए समूहों में ट्रैक करें। आपने कितना चुकाया और आज का भाव लिखें, और मुनाफ़ा या नुक़सान देखें। चार्ट, और ख़रीदना व बेचना भी है।
+3437	आपके बैंक और ऐप के असली लोगो
+3438	सेटिंग्स → रूप → Logos
+3439	xpenc.in/icons से अपने देश का लोगो पैक लें और इम्पोर्ट करें। फिर उसके लोगो खातों, श्रेणियों और लेन-देन पर लगाएँ।
+3440	ब्याज कमाने वाले लक्ष्य
+3441	और → लक्ष्य और लोन → कोई लक्ष्य
+3442	फ़िक्स्ड डिपॉज़िट या बचत योजना के लिए ब्याज दर, लॉक-इन तारीख़ और समय से पहले निकालने का जुर्माना तय करें, और देखें कि मैच्योरिटी पर कितना मिलेगा। Record interest बैंक का दिया ब्याज जोड़ता है।
+3443	किसी के साथ बाँटें
+3444	जोड़ें → ख़र्च → More options
+3445	दो लोगों का भुगतान किया? व्यक्ति चुनें और उसका हिस्सा लिखें। आपका हिस्सा ख़र्च में जाता है, और उसका हिस्सा उस पर आपका बकाया बनता है।
+3446	➕ पर एक टैप से जोड़ें खुलता है
+3447	➕ पर टैप या डबल-टैप करें
+3448	एक टैप से जोड़ें खुलता है, या आपके टेम्पलेट, अगर आपने बनाए हैं। डबल-टैप से Type it खुलता है, जहाँ पूरी एंट्री एक लाइन में लिख सकते हैं।
+3449	छोटा जोड़ें पेज
+3450	जोड़ें → More options
+3451	रकम, खाता और श्रेणी सबसे पहले आते हैं। प्राप्तकर्ता, नोट और बँटवारा More options में हैं, और आप उसे खुला छोड़ें तो ऐप याद रखता है।
+3452	Type it आपके शब्द पूरे करता है
+3453	➕ पर डबल-टैप करें
+3454	लिखते समय यह श्रेणियाँ और पुरानी एंट्री सुझाता है। जिस खाते से भुगतान करना है उसके कार्ड पर टैप करें, या भुगतान बाँटने के लिए एक से ज़्यादा पर।
+3455	जोड़ें में कम टाइपिंग
+3456	जोड़ें → नोट, और जोड़ें → तारीख़
+3457	पहले लिखे नोट, नोट फ़ील्ड के नीचे दिखते हैं, बस टैप करें। तारीख़ चुनते समय आपकी पिछली तारीख़ भी मिलती है, जो किसी बीते दिन की कई एंट्री जोड़ने में काम आती है।
+3458	आपका डिफ़ॉल्ट खाता
+3459	कोई खाता → खाता बदलें → Use for new transactions
+3460	नई एंट्री पिछली बार वाले खाते के बजाय आपके चुने खाते से शुरू होती हैं।
+3461	दो श्रेणियाँ मिलाएँ
+3462	श्रेणियाँ → कोई श्रेणी → ⋮ → Merge into…
+3463	एक श्रेणी का सब कुछ दूसरी में चला जाता है, और ख़ाली श्रेणी हट जाती है। पहले एक बैकअप लिया जाता है।
+3464	ऑटो नियम: हर 3 महीने, या डॉलर में
+3465	ऑटो → New rule
+3466	हर 3 महीने, हर 28 दिन या हर 2 साल में दोहराएँ। नियम की क़ीमत विदेशी मुद्रा में भी हो सकती है, जो आपकी सहेजी दर से भर जाती है।
+3467	मूल तारीख़ पर कॉपी करें
+3468	लेन-देन → किसी लेन-देन को दबाकर रखें
+3469	पुराने लेन-देन को आज की तारीख़ पर कॉपी करें, या उसी दिन पर जब वह हुआ था।
+3470	अपना ग्लास चुनें
+3471	सेटिंग्स → रूप → थीम → ग्लास
+3472	Liquid Glass या Glassmorphism चुनें, और साफ़ से फ़्रॉस्टेड तक स्लाइड करें। बटन और टैब अब ज़्यादा नरमी से चलते हैं, और आप टैब बार पर उँगली खिसका सकते हैं।
+3473	16 रंग, और आपका अपना
+3474	जहाँ भी आप रंग चुनते हैं
+3475	श्रेणियों, टैग, खातों, लक्ष्यों, लोन और शॉपिंग लिस्ट में वही 16 रंग हैं। अपना रंग बनाने के लिए क़तार के आख़िर में ＋ पर टैप करें।
+3476	चुनें कि स्वाइप क्या करे
+3477	सेटिंग्स → Advanced Features → Swipe actions
+3478	लेन-देन को बाएँ या दाएँ स्वाइप करके हटाएँ, बदलें, कॉपी करें, शेयर करें या टेम्पलेट के रूप में सहेजें।
+3479	आपका अपना टॉप बार
+3480	सेटिंग्स → Advanced Features → Customize top bar
+3481	हर टैब के लिए तीन तक बटन चुनें, जैसे लॉक करना, रकम छिपाना या खोज, और खींचकर उनका क्रम बदलें।
+3482	ऐप आइकन से जोड़ें
+3483	होम स्क्रीन → XPENC आइकन को दबाकर रखें
+3484	Money out और Money in आपको सीधे जोड़ें पर ले जाते हैं।
+3485	चार्ट से श्रेणी खोलें
+3486	डैशबोर्ड → ख़र्च
+3487	नाम देखने के लिए किसी हिस्से पर टैप करें, फिर उस महीने की वह श्रेणी खोलने के लिए दोबारा टैप करें।
+3488	बेसिक, मॉडरेट, एक्सपर्ट
+3489	सेटिंग्स → स्तर और बजटिंग
+3490	Medium अब मॉडरेट है, और Pro अब एक्सपर्ट। आपका डेटा वैसा ही रहता है।
+3491	छोटे सुधार
+3492	खाते और लेन-देन
+3493	रकम छिपाने पर अब महीने के कुल भी छिपते हैं। संग्रहित खातों का नाम पुराने लेन-देन पर बना रहता है। बैंक का नाम और आख़िरी 4 अंक बाद में भी जोड़ सकते हैं।
+@de
+3431	Ein neuer Start
+3432	Wenn XPENC zum ersten Mal öffnet
+3433	Sieben animierte Seiten richten ein, wie du Geld erfasst, dazu Design, Land, Währung und Sprache, Konten und Budgets. Schon dabei? Dann geht es direkt zu Sichern & Wiederherstellen.
+3434	Investitionen
+3435	Mehr → Plan & Automate → Investitionen
+3436	Verfolge Aktien, Krypto, Fonds oder Gold in Gruppen, die du selbst benennst. Gib Kaufpreis und heutigen Preis ein und sieh Gewinn oder Verlust, mit Diagrammen, Nachkauf und Verkauf.
+3437	Echte Logos für deine Bank und Apps
+3438	Einstellungen → Erscheinungsbild → Logos
+3439	Hol dir auf xpenc.in/icons ein Logo-Paket für dein Land und importiere es. Danach kannst du die Logos für Konten, Kategorien und Buchungen nutzen.
+3440	Ziele, die Zinsen bringen
+3441	Mehr → Ziele & Kredite → ein Ziel
+3442	Für Festgeld oder Sparpläne: Lege Zinssatz, Sperrfrist und Gebühr für vorzeitiges Abheben fest und sieh, was am Ende herauskommt. Record interest bucht die Zinsen deiner Bank.
+3443	Mit jemandem teilen
+3444	Hinzufügen → Ausgaben → More options
+3445	Für zwei bezahlt? Wähle die Person und gib ihren Anteil ein. Dein Teil wird als Ausgabe gespeichert, der andere als Geld, das sie dir schuldet.
+3446	Ein Tipp auf ➕ öffnet Hinzufügen
+3447	Auf ➕ tippen oder doppeltippen
+3448	Ein Tipp öffnet Hinzufügen oder deine Vorlagen, falls du welche hast. Doppeltippen öffnet Type it, dort schreibst du die ganze Buchung in eine Zeile.
+3449	Hinzufügen ist kürzer
+3450	Hinzufügen → More options
+3451	Betrag, Konto und Kategorie kommen zuerst. Empfänger, Notiz und Aufteilungen stehen unter More options, und die App merkt sich, ob du es offen lässt.
+3452	Type it ergänzt deine Wörter
+3453	Auf ➕ doppeltippen
+3454	Beim Tippen schlägt es Kategorien und frühere Buchungen vor. Tippe auf eine Kontokarte, um damit zu zahlen, oder auf mehrere, um die Zahlung aufzuteilen.
+3455	Weniger tippen beim Hinzufügen
+3456	Hinzufügen → Notiz und Hinzufügen → Datum
+3457	Frühere Notizen stehen zum Antippen unter dem Notizfeld. Bei der Datumswahl gibt es dein zuletzt genutztes Datum, praktisch für mehrere Buchungen an einem vergangenen Tag.
+3458	Dein Standardkonto
+3459	Ein Konto → Konto bearbeiten → Use for new transactions
+3460	Neue Buchungen beginnen mit dem Konto, das du wählst, statt mit dem zuletzt genutzten.
+3461	Zwei Kategorien zusammenführen
+3462	Kategorien → eine Kategorie → ⋮ → Merge into…
+3463	Alles aus der einen Kategorie wandert in die andere, und die leere wird entfernt. Vorher wird ein Backup erstellt.
+3464	Auto-Regeln: alle 3 Monate oder in Dollar
+3465	Auto → New rule
+3466	Wiederhole alle 3 Monate, alle 28 Tage oder alle 2 Jahre. Eine Regel kann auch einen Preis in Fremdwährung haben, der mit deinem gespeicherten Kurs umgerechnet wird.
+3467	Duplizieren am ursprünglichen Datum
+3468	Buchungen → eine Buchung halten
+3469	Kopiere eine ältere Buchung auf heute oder auf den Tag, an dem sie stattfand.
+3470	Wähle dein Glas
+3471	Einstellungen → Erscheinungsbild → Design → Glas
+3472	Wähle Liquid Glass oder Glassmorphism und schiebe von klar bis matt. Tasten und Tabs federn weicher, und du kannst über die Tableiste ziehen.
+3473	16 Farben und deine eigene
+3474	Überall, wo du eine Farbe wählst
+3475	Kategorien, Tags, Konten, Ziele, Kredite und Einkaufslisten teilen sich 16 Farben. Tippe am Ende der Reihe auf ＋, um deine eigene zu mischen.
+3476	Bestimme, was Wischen tut
+3477	Einstellungen → Advanced Features → Swipe actions
+3478	Wische eine Buchung nach links oder rechts, um sie zu löschen, zu bearbeiten, zu duplizieren, zu teilen oder als Vorlage zu speichern.
+3479	Deine eigene obere Leiste
+3480	Einstellungen → Advanced Features → Customize top bar
+3481	Wähle bis zu drei Tasten für jeden Tab, etwa Sperren, Beträge ausblenden oder Suche, und zieh sie in deine Reihenfolge.
+3482	Hinzufügen über das App-Symbol
+3483	Startbildschirm → das XPENC-Symbol halten
+3484	Money out und Money in bringen dich direkt zu Hinzufügen.
+3485	Kategorie aus dem Diagramm öffnen
+3486	Übersicht → Ausgaben
+3487	Tippe auf ein Segment, um den Namen zu sehen, und noch einmal, um die Kategorie für den Monat zu öffnen.
+3488	Basis, Moderat, Experte
+3489	Einstellungen → Stufe & Budgetierung
+3490	Medium heißt jetzt Moderat und Pro heißt jetzt Experte. Deine Daten bleiben gleich.
+3491	Kleine Korrekturen
+3492	Konten und Buchungen
+3493	Beim Ausblenden von Beträgen verschwinden jetzt auch die Monatssummen. Archivierte Konten behalten ihren Namen bei alten Buchungen. Bankname und letzte 4 Ziffern lassen sich später ergänzen.
+@ja
+3431	新しいスタート画面
+3432	XPENC を初めて開いたとき
+3433	動きのある 7 ページで、お金の記録方法、テーマ、国・通貨・言語、口座、予算を設定できます。以前から使っている方は、そのままバックアップと復元へ進めます。
+3434	投資
+3435	その他 → Plan & Automate → 投資
+3436	株式、暗号資産、投資信託、金などを、自分で名前を付けたグループで管理できます。購入額と今日の価格を入力すると損益が分かり、グラフ、買い増し、売却にも対応しています。
+3437	銀行やアプリの本物のロゴ
+3438	設定 → 外観 → Logos
+3439	xpenc.in/icons から自分の国のロゴパックを入手して読み込むと、口座、カテゴリ、取引にロゴを使えます。
+3440	利息がつく目標
+3441	その他 → 目標とローン → 目標を選ぶ
+3442	定期預金や積立向けに、金利、ロック期限、中途解約の手数料を設定し、満期の金額を確認できます。Record interest で銀行から付いた利息を追加します。
+3443	誰かと分ける
+3444	追加 → 支出 → More options
+3445	2 人分を支払ったら、相手を選んでその分の金額を入力します。自分の分は支出に、相手の分は貸しとして保存されます。
+3446	➕ を 1 回タップで追加を開く
+3447	➕ をタップ、またはダブルタップ
+3448	1 回のタップで追加画面が開きます。テンプレートがあればその一覧が開きます。ダブルタップすると Type it が開き、1 行で取引全体を入力できます。
+3449	追加画面がすっきり
+3450	追加 → More options
+3451	金額、口座、カテゴリが先に表示されます。支払先、メモ、分割は More options にあり、開いたままにするとその状態を覚えます。
+3452	Type it が入力を補完
+3453	➕ をダブルタップ
+3454	入力中にカテゴリや過去の取引を提案します。口座カードをタップするとその口座で支払い、複数タップすると支払いを分割できます。
+3455	追加での入力を減らす
+3456	追加 → メモ、追加 → 日付
+3457	以前書いたメモがメモ欄の下に表示され、タップで入力できます。日付の選択には最後に使った日付も表示され、過去の同じ日の取引をまとめて追加するときに便利です。
+3458	既定の口座
+3459	口座 → 口座を編集 → Use for new transactions
+3460	新しい取引は、最後に使った口座ではなく、選んだ口座から始まります。
+3461	2 つのカテゴリを統合
+3462	カテゴリ → カテゴリを選ぶ → ⋮ → Merge into…
+3463	一方のカテゴリの内容がすべてもう一方に移り、空になったカテゴリは削除されます。先にバックアップが作成されます。
+3464	オートルール：3 か月ごと、外貨建ても
+3465	オート → New rule
+3466	3 か月ごと、28 日ごと、2 年ごとなどで繰り返せます。外貨で価格を設定し、保存したレートで金額を入力することもできます。
+3467	元の日付で複製
+3468	取引 → 取引を長押し
+3469	過去の取引を、今日の日付または元の日付にコピーできます。
+3470	好みのグラスを選ぶ
+3471	設定 → 外観 → テーマ → グラス
+3472	Liquid Glass か Glassmorphism を選び、透明からすりガラスまで調整できます。ボタンやタブの動きがなめらかになり、タブバーをドラッグして移動できます。
+3473	16 色と自分だけの色
+3474	色を選ぶすべての場所
+3475	カテゴリ、タグ、口座、目標、ローン、買い物リストで同じ 16 色を使えます。列の最後の ＋ をタップすると自分の色を作れます。
+3476	スワイプの動作を選ぶ
+3477	設定 → Advanced Features → Swipe actions
+3478	取引を左右にスワイプして、削除、編集、複製、共有、テンプレートとして保存ができます。
+3479	自分用の上部バー
+3480	設定 → Advanced Features → Customize top bar
+3481	ロック、金額を隠す、検索など、すべてのタブに表示するボタンを 3 つまで選び、ドラッグで並べ替えられます。
+3482	アプリのアイコンから追加
+3483	ホーム画面 → XPENC のアイコンを長押し
+3484	Money out と Money in から、すぐに追加画面へ進めます。
+3485	グラフからカテゴリを開く
+3486	ダッシュボード → 支出
+3487	グラフの一部をタップすると名前が表示され、もう一度タップするとその月のカテゴリが開きます。
+3488	ベーシック、モデレート、エキスパート
+3489	設定 → レベルと予算管理
+3490	Medium はモデレートに、Pro はエキスパートに名前が変わりました。データはそのままです。
+3491	小さな修正
+3492	口座と取引
+3493	金額を隠すと、月の合計も隠れるようになりました。アーカイブした口座の名前は過去の取引に残ります。銀行名と下 4 桁は後から追加できます。
+@ru
+3431	Новое знакомство
+3432	При первом запуске XPENC
+3433	Семь анимированных страниц помогают выбрать способ учёта, тему, страну, валюту и язык, добавить счета и бюджеты. Уже пользовались XPENC? Вы сразу попадёте в резервное копирование.
+3434	Инвестиции
+3435	Ещё → Plan & Automate → Инвестиции
+3436	Следите за акциями, криптовалютой, фондами или золотом в группах со своими названиями. Укажите цену покупки и сегодняшнюю цену, чтобы увидеть прибыль или убыток. Есть графики, докупка и продажа.
+3437	Настоящие логотипы банка и приложений
+3438	Настройки → Оформление → Logos
+3439	Скачайте набор логотипов для своей страны на xpenc.in/icons и импортируйте его. Логотипы можно ставить на счета, категории и операции.
+3440	Цели с процентами
+3441	Ещё → Цели и кредиты → цель
+3442	Для вклада или накоплений: задайте ставку, срок блокировки и штраф за досрочное снятие и узнайте сумму к концу срока. Record interest добавляет проценты, начисленные банком.
+3443	Разделить с кем-то
+3444	Добавить → Расходы → More options
+3445	Заплатили за двоих? Выберите человека и укажите его долю. Ваша часть сохранится как расход, а его часть — как долг перед вами.
+3446	Одно касание ➕ открывает добавление
+3447	Коснитесь ➕ один раз или дважды
+3448	Одно касание открывает добавление или ваши шаблоны, если они есть. Двойное открывает Type it, где всю операцию можно записать одной строкой.
+3449	Добавление стало короче
+3450	Добавить → More options
+3451	Сначала идут сумма, счёт и категория. Получатель, заметка и разделение находятся в More options, и приложение помнит, если вы оставили их открытыми.
+3452	Type it дописывает слова
+3453	Дважды коснитесь ➕
+3454	При вводе появляются подсказки с категориями и прошлыми операциями. Коснитесь карточки счёта, чтобы заплатить с него, или нескольких, чтобы разделить платёж.
+3455	Меньше ввода при добавлении
+3456	Добавить → Заметка и Добавить → дата
+3457	Прежние заметки показаны под полем заметки, их можно вставить касанием. При выборе даты есть последняя использованная: удобно, когда добавляете несколько операций за один прошедший день.
+3458	Ваш счёт по умолчанию
+3459	Счёт → Изменить счёт → Use for new transactions
+3460	Новые операции начинаются с выбранного вами счёта, а не с последнего использованного.
+3461	Объединение двух категорий
+3462	Категории → категория → ⋮ → Merge into…
+3463	Всё из одной категории переходит в другую, а пустая удаляется. Сначала создаётся резервная копия.
+3464	Автоправила: раз в 3 месяца или в долларах
+3465	Авто → New rule
+3466	Повторяйте каждые 3 месяца, 28 дней или 2 года. Цену в правиле можно указать в иностранной валюте, и сумма рассчитается по сохранённому курсу.
+3467	Дублирование с исходной датой
+3468	Операции → удерживайте операцию
+3469	Скопируйте старую операцию на сегодня или на тот день, когда она была.
+3470	Выберите своё стекло
+3471	Настройки → Оформление → Тема → Стекло
+3472	Выберите Liquid Glass или Glassmorphism и настройте от прозрачного до матового. Кнопки и вкладки движутся мягче, а по панели вкладок можно вести пальцем.
+3473	16 цветов и свой собственный
+3474	Везде, где выбирается цвет
+3475	У категорий, тегов, счетов, целей, кредитов и списков покупок общие 16 цветов. Нажмите ＋ в конце ряда, чтобы создать свой.
+3476	Выберите действие для смахивания
+3477	Настройки → Advanced Features → Swipe actions
+3478	Смахните операцию влево или вправо, чтобы удалить, изменить, дублировать, отправить или сохранить её как шаблон.
+3479	Своя верхняя панель
+3480	Настройки → Advanced Features → Customize top bar
+3481	Выберите до трёх кнопок для всех вкладок, например блокировку, скрытие сумм или поиск, и перетащите их в нужном порядке.
+3482	Добавление со значка приложения
+3483	Главный экран → удерживайте значок XPENC
+3484	Money out и Money in сразу открывают добавление.
+3485	Категория прямо из диаграммы
+3486	Обзор → Расходы
+3487	Коснитесь сектора, чтобы увидеть название, и ещё раз, чтобы открыть эту категорию за месяц.
+3488	Базовый, Умеренный, Эксперт
+3489	Настройки → Уровень и бюджетирование
+3490	Medium теперь называется «Умеренный», а Pro — «Эксперт». Ваши данные не меняются.
+3491	Небольшие исправления
+3492	Счета и операции
+3493	При скрытии сумм теперь скрываются и итоги за месяц. Архивные счета сохраняют имя в прошлых операциях. Название банка и последние 4 цифры можно добавить позже.

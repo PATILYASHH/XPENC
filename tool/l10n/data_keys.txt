@@ -98,7 +98,6 @@ Tools
 Quick actions ring
 Eight shortcuts one gesture away: hold the ➕ and a ring opens mid-screen with ✕ (cancel) in the centre.
 Keep holding and slide toward a shortcut, then let go. Choose what sits in each slot — any screen, a calculator, Add money in/out or a saved transaction template — in Settings → Quick Actions.
-Calculators (Beta)
 FD & RD, Loan EMI (year-wise schedule, prepayment savings), SIP & Lumpsum with yearly step-up, PPF, GST, and Income Tax for India (new vs old regime), the US, the UK and Germany.
 Pick a calculator and type — results update live. For Income Tax, choose the country first. Nothing is saved to your ledger.
 Insights
@@ -129,118 +128,10 @@ Travel spends, split with friends, abroad or at home
 Blank
 A wedding, a festival, a move — set it up your way
 Yearly Auto rules
-For an annual subscription or insurance — it repeats on the day and month it starts.
-Foreign amounts use your rate
-With a rate saved in Settings → Currencies, typing what it cost there fills in the amount here.
-Goals as pockets
-Move money between goals, or pay a loan from one. Hide Transfer in / out on any account from Edit account.
-Card bills that pay themselves
-On each due date, what’s left of the statement moves from the account you pick — nothing if it’s already paid.
-Your card's statement, as it closed
-See what the statement said, what you’ve paid since and what’s left by the due date. New purchases build the next statement.
-Your month starts on payday
-Any day up to the 31st, or the last working day of the month — Dashboard, Budgets and Stats run payday to payday.
-Share category templates
-Send your category structure as a file, import one someone shared, or start from the ready-made 50/30/20 — Needs and Wants. More templates, from the community too, are on xpenc.in/templates.
-Budget alerts at several levels
-Pick 50%, 80%, 100% — any levels you like. Each one alerts once a period, so you feel the spending climb.
-What you own, what you owe
-Total money now shows its two halves: everything in credit, and every card bill and loan you still owe.
-Arrange your accounts
-Drag your accounts into the order you want. The Dashboard and Accounts both follow it, and new accounts join the end.
-Skip one payment
-Away for a month, or paid it another way? Skip the next date only — nothing posts, and the rule carries on from the one after.
-Share straight to WhatsApp
-Slide between Image and PDF, pick the period, then send it straight into their WhatsApp or Messages chat. When they owe you, a QR of your UPI ID with the amount lets them scan and pay.
 Where you're heading
-Your money on hand 3, 6 or 12 months from now: auto rules on the dates they post, plus your usual spending from the last 3 months. See the lowest point too — and the day you’d run short, if you would.
-A more finished Glass
-Buttons and tabs answer your touch instantly, sheets stretch and spring back, the month picker frosts over, and lists fade softly under the top bar. On a tablet the tab bar sits centred.
-Add money from the Calendar
-Money in, money out or a reminder, already dated to the day you picked. Wandered off to another day? Today takes you straight back.
-Connector friends in Persons
-Add a person straight from your Connector friends, or hold someone already here to link them. They show as @username. On a phone it reads the list the Connector app shares — XPENC still never goes online.
-Backups from Connector come in by themselves
-Connector pulled a newer backup from your other phone? XPENC takes it in as it opens — on its own when nothing here would be lost, after asking when this phone has changes of its own. A copy is saved first. XPENC still never touches the internet.
-Your lock stays yours
-Backups no longer hold your PIN, recovery phrase or authenticator secret, and importing another phone’s backup keeps this phone’s own PIN length — so your PIN always still types.
-XPENC on a computer
-A preview of XPENC in your browser — offline, your data stays in that browser. Bring a phone backup over with Import from file, or turn on Connector there (Settings → Connector) to keep it in sync with your phones.
-A mode is now its own little app
-Switch a trip ON and the app is the trip: the home shows what’s left to spend and how much a day, Persons shows only the people with you (starting from zero), each account shows what you gave the trip, and limits ask before you go over. Split bills with your people, plan costs up front, fill a trip wallet — and share the summary at the end.
-Modes: a trip, in focus
-Set up a trip — dates, budget, the accounts and categories it uses, tags for every spend — and switch it ON. Everything you add joins it, and the app shows only what the trip needs. Afterwards it’s one line in Transactions that opens into the whole story.
-A page for every category
-How much went to it this month, this year or all time — split by subcategory for a parent — with every transaction behind the figure.
-Pay straight from a savings goal
-Turn it on and the goal works like a pocket of your bank account: pick it for money in or money out, and its balance moves with them. Off by default — a goal stays transfer-only until you say so.
-Transfer in / out from an account
-One tap starts a transfer with that account already filled in. Keep cash at home as its own account and withdraw from it into your wallet like an ATM — Add account → Cash suggests Cash at home (V-ATM).
 Running balance
-Every entry shows the balance right after it, like a bank passbook — the same figure your statement PDF prints. Off by default.
-Auto transfers
-Move money on a schedule between your own accounts — bank to cash, a card bill, into a goal or towards a loan. It replaces G&L; goal and loan rules work as before.
-Tags on money lent and borrowed
-Tag an entry like any transaction — each one shows its tags on the person’s page, and when the money moved through an account, its transaction carries them too, so it turns up when you filter by tag.
-Make your own currency
 For a currency XPENC doesn’t list: a three-letter code, a symbol, a name and its decimal places. It works like any other — as your parent currency, an account’s own, or with an exchange rate.
-Start the week on Sunday or Monday
-The Calendar tab and every date picker follow it. Monday is the default.
-Contacts stay closed when access is off
-Say no to contacts access, or turn it off, and every “from contacts” button goes away — XPENC never opens your address book without it. Turn it back on here and they return.
 Money in and Money out
-Income and Expense are now Money in and Money out — a refund or a meal voucher isn’t income, and not every payment is an expense. Your data and backups don’t change.
-Pick your own colours
-Choose the colour for money in, money out, transfers and people — from the swatches or any hex colour. Transaction icons can follow their category, the money colour, or one colour for all.
-All your accounts in one card
-Pick One card to see every account and its balance at a glance, with nothing to swipe. Slider keeps the row of cards.
-Change an account’s icon and colour
-Rename it and pick a new colour and icon together — two accounts that looked alike no longer have to be deleted and re-created.
-Bring back an archived category
-Restore any archived category — a parent brings its subcategories back. One that was never used can be deleted for good.
-A photo for anyone
-Pick a profile photo from your gallery — no contact needed. It’s shrunk to avatar size and kept on your phone.
-Your own emoji as a category icon
-Tap ➕ under Emoji and type any emoji with your keyboard — 🍕 for food, 🐶 for the dog. It shows wherever that category does, and the emoji you’ve used stay one tap away for the next one.
-XPENC on iPhone
-The same app, now on iPhone through SideStore or AltStore. A backup made here restores there and the other way round, so switching phones doesn’t mean starting over.
-Share as a PDF or an image
-Pick PDF for a clean, printable document — a receipt for a transaction, a statement with a running balance for a person, every expense and who owes whom for a group. Pick Image for a styled card, dark or light, ready for any chat.
-Hide a transaction from screenshots
-Turn it on and the transaction shows as a frosted “Hidden · hold to view” row everywhere it’s listed, so a screenshot or screen recording only catches the frost. Hold the row to see it — screenshots and recordings are blocked while you do, and while its own page is open.
-Make the Dashboard yours
-Drag widgets into the order you want, take off the ones you don’t, and add new ones: Cash flow, Savings goals, Loans, Shortcuts, Groups and Shopping lists.
-Look back at any month
-Pick a past month and the Dashboard shows it as it closed: its opening and closing balance, account balances and who owed whom on its last day, and its own transactions.
-Shortcuts to related pages
-Every module now has a row of shortcuts to the pages that go with it — Currency from Accounts, Categories from Budgets, Tags and Payees from Transactions, and more. On the Dashboard, tap Total money to pick which accounts count toward it.
-Glass grows out of what you tap
-Switch tabs and the top bar resizes to the new tab’s buttons. Settled, Archived and Inbox grow down out of the top bar; New group grows out of its button; pages from More open on a calmer spring. The Transactions filters sit on frosted glass, and a person’s photo lights their card with its own colour.
-Glass that moves like liquid
-The tab bar now transforms into whatever you open from it: every sheet and every page in More grows up out of the bar on a spring and folds back into it when you close it. A quick action makes the ➕ itself swell into the page. Search on Transactions turns the top bar into the search field. And the glass takes the light of what's behind it — scroll something colourful under the tab bar and its edge glows with that colour.
-Glass quick actions, and smoother everything
-Hold the ➕ and your quick actions spring out onto two arcs in the corner — slide your thumb to one and let go, and the ➕ swells into its page. XPENC also runs at your screen’s full refresh rate now (90/120 Hz where the phone supports it), with calmer, smoother motion throughout Glass. The top bar is now a floating glass capsule too: tabs scroll under it to the top of the screen, the big title flies into it as you scroll, and the tab bar grows into the month picker. Person photos now show on their transactions too, Persons scrolls under the bar and its switch, and hidden amounts turn to frosted glass.
-New themes: Classic, Noir and Glass
-Glass is Liquid Glass, like iPhone: frosted cards, a floating tab bar with a sliding glass droplet, large titles under glass buttons, floating sheets, iOS icons and switches, swipe-back pages and bouncy scrolling — on a background you pick: Aurora, White, Black, Ocean, Sunset or Nebula. Noir (was Bold) is heavier and bolder and now has a light version too. Light, Dark or System is now its own choice. Colourful, Midnight and Cove are retired; if you used one, you are on Classic, with your light or dark choice kept.
-People as payees
-Pick one of your people as the payee — like money given to a parent that is not coming back. It shows on their page in a small "As payee" list but never counts toward owe/due. Add people or payees straight from contacts; someone already saved is reused, never duplicated. In Payees, "Connect to person" joins a payee to someone in People.
-Hold the ➕ and a ring of 8 shortcuts opens mid-screen — slide toward one to open it, or back to ✕ in the centre to cancel. Any slot can be a screen, a calculator, Add money in/out or a saved transaction template. Your old 3 shortcuts carry over.
-Settled, instead of vanishing
-When someone's balance reaches zero, XPENC now asks: Move to Settled, Archive, or Keep here — nothing disappears on its own. Settled people and groups keep their history and move back by themselves the moment money is owed again.
-Delete a person or group
-Delete now works even with history: every entry and group expense goes with it, and the money they moved is put back in your accounts. The confirm dialog says exactly how much will be removed.
-FD & RD, Loan EMI with a year-wise schedule and prepayment savings, SIP & Lumpsum with yearly step-up, PPF, GST, and Income Tax for India (new vs old regime), the US, the UK and Germany. Results update as you type.
-App says ₹100 in cash but your wallet has ₹75? Enter what you really have and the difference is saved as one "Correction" — no made-up payment, and your history stays as it was. Corrections never count as money in or out, but they lower the XPENC Score's Tracking habit, so logging as you go still pays off.
-Account Reports, rebuilt
-Money in and out for any month or year, plus seven reports: Balances, Activity per account, Balance history for any account, Transfers between accounts, Payment methods, Cards & pay later (spent, repaid, next due) and Account health — accounts below zero, under their minimum or sitting unused.
-Add loans that started years ago
-Dates now go back to 2000, and the first auto-payment can start on the loan's own start date — every past EMI is posted the moment you save, split into interest and principal. Older dates show their year, so a 2017 payment never looks like this year's.
-Loan payments, clearer
-An EMI's interest always gets a category (the loan's, the rule's, or EMI), you can name the lender as payee on a loan's Auto rule, and the payment card now says Interest and Principal. The loan screen no longer shows a "You're saving" amount when you haven't paid extra.
-Who owes whom in a group
-Each member's net balance, the fewest payments that settle the group, and every pairwise debt with the expenses behind it. Group expenses also carry a tappable group tag.
-Nothing hidden under the nav bar
-The last item of every list now scrolls clear of Android's gesture bar or buttons, so you can always reach and tap it.
 Contacts access is off. Turn it on in Settings → Permissions.
 Savings rate
 Share of money in left after money out over the last 90 days. 30% or more earns full points; 0% or less earns none.
@@ -307,26 +198,11 @@ Pre-tax contributions
 Social Security (6.2%)
 Solidaritätszuschlag
 Standard deduction
-XPENC in your language
 Settings → Language
-English, Hindi, German, Japanese and Russian are built in, and it follows your phone. Import a language pack for more.
-Refunds give back to a budget
-Add → Money in → Refund
-Money back from a purchase goes to its spending category, so the budget shows what you really kept.
-Total money, and Available balance
-Dashboard → Total money
-Total money counts every account. Accounts you switch off leave only Available balance.
-Pick your backup folder
-Backup & Restore → Backup folder
-Any folder inside Download, like Download/backup/xpenc.
 Smart tags
 A tag with a date part, like "{month} {year}", fills in from each transaction's date when it's saved — "December 2026" now, "January 2027" next month. Templates and Auto rules carrying one never need editing.
 In a new tag, tap Month, Short month, Year or Quarter to add a date part. If you already have a tag with that name, like "december", it's reused.
 More → Tags → +
-Put {month}, {year} or a quarter in a tag and it fills in from each transaction's date, so templates and Auto rules keep tagging the right month without any editing.
-Bring back an archived goal or loan
-More → Goals & Loans → archive button
-Archived goals and loans now have their own list, with Restore, right from Goals & Loans.
 Microphone
 Voice add: double-tap ➕ and say it. Your phone turns it into text on the phone; nothing is recorded or sent
 SMS
@@ -335,19 +211,74 @@ Auto money tracking (BETA)
 Reads bank SMS from the senders you choose, on this phone, and turns each payment into a card in Review Inbox. Nothing is added until you approve it — unless you turn on auto-add for payees you have already taught XPENC.
 Settings → Advanced Features → Auto money tracking: turn it on and allow SMS. Pick your bank from the senders list (or add its sender ID). New messages are read each time you open XPENC.
 Settings → Advanced Features
-XPENC can read bank SMS again — only from the bank senders you pick, only on this phone. Each payment waits in Review Inbox for you to approve. Sender IDs and formats come from the bank templates people shared on GitHub.
 Message capture is off
 Not supported on this device
 SMS permission not granted
 No bank senders picked
-Sharing in, made smarter
-Share a bank message or screenshot → XPENC
-Categorise now starts on the category you used for that payee before. You still check and tap Add.
 That backup was encrypted by a newer XPENC. Update XPENC to restore it.
 That encrypted backup is damaged.
-Where your money is
-Dashboard → tap Total money
-Every account by kind, each with its share, what you own against what you owe, goal and loan progress, and what's between you and people. Tap any account to open it.
 Encrypted backups
-Backup & Restore → Encrypt backups
 Lock every backup with a password, so anyone else with the file sees only scrambled data. This phone opens them without asking; anywhere else asks for the password. Keep it safe: it can't be reset.
+A new welcome
+The first time XPENC opens
+Seven animated pages set up how you track money, the theme, your country, currency and language, accounts and budgets. Coming back? It takes you straight to Backup & Restore.
+Investments
+More → Plan & Automate → Investments
+Track shares, crypto, mutual funds or gold in groups you name. Enter what you paid and the price today to see profit or loss, with charts, buying more and selling.
+Real logos for your bank and apps
+Settings → Appearance → Logos
+Get a logo pack for your country from xpenc.in/icons and import it. Then use its logos on accounts, categories and transactions.
+Goals that earn interest
+More → Goals & Loans → a goal
+For a fixed deposit or savings scheme: set the interest rate, a lock-in date and an early withdrawal penalty, and see what it matures to. Record interest adds what the bank paid.
+Split with someone
+Add → Money out → More options
+Paid for two? Pick the person and enter their share. Your part is saved as the expense, and theirs as money they owe you.
+One tap on ➕ opens Add
+Tap ➕, or double-tap it
+One tap opens Add, or your templates if you have some. A double-tap opens Type it, so you can write the whole entry in one line.
+A shorter Add
+Add → More options
+Amount, account and category come first. Payee, note and splits wait under More options, and Add remembers if you leave it open.
+Type it finishes your words
+Double-tap ➕
+It suggests categories and past entries as you type. Tap an account card to pay with it, or tap more than one to split the payment.
+Less typing on Add
+Add → Note, and Add → the date
+Notes you have written before appear under the Note field, ready to tap. The date sheet offers the last date you used, handy for adding several entries for one past day.
+Your default account
+An account → Edit account → Use for new transactions
+New entries start on the account you choose instead of the last one you used.
+Merge two categories
+Categories → a category → ⋮ → Merge into…
+Everything filed under one category moves into the other, and the empty one is removed. A backup is taken first.
+Auto rules: every 3 months, or in dollars
+Auto → New rule
+Repeat every 3 months, every 28 days or every 2 years. A rule can also be priced in a foreign currency and filled in at your saved rate.
+Duplicate on the original date
+Transactions → hold a transaction
+Copy an older transaction onto today, or onto the day it first happened.
+Choose your glass
+Settings → Appearance → Theme → Glass
+Pick Liquid Glass or Glassmorphism and slide from clear to frosted. Buttons and tabs move on softer springs, and you can drag along the tab bar.
+16 colours, and your own
+Wherever you pick a colour
+Categories, tags, accounts, goals, loans and shopping lists share 16 colours. Tap ＋ at the end of the row to mix your own.
+Choose what a swipe does
+Settings → Advanced Features → Swipe actions
+Swipe a transaction left or right to delete, edit, duplicate, share or save it as a template.
+Your own top bar
+Settings → Advanced Features → Customize top bar
+Choose up to three buttons for every tab, such as Lock now, Hide amounts or Search, and drag them into order.
+Add from the app icon
+Home screen → hold the XPENC icon
+Money out and Money in take you straight to Add.
+Open a category from the chart
+Dashboard → Spending
+Tap a slice to see its name, then tap it again to open that category for the month.
+Basic, Moderate, Expert
+Settings → Level & Budgeting
+Medium is now called Moderate, and Pro is now Expert. Your data stays the same.
+Small fixes
+Accounts and Transactions
+Hiding amounts now hides the monthly totals too. Archived accounts keep their name on past transactions. You can add a bank name and last 4 digits to an account later.

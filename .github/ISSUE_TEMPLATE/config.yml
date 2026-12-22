@@ -1,8 +1,8 @@
 blank_issues_enabled: true
 contact_links:
-  - name: 🔒 Report a security vulnerability
+  - name: 💬 Ask a question
+    url: https://github.com/PATILYASHH/XPENC/discussions
+    about: How do I…? Installing, backups, or anything that isn't a bug.
+  - name: 🔒 Report a security problem
     url: https://github.com/PATILYASHH/XPENC/security/advisories/new
-    about: Please report security issues privately — never in a public issue.
-  - name: 🌐 Website
-    url: https://xpenc.in
-    about: Features, privacy story and APK downloads.
+    about: Please report these privately, not in a public issue.
