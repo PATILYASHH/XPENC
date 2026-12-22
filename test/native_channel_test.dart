@@ -21,7 +21,8 @@ void main() {
   // Release channels that may carry READ_SMS. The beta pre-release does, as
   // a separate opt-in APK (xpenc-beta-sms-arm64-v8a.apk) next to normal
   // ones that don't — see the test below and the workflow's aapt2 gate.
-  const shipsSms = <String>{'beta-release.yml'};
+  // So does "XPENC Beta", the same beta as a separate app.
+  const shipsSms = <String>{'beta-release.yml', 'beta-sep-release.yml'};
 
   String read(String path) => File(path).readAsStringSync();
 
@@ -120,6 +121,56 @@ void main() {
     final stable = read('.github/workflows/release.yml');
     expect(stable.contains('XPENC_SMS'), isFalse);
     expect(stable.contains('allow-read-sms'), isFalse);
+  });
+
+  test('XPENC Beta (separate app) keeps its normal APKs SMS-free', () {
+    final sep = read('.github/workflows/beta-sep-release.yml');
+    final builds = sep
+        .split('\n')
+        .where((l) => l.contains('flutter build apk'))
+        .toList();
+    // Every build is the separate app, never one that installs over stable.
+    expect(builds, hasLength(2));
+    for (final b in builds) {
+      expect(b, contains('--dart-define=XPENC_SEP=on'));
+    }
+    final sms = builds.where((l) => l.contains('XPENC_SMS=on')).toList();
+    expect(sms, hasLength(1), reason: 'one opt-in SMS build, no more');
+    expect(sms.single, contains('--target-platform android-arm64'));
+    final allow = sep
+        .split('\n')
+        .where((l) => l.contains('--allow-read-sms'))
+        .toList();
+    expect(allow, hasLength(1));
+    expect(allow.single, contains('release/xpenc-beta-sep-sms-arm64-v8a.apk)'));
+    expect(sep, contains('"com.yash.xpenc.beta"'));
+  });
+
+  test('XPENC_SEP gives the release build its own id, name and shortcuts', () {
+    final gradle = read('android/app/build.gradle.kts');
+    expect(gradle, contains('dartDefines["XPENC_SEP"] == "on"'));
+    expect(gradle, contains('applicationIdSuffix = ".beta"'));
+    expect(
+      gradle,
+      contains('sourceSets.getByName("release").res.srcDir("src/sep/res")'),
+    );
+    expect(
+      read('android/app/src/sep/res/values/strings.xml'),
+      contains('<string name="app_name">XPENC Beta</string>'),
+    );
+    // The shortcuts must open XPENC Beta itself, and otherwise match main's.
+    final main = read('android/app/src/main/res/xml/shortcuts.xml');
+    final sep = read('android/app/src/sep/res/xml/shortcuts.xml');
+    String body(String xml) => xml.substring(xml.indexOf('<shortcuts'));
+    expect(sep, isNot(contains('android:targetPackage="com.yash.xpenc"')));
+    expect(
+      body(sep),
+      body(main).replaceAll(
+        'android:targetPackage="com.yash.xpenc"',
+        'android:targetPackage="com.yash.xpenc.beta"',
+      ),
+      reason: 'src/sep/res/xml/shortcuts.xml drifted from main\'s copy',
+    );
   });
 
   test('MainActivity carries no SMS code', () {

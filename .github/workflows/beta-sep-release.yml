@@ -1,0 +1,240 @@
+# Publishes "XPENC Beta", the separate beta app, on every push to BETA.
+#
+# The same code as beta-release.yml, built with --dart-define=XPENC_SEP=on:
+# its own app id (com.yash.xpenc.beta, Android and iOS) and its own name, so it installs NEXT TO the stable app instead of
+# over it, with its own separate data. For people who want stable and beta
+# on one phone at the same time. beta-release.yml's `beta` pre-release is
+# unchanged and still installs over the stable app.
+#
+# One rolling pre-release, tagged `beta-sep`, replaced on every push.
+# Analyze and tests run in beta-release.yml; this only builds and publishes.
+
+name: Beta (separate app) Release
+
+on:
+  push:
+    branches: [BETA]
+    paths-ignore:
+      - "website/**"
+      - "**.md"
+      - "docs/**"
+  workflow_dispatch:
+
+concurrency:
+  group: beta-sep-release
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  beta-sep-release:
+    name: Build, verify & publish the separate beta app
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Install sqlite3
+        run: sudo apt-get update && sudo apt-get install -y libsqlite3-dev
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.38.9"
+          cache: true
+
+      # Same key as the stable and beta builds, so each XPENC Beta build
+      # updates the last one in place.
+      - name: Configure release signing
+        run: |
+          echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 -d > "$GITHUB_WORKSPACE/android/xpenc-release.jks"
+          cat > android/key.properties <<EOF
+          storePassword=${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          keyPassword=${{ secrets.ANDROID_KEY_PASSWORD }}
+          keyAlias=${{ secrets.ANDROID_KEY_ALIAS }}
+          storeFile=$GITHUB_WORKSPACE/android/xpenc-release.jks
+          EOF
+
+      - name: Pub get
+        run: flutter pub get --enforce-lockfile
+
+      # Always-increasing build number, as in beta-release.yml.
+      - name: Build release APKs
+        run: flutter build apk --release --split-per-abi --build-number=${{ github.run_number }} --dart-define=XPENC_DIST=github --dart-define=XPENC_SEP=on
+
+      - name: Rename to beta-sep asset names
+        run: |
+          mkdir -p release
+          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk   release/xpenc-beta-sep-arm64-v8a.apk
+          cp build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk release/xpenc-beta-sep-armeabi-v7a.apk
+          cp build/app/outputs/flutter-apk/app-x86_64-release.apk      release/xpenc-beta-sep-x86_64.apk
+
+      # The opt-in SMS build, as in beta-release.yml: same app (same id,
+      # same versionCode) plus READ_SMS, under its own file name.
+      - name: Build the opt-in SMS APK (arm64)
+        run: |
+          flutter build apk --release --split-per-abi --target-platform android-arm64 --build-number=${{ github.run_number }} --dart-define=XPENC_DIST=github --dart-define=XPENC_SEP=on --dart-define=XPENC_SMS=on
+          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk release/xpenc-beta-sep-sms-arm64-v8a.apk
+
+      # Every APK must be the separate app (never com.yash.xpenc, which
+      # would install over the stable app), and only the SMS one may ask
+      # for READ_SMS.
+      - name: Verify the app id and the SMS permission
+        run: |
+          aapt2="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)aapt2"
+          for apk in release/*.apk; do
+            pkg="$("$aapt2" dump packagename "$apk")"
+            if [ "$pkg" != "com.yash.xpenc.beta" ]; then
+              echo "::error::$apk is $pkg, not com.yash.xpenc.beta"
+              exit 1
+            fi
+            echo "OK  com.yash.xpenc.beta: $apk"
+          done
+          for apk in release/xpenc-beta-sep-arm64-v8a.apk release/xpenc-beta-sep-armeabi-v7a.apk release/xpenc-beta-sep-x86_64.apk; do
+            perms="$("$aapt2" dump permissions "$apk")"
+            if grep -q "_SMS'" <<<"$perms"; then
+              echo "::error::$apk requests an SMS permission"
+              exit 1
+            fi
+            echo "OK  no SMS permission: $apk"
+          done
+          perms="$("$aapt2" dump permissions release/xpenc-beta-sep-sms-arm64-v8a.apk)"
+          if ! grep -q "name='android.permission.READ_SMS'" <<<"$perms"; then
+            echo "::error::the SMS APK doesn't request READ_SMS"
+            exit 1
+          fi
+          if grep -q "RECEIVE_SMS" <<<"$perms"; then
+            echo "::error::the SMS APK requests RECEIVE_SMS"
+            exit 1
+          fi
+          echo "OK  READ_SMS (and only that): release/xpenc-beta-sep-sms-arm64-v8a.apk"
+
+      - name: Verify APKs (libsqlite3.so gate)
+        run: |
+          for apk in release/*.apk; do
+            case "$apk" in
+              release/xpenc-beta-sep-sms-arm64-v8a.apk) bash tool/verify_apk.sh "$apk" --allow-read-sms ;;
+              *) bash tool/verify_apk.sh "$apk" ;;
+            esac
+          done
+
+      - name: Verify the signer (XPENC's release key)
+        run: bash tool/verify_signer.sh release/*.apk
+
+      - name: Checksums
+        working-directory: release
+        run: sha256sum *.apk > SHA256SUMS.txt && cat SHA256SUMS.txt
+
+      - name: Short SHA and version
+        id: sha
+        run: |
+          echo "short=$(git rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
+          echo "version=$(grep -m1 '^version:' pubspec.yaml | cut -d' ' -f2 | cut -d+ -f1)" >> "$GITHUB_OUTPUT"
+
+      # Fresh release and tag on this exact commit (see beta-release.yml).
+      - name: Remove the previous beta-sep release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh release delete beta-sep --cleanup-tag --yes || true
+
+      - name: Publish beta-sep pre-release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: beta-sep
+          name: "XPENC Beta ${{ steps.sha.outputs.version }}, separate app (${{ steps.sha.outputs.short }})"
+          prerelease: true
+          target_commitish: ${{ github.sha }}
+          files: |
+            release/xpenc-beta-sep-arm64-v8a.apk
+            release/xpenc-beta-sep-armeabi-v7a.apk
+            release/xpenc-beta-sep-x86_64.apk
+            release/xpenc-beta-sep-sms-arm64-v8a.apk
+            release/SHA256SUMS.txt
+          generate_release_notes: false
+          body: |
+            **XPENC Beta ${{ steps.sha.outputs.version }}: the beta as a separate app, built automatically from the `BETA` branch, commit ${{ steps.sha.outputs.short }}.**
+
+            **Use stable and beta at the same time.** This is the same build as the [normal beta](https://github.com/PATILYASHH/XPENC/releases/tag/beta), but it installs as its own app, **XPENC Beta**, next to XPENC from Play, F-Droid or GitHub, instead of replacing it. The two apps don't share data: XPENC Beta starts empty. To try the beta on your real data, make a backup in XPENC and restore it in XPENC Beta (your stable app's data isn't touched).
+
+            What's in it: see [CHANGELOG.md](https://github.com/PATILYASHH/XPENC/blob/BETA/CHANGELOG.md).
+
+            This is a work-in-progress build, not a stable release. Things can be broken.
+            This link always points at the latest build: every push to `BETA` replaces it.
+
+            | Platform | Your device | Download |
+            |---|---|---|
+            | **(Android)** | Most phones (2017+) · ⭐ **Recommended** | [`xpenc-beta-sep-arm64-v8a.apk`](https://github.com/PATILYASHH/XPENC/releases/download/beta-sep/xpenc-beta-sep-arm64-v8a.apk) |
+            | **(Android)** | Older 32-bit phones | [`xpenc-beta-sep-armeabi-v7a.apk`](https://github.com/PATILYASHH/XPENC/releases/download/beta-sep/xpenc-beta-sep-armeabi-v7a.apk) |
+            | **(Android)** | Emulators | [`xpenc-beta-sep-x86_64.apk`](https://github.com/PATILYASHH/XPENC/releases/download/beta-sep/xpenc-beta-sep-x86_64.apk) |
+            | **(Android)** | Most phones, **with SMS** (opt-in, see below) | [`xpenc-beta-sep-sms-arm64-v8a.apk`](https://github.com/PATILYASHH/XPENC/releases/download/beta-sep/xpenc-beta-sep-sms-arm64-v8a.apk) |
+            | **(iOS)** | iPhone, iOS 15 or later | [`xpenc-beta-sep-ios.ipa`](https://github.com/PATILYASHH/XPENC/releases/download/beta-sep/xpenc-beta-sep-ios.ipa) |
+
+            **iOS:** the `.ipa` is unsigned: open it with [SideStore](https://sidestore.io) or
+            [AltStore](https://altstore.io). It's attached a few minutes after the Android files.
+
+            **SMS build (opt-in):** XPENC Beta plus **Auto money tracking** (Settings → Advanced
+            Features). It asks for the SMS permission, so **Google Play Protect may block installing it**
+            from a browser or file manager. Either XPENC Beta APK installs over the other, and its data stays.
+
+            Verify your download against `SHA256SUMS.txt`.
+            Signed by XPENC's release key; the signing certificate's SHA-256 is:
+            `D4:B3:38:8C:8D:1B:28:38:37:D5:6A:18:E5:C1:63:BA:D2:E4:46:B8:34:81:9F:28:5F:88:BE:91:BF:B2:97:58`
+
+  beta-sep-ios:
+    name: Build & attach the separate iOS beta
+    needs: beta-sep-release
+    runs-on: macos-latest
+    timeout-minutes: 45
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.38.9"
+          cache: true
+
+      - name: Pub get
+        run: flutter pub get --enforce-lockfile
+
+      # iOS has no build flag for this: give the Runner app its own bundle
+      # id and name in this checkout only (RunnerTests is left alone).
+      - name: Make it the separate app (bundle id and name)
+        run: |
+          sed -i '' 's/PRODUCT_BUNDLE_IDENTIFIER = com\.yash\.xpenc;/PRODUCT_BUNDLE_IDENTIFIER = com.yash.xpenc.beta;/' ios/Runner.xcodeproj/project.pbxproj
+          /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName XPENC Beta" ios/Runner/Info.plist
+          grep -c 'PRODUCT_BUNDLE_IDENTIFIER = com.yash.xpenc.beta;' ios/Runner.xcodeproj/project.pbxproj
+
+      - name: Build
+        run: flutter build ios --release --no-codesign --build-number=${{ github.run_number }} --dart-define=XPENC_DIST=github --dart-define=XPENC_SEP=on
+
+      - name: Check the bundle id
+        run: |
+          id="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' build/ios/iphoneos/Runner.app/Info.plist)"
+          [ "$id" = "com.yash.xpenc.beta" ] || { echo "::error::bundle id is $id"; exit 1; }
+          echo "OK  $id"
+
+      - name: Package IPA
+        run: |
+          mkdir -p release/Payload
+          cp -R build/ios/iphoneos/Runner.app release/Payload/
+          (cd release && zip -qry xpenc-beta-sep-ios.ipa Payload)
+          ls -lh release/xpenc-beta-sep-ios.ipa
+
+      - name: Attach to the beta-sep pre-release
+        working-directory: release
+        run: |
+          gh release download beta-sep --pattern SHA256SUMS.txt --clobber
+          grep -v ' xpenc-beta-sep-ios.ipa$' SHA256SUMS.txt > sums.tmp || true
+          shasum -a 256 xpenc-beta-sep-ios.ipa >> sums.tmp
+          mv sums.tmp SHA256SUMS.txt
+          cat SHA256SUMS.txt
+          gh release upload beta-sep xpenc-beta-sep-ios.ipa SHA256SUMS.txt --clobber

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Only in "XPENC Beta", the separate beta app (XPENC_SEP=on, see
+     android/app/build.gradle.kts). Overrides main's app_name so the two
+     apps can be told apart on the launcher, in widgets and in Settings. -->
+<resources>
+    <string name="app_name">XPENC Beta</string>
+</resources>

@@ -42,6 +42,14 @@ val dartDefines: Map<String, String> =
 // test/native_channel_test.dart guards which release builds pass it.
 val smsCapture = dartDefines["XPENC_SMS"] == "on"
 
+// "XPENC Beta", the separate beta app (beta-sep-release.yml): with
+// `--dart-define=XPENC_SEP=on` a release build gets its own applicationId,
+// com.yash.xpenc.beta, so it installs next to the Play/stable app (and the
+// normal beta, which replaces it) instead of over it, with its own data.
+// src/sep/res renames it on the launcher and points its icon shortcuts at
+// itself. The Kotlin namespace stays com.yash.xpenc.
+val separateBeta = dartDefines["XPENC_SEP"] == "on"
+
 val keystorePropertiesFile = rootProject.file("key.properties")
 val hasReleaseKeystore = keystorePropertiesFile.exists()
 val keystoreProperties = Properties().apply {
@@ -91,6 +99,10 @@ android {
         sourceSets.getByName("release").manifest.srcFile("src/sms/AndroidManifest.xml")
     }
 
+    if (separateBeta) {
+        sourceSets.getByName("release").res.srcDir("src/sep/res")
+    }
+
     signingConfigs {
         if (hasReleaseKeystore) {
             create("release") {
@@ -104,6 +116,7 @@ android {
 
     buildTypes {
         release {
+            if (separateBeta) applicationIdSuffix = ".beta"
             signingConfig = if (hasReleaseKeystore) {
                 signingConfigs.getByName("release")
             } else {

@@ -69,6 +69,7 @@ void main() {
     for (final workflow in [
       '.github/workflows/release.yml',
       '.github/workflows/beta-release.yml',
+      '.github/workflows/beta-sep-release.yml',
       '.github/workflows/release-ios.yml',
     ]) {
       final builds = RegExp(
