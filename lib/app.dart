@@ -28,6 +28,7 @@ import 'data/providers.dart';
 import 'core/connector/connector_platform.dart';
 import 'core/connector/inbox/connector_inbox.dart' show PendingBackup;
 import 'core/platform/platform_features.dart';
+import 'features/connector/ai_suggestions_screen.dart';
 import 'features/connector/connector_controller.dart';
 import 'features/connector/connector_inbox_runner.dart';
 import 'features/message_capture/parser/bank_message.dart';
@@ -129,6 +130,8 @@ class _XpencAppState extends ConsumerState<XpencApp>
     await _gateOnboarding();
     if (!mounted) return;
     await _checkConnectorInbox();
+    if (!mounted) return;
+    await _checkAiLaunch();
     if (!mounted) return;
     // After the inbox: a backup taken in may have brought shared entries
     // the merge should see. Quiet when there's no Connector.
@@ -255,6 +258,7 @@ class _XpencAppState extends ConsumerState<XpencApp>
       // rules and the auto-backup work on the data that's current.
       _checkConnectorInbox().whenComplete(() {
         if (!mounted) return;
+        _checkAiLaunch();
         _runRecurring();
         _scanMessages();
         _runAutoBackup();
@@ -321,6 +325,28 @@ class _XpencAppState extends ConsumerState<XpencApp>
 
   /// Asked for while locked: asked once unlocked instead.
   PendingBackup? _askWhenUnlocked;
+
+  /// Connector opened XPENC from an AI suggestion's notification: Accept
+  /// goes to that suggestion and applies it, once Connector confirms the
+  /// tap was really on its notification; a plain tap shows the list. Never
+  /// in the duress decoy, which has no suggestions.
+  Future<void> _checkAiLaunch() async {
+    final launch = await AiBridge.takeLaunch();
+    if (launch == null || !mounted || ref.read(decoyActiveProvider)) return;
+    final id = launch.accept;
+    final token = launch.token;
+    final confirmed =
+        id != null && token != null && await AiBridge.confirmAccept(id, token);
+    if (!mounted) return;
+    appRouter.push(
+      confirmed
+          ? Uri(
+              path: aiSuggestionsRoute,
+              queryParameters: {'accept': id},
+            ).toString()
+          : aiSuggestionsRoute,
+    );
+  }
 
   /// Takes in a backup the Connector app pulled from another device — by
   /// itself when nothing here can be lost, after asking otherwise (see

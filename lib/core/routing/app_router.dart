@@ -306,7 +306,9 @@ final appRouter = GoRouter(
                     GoRoute(
                       path: 'ai-suggestions',
                       parentNavigatorKey: _rootKey,
-                      builder: (_, _) => const AiSuggestionsScreen(),
+                      builder: (_, state) => AiSuggestionsScreen(
+                        autoAccept: state.uri.queryParameters['accept'],
+                      ),
                     ),
                     GoRoute(
                       path: 'quick-actions',

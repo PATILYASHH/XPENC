@@ -69,6 +69,13 @@ class MainActivity : FlutterFragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         requestHighRefreshRate()
+        // Not when Android recreates the activity: that intent was handled.
+        if (savedInstanceState == null) ConnectorChannel.takeAiLaunch(intent)
+    }
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        ConnectorChannel.takeAiLaunch(intent)
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {

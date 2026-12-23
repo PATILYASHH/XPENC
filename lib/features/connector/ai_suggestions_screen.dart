@@ -137,7 +137,11 @@ class AiSharingCard extends ConsumerWidget {
 
 /// The suggestions AI apps made, each to accept or reject.
 class AiSuggestionsScreen extends ConsumerStatefulWidget {
-  const AiSuggestionsScreen({super.key});
+  const AiSuggestionsScreen({super.key, this.autoAccept});
+
+  /// Accepted on Connector's notification (and confirmed with it): applied
+  /// as soon as it's in the list.
+  final String? autoAccept;
 
   @override
   ConsumerState<AiSuggestionsScreen> createState() =>
@@ -148,6 +152,7 @@ class _AiSuggestionsScreenState extends ConsumerState<AiSuggestionsScreen> {
   /// Answered here; hidden until Connector's list catches up.
   final _done = <String>{};
   String? _busy;
+  bool _autoTried = false;
 
   @override
   void initState() {
@@ -194,6 +199,16 @@ class _AiSuggestionsScreenState extends ConsumerState<AiSuggestionsScreen> {
       for (final s in all)
         if (!_done.contains(s.id)) s,
     ];
+    final auto = widget.autoAccept;
+    if (auto != null && !_autoTried && _busy == null) {
+      for (final s in list) {
+        if (s.id != auto || !s.supported) continue;
+        _autoTried = true;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _accept(s);
+        });
+      }
+    }
     return Scaffold(
       appBar: AppTopBar(title: const Tr('AI suggestions')),
       body: list.isEmpty

@@ -44,6 +44,32 @@ private const val AUTHORITY = "com.yash.xpenc.conectr.friends"
  * `lib/core/connector/inbox/connector_inbox.dart`.
  */
 class ConnectorChannel(private val context: Context) {
+    companion object AiLaunch {
+        private const val EXTRA_ACCEPT = "com.yash.xpenc.conectr.extra.AI_ACCEPT"
+        private const val EXTRA_TOKEN = "com.yash.xpenc.conectr.extra.AI_TOKEN"
+        private const val EXTRA_OPEN = "com.yash.xpenc.conectr.extra.AI_OPEN"
+
+        /**
+         * Connector opened XPENC from an AI suggestion's notification: the
+         * suggestion to accept (with its token), or just the list. Dart takes
+         * it with `aiLaunch` on launch and resume.
+         */
+        @Volatile
+        private var pendingAiLaunch: Map<String, Any?>? = null
+
+        fun takeAiLaunch(intent: android.content.Intent?) {
+            intent ?: return
+            val accept = intent.getStringExtra(EXTRA_ACCEPT)
+            val token = intent.getStringExtra(EXTRA_TOKEN)
+            val open = intent.getBooleanExtra(EXTRA_OPEN, false)
+            if (accept == null && !open) return
+            pendingAiLaunch = mapOf("accept" to accept, "token" to token)
+            intent.removeExtra(EXTRA_ACCEPT)
+            intent.removeExtra(EXTRA_TOKEN)
+            intent.removeExtra(EXTRA_OPEN)
+        }
+    }
+
     private val main = Handler(Looper.getMainLooper())
 
     fun attach(messenger: BinaryMessenger) {
@@ -68,6 +94,10 @@ class ConnectorChannel(private val context: Context) {
                     ),
                 )
                 "aiSync" -> result.success(callOk("aiSync"))
+                "aiLaunch" -> result.success(pendingAiLaunch.also { pendingAiLaunch = null })
+                "aiConfirmAccept" -> result.success(
+                    aiConfirmAccept(call.argument<String>("id"), call.argument<String>("token")),
+                )
                 "readPending" -> readPending(result)
                 "confirmImport" -> result.success(
                     confirmImport(
@@ -143,6 +173,18 @@ class ConnectorChannel(private val context: Context) {
             call("aiRequests")?.getString("json")
         } catch (e: RuntimeException) {
             null
+        }
+    }
+
+    /** Connector's one-time token for an Accept tapped on its notification. */
+    private fun aiConfirmAccept(id: String?, token: String?): Boolean {
+        if (id == null || token == null) return false
+        if (!installed() || !providerIsConnector()) return false
+        return try {
+            call("aiConfirmAccept", id, Bundle().apply { putString("token", token) })
+                ?.getBoolean("ok") ?: false
+        } catch (e: RuntimeException) {
+            false
         }
     }
 
