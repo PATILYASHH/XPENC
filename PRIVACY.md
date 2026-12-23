@@ -104,20 +104,21 @@ balances, transactions, categories, notes and everything else stay in XPENC.
 Connector keeps the list in its own storage on the phone and gives it to
 PLANR alone; neither Connector nor PLANR sends it anywhere, and PLANR has no
 internet permission. This is on by default. Turn it off in Settings →
-Notifications → Send dues to PLANR: Connector deletes the list and PLANR
+CONECTR → Send dues to PLANR: Connector deletes the list and PLANR
 clears its XPENC reminders.
 
-**Sharing with AI apps.** On Android you can turn on Settings → Notifications →
+**Sharing with AI apps.** On Android you can turn on Settings → CONECTR →
 Share with AI through CONECTR. It is **off by default**. While it's on, XPENC
-hands the Connector app a copy of your open accounts and balances, categories,
+hands the Connector app a copy of what you leave on there: your open accounts and balances, categories,
 about the last 400 days of transactions (with payees, notes and tags), budgets,
 Auto payments, loans, goals, the people you have a balance with (name, balance,
-due date) and upcoming dues. Connector uploads it to your CONECTR account on its
+due date) and upcoming dues. You can turn each of these off on its own, except
+the names of your categories. Connector uploads it to your CONECTR account on its
 server, where the AI apps you connected and approved, such as Claude or ChatGPT,
 can read it. What such an app then does with it is covered by that app's own
 privacy policy. The copy is replaced each time you use XPENC. AI apps can suggest
 an entry or a reminder; nothing is added until you accept it in XPENC, and your
-answer goes back to them. Receipt photos, your PIN and the duress ledger are
+answer goes back to them. You can turn suggestions off there too. Receipt photos, your PIN and the duress ledger are
 never included. Turning it off asks Connector to delete the server's copy; if
 Connector can't be reached, XPENC says so and asks again each time you open it.
 What an AI app has already read can't be taken back. XPENC itself still has no

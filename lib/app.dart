@@ -28,7 +28,6 @@ import 'data/providers.dart';
 import 'core/connector/connector_platform.dart';
 import 'core/connector/inbox/connector_inbox.dart' show PendingBackup;
 import 'core/platform/platform_features.dart';
-import 'features/connector/ai_suggestions_screen.dart';
 import 'features/connector/connector_controller.dart';
 import 'features/connector/connector_inbox_runner.dart';
 import 'features/message_capture/parser/bank_message.dart';
@@ -39,6 +38,7 @@ import 'core/l10n/pack_store.dart';
 import 'features/persons/shared_entries.dart';
 import 'features/security/lock_screen.dart';
 import 'core/l10n/l10n.dart';
+import 'core/connector/ai/ai_memory.dart';
 import 'core/connector/ai/ai_requests.dart';
 import 'core/connector/ai/ai_snapshot.dart';
 import 'core/connector/dues/dues_feed.dart';
@@ -227,7 +227,9 @@ class _XpencAppState extends ConsumerState<XpencApp>
     if (PlatformFeatures.connectorFriendsApp) {
       final shared = await syncAiSharing(ref.read(dbProvider));
       await deliverAnswers();
-      if (shared) unawaited(AiBridge.sync());
+      if (shared || (await AiMemory.access()).suggest) {
+        unawaited(AiBridge.sync());
+      }
     }
   }
 
@@ -328,7 +330,7 @@ class _XpencAppState extends ConsumerState<XpencApp>
 
   /// Connector opened XPENC from an AI suggestion's notification: Accept
   /// goes to that suggestion and applies it, once Connector confirms the
-  /// tap was really on its notification; a plain tap shows the list. Never
+  /// tap was really on its notification; a plain tap shows the Review Inbox. Never
   /// in the duress decoy, which has no suggestions.
   Future<void> _checkAiLaunch() async {
     final launch = await AiBridge.takeLaunch();
@@ -341,10 +343,10 @@ class _XpencAppState extends ConsumerState<XpencApp>
     appRouter.push(
       confirmed
           ? Uri(
-              path: aiSuggestionsRoute,
+              path: '/inbox',
               queryParameters: {'accept': id},
             ).toString()
-          : aiSuggestionsRoute,
+          : '/inbox',
     );
   }
 

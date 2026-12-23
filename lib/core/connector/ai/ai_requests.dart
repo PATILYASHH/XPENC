@@ -252,10 +252,12 @@ List<(String, String)> suggestionDetails(
   }
 }
 
-/// [json]'s suggestions still waiting for an answer from this phone.
+/// [json]'s suggestions still waiting for an answer from this phone. None
+/// while AI apps may not suggest entries; they're back once they may.
 Future<List<AiSuggestion>> waitingSuggestions(String? json) async {
   final all = parseSuggestions(json);
   if (all.isEmpty) return all;
+  if (!(await AiMemory.access()).suggest) return const [];
   final answered = await AiMemory.answered();
   return [
     for (final s in all)
@@ -286,11 +288,7 @@ Future<String?> acceptSuggestion(AppDatabase db, AiSuggestion s) async {
     AiAnswer answer;
     String? error;
     try {
-      answer = AiAnswer(
-        s.id,
-        'applied',
-        result: await applySuggestion(db, s),
-      );
+      answer = AiAnswer(s.id, 'applied', result: await applySuggestion(db, s));
     } on AiApplyException catch (e) {
       error = e.message;
       answer = AiAnswer(s.id, 'failed', result: {'error': error});

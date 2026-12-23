@@ -68,13 +68,17 @@ Release process: see [docs/RELEASING.md](docs/RELEASING.md).
   - **₹ is no longer read as a digit**, which turned ₹1,899 into 21,899.
   - Dark mode, coloured headers, shadows and tilted photos are evened out
     first. A failed payment isn't added.
-- **Share with AI through CONECTR** (Settings → Notifications, off by
+- **Share with AI through CONECTR** (Settings → CONECTR, off by
   default, Android with the Connector app). AI apps you connect to CONECTR,
   such as Claude and ChatGPT, can read your accounts, transactions, budgets and
   dues, and suggest an expense, transfer or reminder. Each suggestion shows the
   exact amount, account, category and date, and nothing is added until you
-  accept it. Turning it off deletes the shared copy. What is shared is listed
-  in the privacy policy.
+  accept it. Suggestions wait in your Review Inbox. Turning it off deletes the
+  shared copy. What is shared is listed in the privacy policy.
+- **Settings → CONECTR**: everything XPENC passes on through the Connector app,
+  in one place. Choose what AI apps can read (accounts, transactions, budgets,
+  Auto payments, loans, goals, people, upcoming dues), and whether they may
+  suggest entries. **Send dues to PLANR** moved here from Notifications.
 - **External import in About**: links to the themes, languages, logos and
   category templates you can download from xpenc.in and import. Below it,
   **More on xpenc.in** links to all features, XPENC in your browser, XPENC for

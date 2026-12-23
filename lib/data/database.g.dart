@@ -15372,7 +15372,7 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
   /// then falls back to the parent currency (₹ → India).
   final String? countryCode;
 
-  /// Settings → Notifications → "Send dues to PLANR": XPENC's upcoming dues
+  /// Settings → CONECTR → "Send dues to PLANR": XPENC's upcoming dues
   /// handed to the Connector app, which passes them to PLANR as reminders
   /// (`core/connector/dues/dues_feed.dart`). On by default: nothing leaves
   /// the phone, and only PLANR can read them from Connector.

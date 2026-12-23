@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import 'shared_snapshot.dart';
@@ -39,6 +40,13 @@ class SharedBridge {
   /// Asks Connector to sync now — say, as XPENC opens.
   Future<void> sync() => _channel.invokeMethod<bool>('sharedSync');
 
-  /// Fires whenever what [load] reads may have changed.
-  Stream<void> get changes => _changes.receiveBroadcastStream().map((_) {});
+  /// Fires whenever what [load] reads may have changed. One stream for all
+  /// who listen: a second `receiveBroadcastStream` on the same channel takes
+  /// the events away from the first, and stops them for both when it ends.
+  Stream<void> get changes => _all ??= _changes.receiveBroadcastStream();
+  static Stream<void>? _all;
+
+  /// A test's mock channel ends the stream for good; the next needs its own.
+  @visibleForTesting
+  static void debugForget() => _all = null;
 }

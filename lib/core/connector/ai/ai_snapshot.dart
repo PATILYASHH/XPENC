@@ -39,6 +39,10 @@ String _iso(DateTime d) =>
 typedef AiBudget = ({BudgetRow budget, int spent});
 
 /// Pure: the snapshot as of [now]. [transactions] newest first.
+///
+/// Only what's in [modules] goes in. The rest is left empty rather than out:
+/// CONECTR's server needs the lists there. Category names always go, since
+/// budgets, transactions and suggestions mean nothing without them.
 Map<String, Object?> buildAiSnapshot({
   required DateTime now,
   required String currency,
@@ -52,7 +56,9 @@ Map<String, Object?> buildAiSnapshot({
   Map<int, GoalDetailRow> goals = const {},
   List<({PersonRow person, Money balance, DateTime? due})> people = const [],
   List<Object?> dues = const [],
+  Set<AiModule> modules = const {...AiModule.values},
 }) {
+  bool may(AiModule m) => modules.contains(m);
   final open = accounts.where((a) => !a.isArchived).toList();
   Map<String, Object?> tx(TransactionRow t) => {
     'id': t.id,
@@ -74,14 +80,18 @@ Map<String, Object?> buildAiSnapshot({
     'updatedAt': now.millisecondsSinceEpoch,
     'currency': currency,
     'accounts': [
+      // A loan's or goal's balance is its own module's to show.
       for (final a in open)
-        {
-          'id': a.id,
-          'name': a.name,
-          'type': a.type.name,
-          'balance': a.currentBalance.paise,
-          if (a.currencyCode != null) 'currency': a.currencyCode,
-        },
+        if (may(AiModule.accounts) &&
+            (a.type != AccountType.loan || may(AiModule.loans)) &&
+            (a.type != AccountType.goal || may(AiModule.goals)))
+          {
+            'id': a.id,
+            'name': a.name,
+            'type': a.type.name,
+            'balance': a.currentBalance.paise,
+            if (a.currencyCode != null) 'currency': a.currencyCode,
+          },
     ],
     'categories': [
       for (final c in categories)
@@ -95,7 +105,7 @@ Map<String, Object?> buildAiSnapshot({
     ],
     'budgets': [
       for (final b in budgets)
-        if (b.budget.isActive)
+        if (may(AiModule.budgets) && b.budget.isActive)
           {
             'categoryId': b.budget.categoryId,
             'amount': b.budget.amount.paise,
@@ -105,21 +115,22 @@ Map<String, Object?> buildAiSnapshot({
     ],
     'autoRules': [
       for (final r in rules)
-        {
-          'id': r.id,
-          'name': r.name,
-          'kind': r.kind.name,
-          'amount': (r.promoAmount ?? r.amount).paise,
-          'frequency': r.frequency.name,
-          'nextDue': _iso(r.nextDueDate),
-          'accountId': r.accountId,
-          if (r.toAccountId != null) 'toAccountId': r.toAccountId,
-          'active': r.isActive,
-        },
+        if (may(AiModule.autoRules))
+          {
+            'id': r.id,
+            'name': r.name,
+            'kind': r.kind.name,
+            'amount': (r.promoAmount ?? r.amount).paise,
+            'frequency': r.frequency.name,
+            'nextDue': _iso(r.nextDueDate),
+            'accountId': r.accountId,
+            if (r.toAccountId != null) 'toAccountId': r.toAccountId,
+            'active': r.isActive,
+          },
     ],
     'loans': [
       for (final a in open)
-        if (a.type == AccountType.loan)
+        if (may(AiModule.loans) && a.type == AccountType.loan)
           {
             'accountId': a.id,
             'name': a.name,
@@ -136,7 +147,9 @@ Map<String, Object?> buildAiSnapshot({
     ],
     'goals': [
       for (final a in open)
-        if (a.type == AccountType.goal && goals[a.id] != null)
+        if (may(AiModule.goals) &&
+            a.type == AccountType.goal &&
+            goals[a.id] != null)
           {
             'accountId': a.id,
             'name': a.name,
@@ -148,14 +161,15 @@ Map<String, Object?> buildAiSnapshot({
     ],
     'people': [
       for (final p in people)
-        {
-          'id': p.person.id,
-          'name': p.person.name,
-          'balance': p.balance.paise,
-          if (p.due != null) 'due': _iso(p.due!),
-        },
+        if (may(AiModule.people))
+          {
+            'id': p.person.id,
+            'name': p.person.name,
+            'balance': p.balance.paise,
+            if (p.due != null) 'due': _iso(p.due!),
+          },
     ],
-    'dues': dues,
+    'dues': may(AiModule.dues) ? dues : const <Object?>[],
   };
 
   // Newest first, as many as fit.
@@ -166,7 +180,7 @@ Map<String, Object?> buildAiSnapshot({
   ).subtract(const Duration(days: aiSnapshotDays));
   final recent = [
     for (final t in transactions)
-      if (!t.date.isBefore(since)) tx(t),
+      if (may(AiModule.transactions) && !t.date.isBefore(since)) tx(t),
   ];
   final room = aiSnapshotMaxChars - jsonEncode(base).length - 32;
   var used = 0;
@@ -258,7 +272,8 @@ Future<bool> stopSharingWithAi() async {
 Future<bool> publishAiSnapshot(AppDatabase db) async {
   if (!PlatformFeatures.connectorFriendsApp) return false;
   try {
-    if (!await AiMemory.isOn()) return false;
+    final access = await AiMemory.access();
+    if (!access.read) return false;
     final now = DateTime.now();
     final settings = await db.getSettings();
     final accounts = await db.watchAccounts().first;
@@ -300,7 +315,8 @@ Future<bool> publishAiSnapshot(AppDatabase db) async {
     final feed = buildDuesFeed(
       now: now,
       reminders: await db.watchReminders().first,
-      rules: rules,
+      // A bill from an Auto payment is that module's to show, too.
+      rules: access.modules.contains(AiModule.autoRules) ? rules : const [],
       cards: const [],
       people: const [],
       money: MoneyFormat.symbol,
@@ -323,10 +339,17 @@ Future<bool> publishAiSnapshot(AppDatabase db) async {
       },
       people: people,
       dues: feed['dues'] as List<Object?>,
+      modules: access.modules,
     );
-    // Turned off while this was being read: don't put the copy back.
     if (!await AiMemory.isOn()) return false;
     await AiMemory.setShared(true);
+    // Turned off while this was being read: don't put the copy back. A
+    // module turned off meanwhile: start over without it.
+    final latest = await AiMemory.access();
+    if (!latest.read) return false;
+    if (!setEquals(latest.modules, access.modules)) {
+      return publishAiSnapshot(db);
+    }
     return await AiBridge.sendSnapshot(jsonEncode(snapshot));
   } catch (e) {
     debugPrint('publishing the AI snapshot failed: $e');

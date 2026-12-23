@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../core/connector/ai/ai_snapshot.dart';
 import '../../core/l10n/l10n.dart';
 import '../../core/money.dart';
 import '../../core/platform/stored_images.dart';
@@ -16,6 +19,7 @@ import '../../data/tables.dart';
 import '../../core/widgets/nav_bar_inset.dart';
 import '../add_transaction/date_time_combine.dart';
 import '../add_transaction/when_sheet.dart';
+import '../connector/ai_suggestion_card.dart';
 import 'parser/message_date.dart';
 
 /// Warning tint for the "possible duplicate" banner. Amber is neither money-in
@@ -27,17 +31,45 @@ const _amber = Color(0xFFB45309);
 /// on-device; nothing posts to the ledger without a tap (except a card the user
 /// already taught us to auto-fill, which is shown afterwards so it can be
 /// checked and undone).
-class ReviewInboxScreen extends ConsumerWidget {
-  const ReviewInboxScreen({super.key});
+///
+/// What AI apps suggest through CONECTR waits here too, on top — see
+/// [AiSuggestionCard].
+class ReviewInboxScreen extends ConsumerStatefulWidget {
+  const ReviewInboxScreen({super.key, this.autoAccept});
+
+  /// The AI suggestion accepted on Connector's notification (and confirmed
+  /// with it): applied as soon as it's in the list.
+  final String? autoAccept;
+
+  @override
+  ConsumerState<ReviewInboxScreen> createState() => _ReviewInboxScreenState();
+}
+
+class _ReviewInboxScreenState extends ConsumerState<ReviewInboxScreen> {
+  @override
+  void initState() {
+    super.initState();
+    // Connector fetches what AI apps suggested since; the list follows.
+    if (!ref.read(decoyActiveProvider)) unawaited(AiBridge.sync());
+  }
 
   // The "Scan messages" action lived here until 1.1.0. With SMS capture
   // paused (no source ships in this build) a scan can never find anything, so
   // the button is gone rather than left to no-op.
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final pendingAsync = ref.watch(allPendingProvider);
+    final waiting = ref.watch(aiSuggestionsProvider).valueOrNull ?? const [];
+    // The one being accepted first, so it's sure to be built.
+    final auto = widget.autoAccept;
+    final suggestions = [
+      for (final s in waiting)
+        if (s.id == auto) s,
+      for (final s in waiting)
+        if (s.id != auto) s,
+    ];
 
     return Scaffold(
       appBar: AppTopBar(title: const Text('Review Inbox')),
@@ -64,12 +96,25 @@ class ReviewInboxScreen extends ConsumerWidget {
               .where((p) => p.status == PendingStatus.autoFilled)
               .toList();
 
-          if (needsReview.isEmpty && autoFilled.isEmpty) {
+          if (suggestions.isEmpty &&
+              needsReview.isEmpty &&
+              autoFilled.isEmpty) {
             return const _EmptyInbox();
           }
 
           return CustomScrollView(
             slivers: [
+              if (suggestions.isNotEmpty) ...[
+                _sectionHeader(theme, tr('Suggested by AI')),
+                SliverList.builder(
+                  itemCount: suggestions.length,
+                  itemBuilder: (context, i) => AiSuggestionCard(
+                    key: ValueKey(suggestions[i].id),
+                    suggestion: suggestions[i],
+                    autoAccept: suggestions[i].id == auto,
+                  ),
+                ),
+              ],
               if (needsReview.isNotEmpty) ...[
                 _sectionHeader(theme, 'Needs review'),
                 SliverList.builder(
@@ -90,7 +135,9 @@ class ReviewInboxScreen extends ConsumerWidget {
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(28, 16, 28, 32),
                   child: Text(
-                    'Low-confidence messages never post by themselves.',
+                    needsReview.isEmpty && autoFilled.isEmpty
+                        ? tr('Nothing is added until you accept it.')
+                        : 'Low-confidence messages never post by themselves.',
                     textAlign: TextAlign.center,
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
@@ -122,12 +169,14 @@ class ReviewInboxScreen extends ConsumerWidget {
 
 /// Shown when there is nothing to review. Doubles as a privacy reassurance —
 /// the whole point of on-device capture is that nothing leaves the phone.
-class _EmptyInbox extends StatelessWidget {
+class _EmptyInbox extends ConsumerWidget {
   const _EmptyInbox();
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
+    final access = ref.watch(aiAccessProvider).valueOrNull;
+    final ai = access != null && access.read && access.suggest;
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(24),
@@ -149,8 +198,15 @@ class _EmptyInbox extends StatelessWidget {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'Bank-SMS auto-capture is coming soon — cards detected by '
-                  'earlier versions appear here until then.',
+                  ai
+                      ? tr(
+                          'Ask an AI app connected to CONECTR to add an '
+                          'expense or a reminder, and it shows up here for '
+                          'you to accept.',
+                        )
+                      : 'Bank-SMS auto-capture is coming soon — cards '
+                            'detected by earlier versions appear here until '
+                            'then.',
                   textAlign: TextAlign.center,
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,

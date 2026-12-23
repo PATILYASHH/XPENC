@@ -4,11 +4,43 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 
+/// A part of XPENC the user lets AI apps read, or not — Settings → CONECTR.
+enum AiModule {
+  accounts,
+  transactions,
+  budgets,
+  autoRules,
+  loans,
+  goals,
+  people,
+  dues,
+}
+
+/// What AI apps may do through CONECTR, as set on this phone.
+@immutable
+class AiAccess {
+  const AiAccess({
+    this.read = false,
+    this.suggest = false,
+    this.modules = const {},
+  });
+
+  /// The main switch: whether AI apps get a copy to read at all.
+  final bool read;
+
+  /// Whether their suggestions show up in the Review Inbox.
+  final bool suggest;
+
+  /// What the copy has in it, while [read] is on.
+  final Set<AiModule> modules;
+}
+
 /// What this phone remembers about "Share with AI through CONECTR", in
 /// `ai_sharing.json` beside the database — never in a backup: sharing is a
 /// choice per phone.
 ///
-/// - whether the switch is on;
+/// - whether the switch is on, which modules are left out, and whether AI
+///   apps may suggest entries;
 /// - whether Connector may still hold a copy, so turning the switch off is
 ///   tried again until Connector has taken it;
 /// - every suggestion already answered, so one that comes back (Connector
@@ -25,7 +57,10 @@ abstract final class AiMemory {
   static const _keep = 300;
 
   @visibleForTesting
-  static void debugForget() => _cached = null;
+  static void debugForget() {
+    _cached = null;
+    _writing = Future.value();
+  }
 
   static Future<File> _file() async => File(
     '${(debugDir ?? await getApplicationSupportDirectory()).path}'
@@ -73,6 +108,38 @@ abstract final class AiMemory {
   }
 
   static Future<void> setOn(bool on) => _change((m) => m['on'] = on);
+
+  /// Everything Settings → CONECTR shows about AI apps, from one read.
+  /// Modules and suggestions are on until turned off — also for a phone that
+  /// shared before they could be. Nothing is allowed if it can't be read.
+  static Future<AiAccess> access() async {
+    try {
+      final m = await _read();
+      final hidden = m['hidden'];
+      return AiAccess(
+        read: m['on'] == true,
+        suggest: m['suggest'] != false,
+        modules: {
+          for (final module in AiModule.values)
+            if (hidden is! List || !hidden.contains(module.name)) module,
+        },
+      );
+    } catch (_) {
+      return const AiAccess();
+    }
+  }
+
+  static Future<void> setSuggest(bool on) => _change((m) => m['suggest'] = on);
+
+  static Future<void> setModule(AiModule module, bool on) => _change((m) {
+    final hidden = m['hidden'];
+    m['hidden'] = [
+      if (hidden is List)
+        for (final name in hidden)
+          if (name != module.name) name,
+      if (!on) module.name,
+    ];
+  });
 
   /// Whether Connector may hold a snapshot from this phone.
   static Future<bool> mayBeShared() async {

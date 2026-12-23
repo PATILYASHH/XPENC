@@ -9,7 +9,7 @@ import '../../money.dart';
 import '../../platform/platform_features.dart';
 
 /// XPENC's upcoming dues, for PLANR's reminders — "Send dues to PLANR" in
-/// Settings → Notifications.
+/// Settings → CONECTR.
 ///
 /// XPENC and PLANR are both offline; the Connector app sits between them.
 /// XPENC hands this feed to Connector (`XpencProvider.call("dues")`), and

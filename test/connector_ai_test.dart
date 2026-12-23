@@ -168,10 +168,7 @@ void main() {
         budgetWindow(BudgetPeriod.monthly, now, 25).start,
         DateTime(2026, 11, 25),
       );
-      expect(
-        budgetWindow(BudgetPeriod.yearly, now, 25).start,
-        DateTime(2026),
-      );
+      expect(budgetWindow(BudgetPeriod.yearly, now, 25).start, DateTime(2026));
     });
   });
 
@@ -284,6 +281,70 @@ void main() {
       expect(await AiMemory.mayBeShared(), isFalse);
       await syncAiSharing(db);
       expect(sent('publishAiSnapshot'), [null, null]);
+    });
+
+    Map<String, Object?> lastCopy() =>
+        jsonDecode(sent('publishAiSnapshot').last! as String)
+            as Map<String, Object?>;
+
+    test('a module turned off is not in the copy, and stays off', () async {
+      await db.addTransaction(
+        type: TxType.expense,
+        amount: const Money(100),
+        accountId: bank,
+        categoryId: food,
+        date: DateTime.now(),
+      );
+      await AiMemory.setOn(true);
+      await publishAiSnapshot(db);
+      expect(lastCopy()['transactions'], isNotEmpty);
+      expect(lastCopy()['accounts'], isNotEmpty);
+
+      await AiMemory.setModule(AiModule.transactions, false);
+      await AiMemory.setModule(AiModule.accounts, false);
+      AiMemory.debugForget();
+      await publishAiSnapshot(db);
+      expect(lastCopy()['transactions'], isEmpty);
+      expect(lastCopy()['accounts'], isEmpty);
+      expect(lastCopy()['categories'], isNotEmpty);
+
+      await AiMemory.setModule(AiModule.accounts, true);
+      await publishAiSnapshot(db);
+      expect(lastCopy()['accounts'], isNotEmpty);
+      expect(lastCopy()['transactions'], isEmpty);
+    });
+
+    test('a module turned off while the copy is being made is left out '
+        'of it', () async {
+      await AiMemory.setOn(true);
+      final publishing = publishAiSnapshot(db);
+      await AiMemory.setModule(AiModule.accounts, false);
+      await publishing;
+      expect(lastCopy()['accounts'], isEmpty);
+    });
+
+    test('without loans, a loan is not among the accounts either', () async {
+      final loan = await db.addAccount(
+        name: 'Car loan',
+        type: AccountType.loan,
+        colorValue: 0xFF000000,
+        iconKey: 'bank',
+        openingBalance: const Money(-500000),
+      );
+      await AiMemory.setOn(true);
+      await AiMemory.setModule(AiModule.loans, false);
+      await publishAiSnapshot(db);
+      expect(lastCopy()['loans'], isEmpty);
+      final ids = [for (final a in lastCopy()['accounts']! as List) a['id']];
+      expect(ids, contains(bank));
+      expect(ids, isNot(contains(loan)));
+    });
+
+    test('suggestions hide while they are off, and come back', () async {
+      await AiMemory.setSuggest(false);
+      expect(await waitingSuggestions(requests()), isEmpty);
+      await AiMemory.setSuggest(true);
+      expect(await waitingSuggestions(requests()), hasLength(1));
     });
 
     test('never turned on: Connector hears nothing', () async {

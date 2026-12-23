@@ -97,7 +97,8 @@ void main() {
       await tester.scrollUntilVisible(find.text('More from us'), 300);
       expect(tester.takeException(), isNull);
       expect(find.text('FITNS'), findsOneWidget);
-      expect(find.text('CONECTR'), promotes ? findsOneWidget : findsNothing);
+      // In More from us, and Settings' own CONECTR page.
+      expect(find.text('CONECTR'), promotes ? findsNWidgets(2) : findsNothing);
     });
   }
 

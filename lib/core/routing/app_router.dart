@@ -38,7 +38,7 @@ import '../../features/modes/mode_people_screen.dart';
 import '../../features/modes/mode_summary_screen.dart';
 import '../../features/modes/modes_screen.dart';
 import '../../features/categories/category_templates_screen.dart';
-import '../../features/connector/ai_suggestions_screen.dart';
+import '../../features/connector/conectr_settings_screen.dart';
 import '../../features/connector/connector_screen.dart';
 import '../../features/dashboard/dashboard_screen.dart';
 import '../../features/dashboard/total_money_screen.dart';
@@ -302,13 +302,11 @@ final appRouter = GoRouter(
                       parentNavigatorKey: _rootKey,
                       builder: (_, _) => const NotificationsSettingsScreen(),
                     ),
-                    // AI apps' suggestions, through Connector.
+                    // What goes through the Connector app: AI apps, PLANR.
                     GoRoute(
-                      path: 'ai-suggestions',
+                      path: 'conectr',
                       parentNavigatorKey: _rootKey,
-                      builder: (_, state) => AiSuggestionsScreen(
-                        autoAccept: state.uri.queryParameters['accept'],
-                      ),
+                      builder: (_, _) => const ConectrSettingsScreen(),
                     ),
                     GoRoute(
                       path: 'quick-actions',
@@ -855,7 +853,9 @@ final appRouter = GoRouter(
     GoRoute(
       path: '/inbox',
       parentNavigatorKey: _rootKey,
-      builder: (_, _) => const ReviewInboxScreen(),
+      builder: (_, state) => ReviewInboxScreen(
+        autoAccept: state.uri.queryParameters['accept'],
+      ),
     ),
 
     // Search everything — held ➕ or a quick action (GitHub #209).

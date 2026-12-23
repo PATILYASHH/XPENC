@@ -13,6 +13,7 @@ import '../../core/widgets/app_surfaces.dart';
 import '../../core/widgets/beta_badge.dart';
 import '../../core/widgets/open_link.dart';
 import '../../core/l10n/l10n.dart';
+import '../persons/connector_friends.dart';
 
 /// Settings' front door — a menu of modules, each its own page. Splitting it
 /// this way (instead of one long scrolling list of every toggle) keeps each
@@ -146,6 +147,16 @@ class SettingsScreen extends ConsumerWidget {
               subtitle: tr('Recalculate balances, clear all data'),
               onTap: () => context.push('/more/settings/data'),
             ),
+            // Android's Connector app. Builds that mustn't promote CONECTR
+            // show it only to who has it ([Distribution.promotesConectr]).
+            if (PlatformFeatures.connectorFriendsApp &&
+                (Distribution.promotesConectr || connectorFriendsShown(ref)))
+              _ModuleTile(
+                icon: Icons.hub_outlined,
+                title: 'CONECTR',
+                subtitle: tr('What AI apps can read and suggest, PLANR'),
+                onTap: () => context.push('/more/settings/conectr'),
+              ),
             // XPENC web only; phones have the Connector app.
             if (connectorPlatform != null)
               _ModuleTile(

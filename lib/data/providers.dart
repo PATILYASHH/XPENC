@@ -2009,7 +2009,7 @@ final rtaEnabledProvider = Provider<bool>((ref) {
 
 /// A standing notification with "Add expense" / "Add income" shortcuts —
 /// off by default. See GitHub #38.
-/// Settings → Notifications → "Send dues to PLANR".
+/// Settings → CONECTR → "Send dues to PLANR".
 final shareDuesWithPlanrProvider = Provider<bool>((ref) {
   return ref.watch(settingsProvider).valueOrNull?.shareDuesWithPlanr ?? false;
 });
