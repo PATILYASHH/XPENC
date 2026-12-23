@@ -163,6 +163,33 @@ final yearModeSpendProvider = Provider.family<Map<int, Money>, int>((
   );
 });
 
+/// [modeSpendForPeriodProvider] under Stats' filter (GitHub #257).
+final statsModeSpendForPeriodProvider = Provider<Map<int, Money>>((ref) {
+  if (ref.watch(statsFilterProvider).isEmpty) {
+    return ref.watch(modeSpendForPeriodProvider);
+  }
+  final month = ref.watch(selectedMonthProvider);
+  final period = budgetPeriodFor(month, ref.watch(budgetStartDayProvider));
+  return _modeSpend(
+    ref.watch(statsTransactionsProvider).valueOrNull ?? const [],
+    (d) => !d.isBefore(period.start) && !d.isAfter(period.end),
+  );
+});
+
+/// [yearModeSpendProvider] under Stats' filter.
+final statsYearModeSpendProvider = Provider.family<Map<int, Money>, int>((
+  ref,
+  year,
+) {
+  if (ref.watch(statsFilterProvider).isEmpty) {
+    return ref.watch(yearModeSpendProvider(year));
+  }
+  return _modeSpend(
+    ref.watch(statsTransactionsProvider).valueOrNull ?? const [],
+    (d) => d.year == year,
+  );
+});
+
 Map<int, Money> _modeSpend(
   List<TransactionRow> txs,
   bool Function(DateTime) inRange,

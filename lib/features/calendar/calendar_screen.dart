@@ -13,6 +13,7 @@ import '../../core/widgets/amount_keypad_field.dart';
 import '../../core/widgets/app_surfaces.dart';
 import '../../core/widgets/module_shortcuts.dart';
 import '../../core/widgets/custom_icon_badge.dart';
+import '../../core/widgets/first_use_hint.dart';
 import '../../core/widgets/money_text.dart';
 import '../../data/database.dart';
 import '../../data/mode_providers.dart';
@@ -35,6 +36,25 @@ import '../../core/l10n/l10n.dart';
 /// [calendarGoToTodaySignalProvider]/[calendarNewReminderSignalProvider]
 /// rather than this widget's own `AppBar`. Default `false` keeps every
 /// existing `/more/calendar` push exactly as it was.
+/// The heatmap's shading rule, apart from the screen so it can be tested.
+abstract final class CalendarScreenHeat {
+  /// A day's money out as one of 0–[levels] shades against [maxOut], the
+  /// month's biggest-spending day: 0 for nothing spent, and any spending at
+  /// all at least 1, so a small day still shows.
+  static int level(Money? out, int maxOut) {
+    if (out == null || out.paise <= 0 || maxOut <= 0) return 0;
+    return (out.paise * levels / maxOut).ceil().clamp(1, levels);
+  }
+
+  static const levels = 4;
+
+  static Color color(int level) => level == 0
+      ? Colors.transparent
+      : AppColors.expense.withValues(
+          alpha: const <double>[0, .14, .28, .46, .68][level],
+        );
+}
+
 class CalendarScreen extends ConsumerStatefulWidget {
   const CalendarScreen({this.embedded = false, super.key});
 
@@ -304,12 +324,24 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          FirstUseHint(
+            id: 'calendar',
+            icon: Icons.calendar_month_outlined,
+            title: tr('Your month, day by day'),
+            body: tr(
+              'Each day shows what came in and went out. Tap a day for its '
+              'entries, or to add one on that day.',
+            ),
+            padding: const EdgeInsets.only(bottom: 16),
+          ),
           _monthHeader(theme),
           const SizedBox(height: 16),
           _weekdayHeader(theme),
           const SizedBox(height: 8),
           _grid(theme, incomeByDay, expenseByDay, transferDays, dueDays),
-          const SizedBox(height: 16),
+          const SizedBox(height: 8),
+          _heatmapRow(theme),
+          const SizedBox(height: 12),
           ModuleShortcuts([
             ModuleShortcut(Icons.autorenew_rounded, tr('Auto'), '/more/auto'),
             if (PlatformFeatures.notifications)
@@ -428,6 +460,19 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
     // The day, two lines of figures and a transfer dot; the lines grow
     // with the system font size.
     final line = MediaQuery.textScalerOf(context).scale(_amountFontSize) * 1.3;
+    // Spending heatmap (GitHub #257): each day against the month's
+    // biggest-spending day.
+    final heatmap = ref.watch(calendarHeatmapProvider);
+    var maxOut = 0;
+    if (heatmap) {
+      for (final e in expenseByDay.entries) {
+        if (e.key.year == _shownMonth.year &&
+            e.key.month == _shownMonth.month &&
+            e.value.paise > maxOut) {
+          maxOut = e.value.paise;
+        }
+      }
+    }
 
     return GridView.builder(
       shrinkWrap: true,
@@ -459,8 +504,68 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
           isToday: date == today,
           isSelected: _selectedDay == date,
           amounts: amounts,
+          heat: heatmap ? CalendarScreenHeat.level(expenseByDay[date], maxOut) : 0,
         );
       },
+    );
+  }
+
+  /// The heatmap's switch, with its Less → More key while it's on.
+  Widget _heatmapRow(ThemeData theme) {
+    final on = ref.watch(calendarHeatmapProvider);
+    final muted = theme.textTheme.bodySmall?.copyWith(
+      color: theme.colorScheme.onSurfaceVariant,
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: on
+                  ? Wrap(
+                      key: const Key('heatLegend'),
+                      spacing: 3,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Text(tr('Less'), style: muted),
+                        const SizedBox(width: 3),
+                        for (var l = 1; l <= CalendarScreenHeat.levels; l++)
+                          Container(
+                            width: 14,
+                            height: 14,
+                            decoration: BoxDecoration(
+                              color: CalendarScreenHeat.color(l),
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                          ),
+                        const SizedBox(width: 3),
+                        Text(tr('More'), style: muted),
+                      ],
+                    )
+                  : const SizedBox.shrink(),
+            ),
+            // Embedded as a tab, the calendar has no Scaffold of its own
+            // for the chip's ink to land on.
+            Material(
+              type: MaterialType.transparency,
+              child: FilterChip(
+                key: const Key('calendarHeatmap'),
+                avatar: const AppIcon(
+                  Icons.local_fire_department_outlined,
+                  size: 18,
+                ),
+                label: const Tr('Heatmap'),
+                selected: on,
+                showCheckmark: false,
+                onSelected: (v) => ref.read(dbProvider).setCalendarHeatmap(v),
+              ),
+            ),
+          ],
+        ),
+        if (on)
+          Tr('Each day is shaded by how much went out.', style: muted),
+      ],
     );
   }
 
@@ -476,6 +581,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
     required bool isToday,
     required bool isSelected,
     required bool amounts,
+    int heat = 0,
   }) {
     final cs = theme.colorScheme;
     final inMoney = (income != null && !income.isZero) ? income : null;
@@ -489,73 +595,81 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: () => _selectDay(date),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.start,
-        children: [
-          Stack(
-            clipBehavior: Clip.none,
-            alignment: Alignment.center,
-            children: [
-              Container(
-                width: 26,
-                height: 26,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: isSelected ? cs.secondary : Colors.transparent,
-                  shape: BoxShape.circle,
-                ),
-                child: Text(
-                  '${date.day}',
-                  style: theme.textTheme.labelLarge?.copyWith(
-                    fontWeight: isToday ? FontWeight.w800 : FontWeight.w500,
-                    color: isSelected
-                        ? Colors.white
-                        : (isToday ? cs.secondary : cs.onSurface),
-                    fontFeatures: kTabularFigures,
+      child: DecoratedBox(
+        key: heat == 0 ? null : Key('heat-${date.day}-$heat'),
+        decoration: BoxDecoration(
+          color: CalendarScreenHeat.color(heat),
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.start,
+          children: [
+            Stack(
+              clipBehavior: Clip.none,
+              alignment: Alignment.center,
+              children: [
+                Container(
+                  width: 26,
+                  height: 26,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: isSelected ? cs.secondary : Colors.transparent,
+                    shape: BoxShape.circle,
                   ),
-                ),
-              ),
-              if (dueColor != null && !isSelected)
-                Positioned(
-                  right: 1,
-                  top: 1,
-                  child: Container(
-                    width: 6,
-                    height: 6,
-                    decoration: BoxDecoration(
-                      color: dueColor,
-                      shape: BoxShape.circle,
+                  child: Text(
+                    '${date.day}',
+                    style: theme.textTheme.labelLarge?.copyWith(
+                      fontWeight: isToday ? FontWeight.w800 : FontWeight.w500,
+                      color: isSelected
+                          ? Colors.white
+                          : (isToday ? cs.secondary : cs.onSurface),
+                      fontFeatures: kTabularFigures,
                     ),
                   ),
                 ),
-            ],
-          ),
-          const SizedBox(height: 4),
-          if (amounts) ...[
-            // The day's money in over its money out, small and compact
-            // ("1.2K") — a transfer, which is neither, keeps its dot.
-            if (inMoney != null) _cellAmount(theme, inMoney, AppColors.income),
-            if (outMoney != null)
-              _cellAmount(theme, outMoney, AppColors.expense),
-            if (hasTransfer) ...[
-              const SizedBox(height: 2),
-              _cellDot(AppColors.transfer),
-            ],
-          ]
-          // A plain dot per direction, not the amount itself — keeps the grid
-          // readable at a glance and, unlike a printed figure, gives away
-          // nothing if the screen is glimpsed by someone else (GitHub #28).
-          else if (dots.isNotEmpty)
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                for (var i = 0; i < dots.length; i++) ...[
-                  if (i > 0) const SizedBox(width: 4),
-                  _cellDot(dots[i]),
-                ],
+                if (dueColor != null && !isSelected)
+                  Positioned(
+                    right: 1,
+                    top: 1,
+                    child: Container(
+                      width: 6,
+                      height: 6,
+                      decoration: BoxDecoration(
+                        color: dueColor,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                  ),
               ],
             ),
-        ],
+            const SizedBox(height: 4),
+            if (amounts) ...[
+              // The day's money in over its money out, small and compact
+              // ("1.2K") — a transfer, which is neither, keeps its dot.
+              if (inMoney != null)
+                _cellAmount(theme, inMoney, AppColors.income),
+              if (outMoney != null)
+                _cellAmount(theme, outMoney, AppColors.expense),
+              if (hasTransfer) ...[
+                const SizedBox(height: 2),
+                _cellDot(AppColors.transfer),
+              ],
+            ]
+            // A plain dot per direction, not the amount itself — keeps the grid
+            // readable at a glance and, unlike a printed figure, gives away
+            // nothing if the screen is glimpsed by someone else (GitHub #28).
+            else if (dots.isNotEmpty)
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (var i = 0; i < dots.length; i++) ...[
+                    if (i > 0) const SizedBox(width: 4),
+                    _cellDot(dots[i]),
+                  ],
+                ],
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -915,7 +1029,9 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
         ? Icons.swap_horiz_rounded
         : AppIcons.resolve(category?.iconKey ?? 'other');
 
-    final title = isTransfer ? tr('Transfer') : (category?.name ?? tr('Uncategorised'));
+    final title = isTransfer
+        ? tr('Transfer')
+        : (category?.name ?? tr('Uncategorised'));
     final base = isTransfer
         ? '${account?.name ?? '—'} → ${toAccount?.name ?? '—'}'
         : (account?.name ?? '—');
@@ -941,7 +1057,11 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
             ),
           ),
           title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
-          subtitle: Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis),
+          subtitle: Text(
+            subtitle,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
           trailing: MoneyText(
             displayAmount,
             signed: !isTransfer,
@@ -1194,7 +1314,10 @@ class _ReminderSheetState extends ConsumerState<_ReminderSheet> {
                       ],
                     ),
                   ),
-                  AppIcon(Icons.chevron_right_rounded, color: cs.onSurfaceVariant),
+                  AppIcon(
+                    Icons.chevron_right_rounded,
+                    color: cs.onSurfaceVariant,
+                  ),
                 ],
               ),
             ),
@@ -1203,8 +1326,11 @@ class _ReminderSheetState extends ConsumerState<_ReminderSheet> {
           Text(
             _notifyDays.round() == 0
                 ? tr('Notify me on the day')
-                : tr('Notify me {0} '
-                      'day{1} before', [_notifyDays.round(), _notifyDays.round() == 1 ? '' : 's']),
+                : tr(
+                    'Notify me {0} '
+                    'day{1} before',
+                    [_notifyDays.round(), _notifyDays.round() == 1 ? '' : 's'],
+                  ),
             style: theme.textTheme.bodyMedium,
           ),
           Slider(

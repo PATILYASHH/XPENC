@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/widgets/app_surfaces.dart';
+import '../../data/providers.dart';
 import 'guide_data.dart';
 import '../../core/l10n/l10n.dart';
 
@@ -8,11 +10,11 @@ import '../../core/l10n/l10n.dart';
 /// it, and where to find it — plus the three app-wide modes
 /// (Basic/Medium/Pro) that decide which of them even show up. Content
 /// lives in [guideSections]/[appModeGuide]; this screen just lays it out.
-class GuideScreen extends StatelessWidget {
+class GuideScreen extends ConsumerWidget {
   const GuideScreen({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
 
@@ -26,6 +28,44 @@ class GuideScreen extends StatelessWidget {
           32 + MediaQuery.of(context).padding.bottom,
         ),
         children: [
+          // First-use hints (GitHub #257): the short tour, again.
+          AppCard(
+            child: AppListTile(
+              key: const Key('showHintsAgain'),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 16,
+                vertical: 4,
+              ),
+              leading: CircleAvatar(
+                backgroundColor: cs.secondaryContainer,
+                child: AppIcon(
+                  Icons.tips_and_updates_outlined,
+                  color: cs.onSecondaryContainer,
+                  size: 20,
+                ),
+              ),
+              title: const Tr('Show hints again'),
+              subtitle: Tr(
+                'The short tips on Dashboard, Add, Transactions, Stats and '
+                'Calendar come back, once each.',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: cs.onSurfaceVariant,
+                ),
+              ),
+              onTap: () async {
+                final messenger = ScaffoldMessenger.of(context);
+                await ref.read(dbProvider).showHintsAgain();
+                messenger
+                  ..hideCurrentSnackBar()
+                  ..showSnackBar(
+                    SnackBar(
+                      content: Tr('Hints are back. Open a screen to see its tip.'),
+                    ),
+                  );
+              },
+            ),
+          ),
+          const SizedBox(height: 24),
           Tr(
             'App levels',
             style: theme.textTheme.titleMedium?.copyWith(

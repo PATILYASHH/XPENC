@@ -24,6 +24,7 @@ import '../tags/tag_picker_sheet.dart';
 import 'duplicate_transaction.dart';
 import 'transaction_link_picker_sheet.dart';
 import '../../core/l10n/l10n.dart';
+import 'recently_deleted_screen.dart';
 
 /// Read-only view of a single transaction, with edit + delete in the app bar.
 ///
@@ -115,7 +116,10 @@ class TransactionDetailScreen extends ConsumerWidget {
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: const Tr('Delete this transaction?'),
-        content: const Tr('The amount will be added back to your balance.'),
+        content: const Tr(
+          'The amount will be added back to your balance. It stays in '
+          'Recently deleted for 30 days.',
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
@@ -134,11 +138,10 @@ class TransactionDetailScreen extends ConsumerWidget {
     if (confirmed != true) return;
 
     try {
-      await ref.read(dbProvider).deleteTransaction(transactionId);
+      final db = ref.read(dbProvider);
+      final trashId = await db.deleteTransaction(transactionId);
       navigator.pop();
-      messenger
-        ..hideCurrentSnackBar()
-        ..showSnackBar(const SnackBar(content: Tr('Transaction deleted')));
+      showDeletedSnackBar(messenger, db, trashId);
     } catch (e) {
       messenger
         ..hideCurrentSnackBar()

@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:drift/drift.dart';
 import 'package:drift_flutter/drift_flutter.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
@@ -261,6 +263,7 @@ List<int>? parseBudgetAlertLevels(String? stored) {
     InvestmentGroups,
     Holdings,
     HoldingEvents,
+    DeletedTransactions,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -293,7 +296,7 @@ class AppDatabase extends _$AppDatabase {
       );
 
   @override
-  int get schemaVersion => 115;
+  int get schemaVersion => 116;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -1058,6 +1061,18 @@ class AppDatabase extends _$AppDatabase {
           'WHERE s.person_entry_id IS NOT NULL)',
         );
       }
+      if (from < 116) {
+        // Recently deleted, and first-use hints (GitHub #257).
+        await m.createTable(deletedTransactions);
+        await _addColumnIfMissing(m, settings, settings.seenHints);
+        await _addColumnIfMissing(m, settings, settings.calendarHeatmap);
+        // The tips are for someone new: an install that's already in use
+        // starts with them seen, and can bring them back from the Guide.
+        await customStatement(
+          "UPDATE settings SET seen_hints = '${firstUseHintIds.join(',')}' "
+          "WHERE seen_hints = ''",
+        );
+      }
     },
     beforeOpen: (details) async {
       await customStatement('PRAGMA foreign_keys = ON');
@@ -1595,6 +1610,9 @@ class AppDatabase extends _$AppDatabase {
   /// expenses, so "Clear all data" died on `DELETE FROM categories`.
   @visibleForTesting
   List<TableInfo> get ledgerTablesChildrenFirst => [
+    // Recently deleted points at nothing: its rows name ids that a fresh
+    // start or a restored backup would give to other entries.
+    deletedTransactions,
     // Investments point only at each other.
     holdingEvents,
     holdings,
@@ -2288,7 +2306,17 @@ class AppDatabase extends _$AppDatabase {
       t.categoryId != null &&
       kinds[t.categoryId] == CategoryKind.expense;
 
-  Future<void> deleteTransaction(int id) {
+  /// Deletes a transaction, putting its balance back. Unless [keep] is
+  /// false, it goes to Recently deleted first (GitHub #257) — see
+  /// [restoreDeletedTransaction] — and its receipt photo stays until it's
+  /// gone from there for good. Returns its Recently deleted id, or null when
+  /// not kept.
+  ///
+  /// [keep] is false where the delete is part of something else going —
+  /// a person's entry, a group's expense, a pending capture undone: a
+  /// transaction restored without its owner would claim a debt was settled
+  /// or a bill was split.
+  Future<int?> deleteTransaction(int id, {bool keep = true}) {
     return transaction(() async {
       final row = await (select(
         transactions,
@@ -2304,6 +2332,63 @@ class AppDatabase extends _$AppDatabase {
       if (owner != null) {
         throw ArgumentError(
           tr('This belongs to a person. Delete it from their page instead.'),
+        );
+      }
+
+      // Recently deleted keeps all it takes to put it back as it was —
+      // read before the deletes below drop or unhook any of it.
+      int? trashId;
+      if (keep) {
+        final payload = <String, Object?>{
+          'v': 1,
+          'tx': _snapshotOf(row),
+          'tags': [
+            for (final t in await (select(
+              transactionTags,
+            )..where((t) => t.transactionId.equals(id))).get())
+              _snapshotOf(t),
+          ],
+          'splits': [
+            for (final t in await (select(
+              transactionSplits,
+            )..where((t) => t.transactionId.equals(id))).get())
+              _snapshotOf(t),
+          ],
+          'links': [
+            for (final t in await (select(transactionLinks)..where(
+                  (l) => l.transactionAId.equals(id) |
+                      l.transactionBId.equals(id),
+                ))
+                .get())
+              _snapshotOf(t),
+          ],
+          'reminders': await (select(reminders)
+                ..where((r) => r.transactionId.equals(id)))
+              .map((r) => r.id)
+              .get(),
+          'plannedCosts': await (select(modePlannedCosts)
+                ..where((c) => c.transactionId.equals(id)))
+              .map((c) => c.id)
+              .get(),
+          'pending': await (select(pendingTxns)
+                ..where((t) => t.createdTransactionId.equals(id)))
+              .map((t) => t.id)
+              .get(),
+          'legs': await (select(transactions)
+                ..where((t) => t.paymentGroupId.equals(id)))
+              .map((t) => t.id)
+              .get(),
+          'shares': await (select(groupExpenseShares)
+                ..where((s) => s.transactionId.equals(id)))
+              .map((s) => s.id)
+              .get(),
+        };
+        trashId = await into(deletedTransactions).insert(
+          DeletedTransactionsCompanion.insert(
+            transactionId: id,
+            payload: jsonEncode(payload),
+            deletedAt: DateTime.now(),
+          ),
         );
       }
 
@@ -2341,10 +2426,217 @@ class AppDatabase extends _$AppDatabase {
             (l) => l.transactionAId.equals(id) | l.transactionBId.equals(id),
           ))
           .go();
-      await _deleteReceiptFile(row.imagePath);
+      // Kept in Recently deleted, the photo waits until it's gone from there.
+      if (!keep) await _deleteReceiptFile(row.imagePath);
 
       await (delete(transactions)..where((t) => t.id.equals(id))).go();
+      return trashId;
     });
+  }
+
+  // ── Recently deleted (GitHub #257) ─────────────────────────────────────
+
+  /// How many days a deleted transaction can still be put back.
+  static const recentlyDeletedDays = 30;
+
+  /// [row] as its columns, JSON-safe — the same form a backup stores, so
+  /// [_insertSnapshot] puts it back the way [importAll] does.
+  static Map<String, Object?> _snapshotOf(Insertable<dynamic> row) => row
+      .toColumns(false)
+      .map((k, v) => MapEntry(k, _jsonSafe((v as Variable).value)));
+
+  Future<void> _insertSnapshot<T extends Table, D>(
+    TableInfo<T, D> table,
+    Map<String, Object?> row,
+  ) async {
+    final columns = table.columnsByName;
+    final values = <String, Expression<Object>>{};
+    for (final entry in row.entries) {
+      final column = columns[entry.key];
+      // A column this build no longer has — skip it, as a restore does.
+      if (column == null) continue;
+      values[entry.key] = Variable(_fromJson(entry.value, column.type));
+    }
+    await into(table).insert(RawValuesInsertable<D>(values));
+  }
+
+  /// Newest first.
+  Stream<List<DeletedTransactionRow>> watchRecentlyDeleted() =>
+      (select(deletedTransactions)
+            ..orderBy([(d) => OrderingTerm.desc(d.deletedAt)]))
+          .watch();
+
+  /// Puts a deleted transaction back exactly as it was — same id, so links
+  /// to it from elsewhere still hold — and its balance with it, then its
+  /// tags, split lines, links, and what had pointed at it.
+  ///
+  /// Throws an [ArgumentError] with a reason to show when it can't: its
+  /// account or category has been deleted since. A person, trip or Auto
+  /// rule that's gone is simply let go of; so is a tag or link whose other
+  /// end is gone.
+  Future<void> restoreDeletedTransaction(int trashId) => transaction(() async {
+    final trash = await (select(
+      deletedTransactions,
+    )..where((d) => d.id.equals(trashId))).getSingleOrNull();
+    if (trash == null) return;
+    final payload = jsonDecode(trash.payload) as Map<String, dynamic>;
+    final tx = Map<String, Object?>.from(payload['tx'] as Map);
+    final id = tx['id'] as int;
+
+    Future<bool> exists<T extends Table, D>(
+      TableInfo<T, D> table,
+      Object? rowId,
+    ) async {
+      if (rowId is! int) return false;
+      final hit = await customSelect(
+        'SELECT 1 FROM ${table.actualTableName} WHERE id = ?',
+        variables: [Variable.withInt(rowId)],
+      ).getSingleOrNull();
+      return hit != null;
+    }
+
+    // Already back (a second tap on Undo): just tidy up.
+    if (await exists(transactions, id)) {
+      await (delete(
+        deletedTransactions,
+      )..where((d) => d.id.equals(trashId))).go();
+      return;
+    }
+    if (!await exists(accounts, tx['account_id']) ||
+        (tx['to_account_id'] != null &&
+            !await exists(accounts, tx['to_account_id']))) {
+      throw ArgumentError(
+        tr("Its account has been deleted, so it can't be put back."),
+      );
+    }
+    final splits = [
+      for (final s in (payload['splits'] as List? ?? const []))
+        Map<String, Object?>.from(s as Map),
+    ];
+    if ((tx['category_id'] != null &&
+            !await exists(categories, tx['category_id'])) ||
+        !(await Future.wait([
+          for (final s in splits) exists(categories, s['category_id']),
+        ])).every((ok) => ok)) {
+      throw ArgumentError(
+        tr("Its category has been deleted, so it can't be put back."),
+      );
+    }
+    for (final (key, table) in <(String, TableInfo)>[
+      ('person_id', persons),
+      ('mode_id', modes),
+      ('recurring_rule_id', recurringRules),
+      ('payment_group_id', transactions),
+    ]) {
+      if (tx[key] != null && !await exists(table, tx[key])) tx[key] = null;
+    }
+
+    await _insertSnapshot(transactions, tx);
+    final row = await (select(
+      transactions,
+    )..where((t) => t.id.equals(id))).getSingle();
+    await _applyTxEffect(row, reverse: false);
+
+    for (final s in splits) {
+      await _insertSnapshot(transactionSplits, s);
+    }
+    for (final t in (payload['tags'] as List? ?? const [])) {
+      final tag = Map<String, Object?>.from(t as Map);
+      if (await exists(tags, tag['tag_id'])) {
+        await _insertSnapshot(transactionTags, tag);
+      }
+    }
+    for (final l in (payload['links'] as List? ?? const [])) {
+      final link = Map<String, Object?>.from(l as Map);
+      final other = link['transaction_a_id'] == id
+          ? link['transaction_b_id']
+          : link['transaction_a_id'];
+      if (await exists(transactions, other)) {
+        await _insertSnapshot(transactionLinks, link);
+      }
+    }
+
+    List<int> idsOf(String key) => [
+      for (final v in (payload[key] as List? ?? const []))
+        if (v is int) v,
+    ];
+    // Only what's still unhooked — a reminder paid again since keeps that.
+    final reminderIds = idsOf('reminders');
+    if (reminderIds.isNotEmpty) {
+      await (update(reminders)..where(
+            (r) => r.id.isIn(reminderIds) & r.transactionId.isNull(),
+          ))
+          .write(RemindersCompanion(transactionId: Value(id)));
+    }
+    final costIds = idsOf('plannedCosts');
+    if (costIds.isNotEmpty) {
+      await (update(modePlannedCosts)..where(
+            (c) => c.id.isIn(costIds) & c.transactionId.isNull(),
+          ))
+          .write(ModePlannedCostsCompanion(transactionId: Value(id)));
+    }
+    final pendingIds = idsOf('pending');
+    if (pendingIds.isNotEmpty) {
+      await (update(pendingTxns)..where(
+            (t) => t.id.isIn(pendingIds) & t.createdTransactionId.isNull(),
+          ))
+          .write(PendingTxnsCompanion(createdTransactionId: Value(id)));
+    }
+    final legIds = idsOf('legs');
+    if (legIds.isNotEmpty) {
+      await (update(transactions)..where(
+            (t) => t.id.isIn(legIds) & t.paymentGroupId.isNull(),
+          ))
+          .write(TransactionsCompanion(paymentGroupId: Value(id)));
+    }
+    final shareIds = idsOf('shares');
+    if (shareIds.isNotEmpty) {
+      await (update(groupExpenseShares)..where(
+            (s) => s.id.isIn(shareIds) & s.transactionId.isNull(),
+          ))
+          .write(GroupExpenseSharesCompanion(transactionId: Value(id)));
+    }
+
+    await (delete(
+      deletedTransactions,
+    )..where((d) => d.id.equals(trashId))).go();
+  });
+
+  /// Removes [trashIds] from Recently deleted for good, receipt photos too.
+  Future<void> deleteForever(Iterable<int> trashIds) async {
+    final ids = trashIds.toList();
+    if (ids.isEmpty) return;
+    final rows = await (select(
+      deletedTransactions,
+    )..where((d) => d.id.isIn(ids))).get();
+    await (delete(deletedTransactions)..where((d) => d.id.isIn(ids))).go();
+    for (final r in rows) {
+      final tx = (jsonDecode(r.payload) as Map)['tx'] as Map?;
+      final photo = tx?['image_path'];
+      if (photo is String) await _deleteReceiptFile(photo);
+    }
+  }
+
+  /// Empties Recently deleted.
+  Future<void> emptyRecentlyDeleted() async => deleteForever(
+    await (selectOnly(
+      deletedTransactions,
+    )..addColumns([deletedTransactions.id]))
+        .map((r) => r.read(deletedTransactions.id)!)
+        .get(),
+  );
+
+  /// Lets go of what's been in Recently deleted longer than
+  /// [recentlyDeletedDays]. Returns how many went.
+  Future<int> purgeRecentlyDeleted({DateTime? now}) async {
+    final cutoff = (now ?? DateTime.now()).subtract(
+      const Duration(days: recentlyDeletedDays),
+    );
+    final old = await (select(
+      deletedTransactions,
+    )..where((d) => d.deletedAt.isSmallerThanValue(cutoff))).get();
+    await deleteForever(old.map((d) => d.id));
+    return old.length;
   }
 
   Future<void> updateTransaction({
@@ -3985,7 +4277,7 @@ class AppDatabase extends _$AppDatabase {
       await (delete(personEntries)..where((e) => e.id.equals(id))).go();
       // Deleting the ledger row reverses the money.
       if (row.transactionId != null) {
-        await deleteTransaction(row.transactionId!);
+        await deleteTransaction(row.transactionId!, keep: false);
       }
       await _syncSettledPerson(row.personId);
     });
@@ -4045,7 +4337,7 @@ class AppDatabase extends _$AppDatabase {
         await (update(personEntries)..where((e) => e.id.equals(id))).write(
           const PersonEntriesCompanion(transactionId: Value(null)),
         );
-        await deleteTransaction(oldTxId);
+        await deleteTransaction(oldTxId, keep: false);
       }
 
       int? txId;
@@ -5491,7 +5783,7 @@ class AppDatabase extends _$AppDatabase {
       transactions,
     )..where((t) => t.personId.equals(id))).get();
     for (final tx in strays) {
-      await deleteTransaction(tx.id);
+      await deleteTransaction(tx.id, keep: false);
     }
 
     await (update(reminders)..where((r) => r.personId.equals(id))).write(
@@ -6137,7 +6429,9 @@ class AppDatabase extends _$AppDatabase {
         final exists = await (select(
           transactions,
         )..where((t) => t.id.equals(share.transactionId!))).getSingleOrNull();
-        if (exists != null) await deleteTransaction(share.transactionId!);
+        if (exists != null) {
+          await deleteTransaction(share.transactionId!, keep: false);
+        }
       }
     }
 
@@ -7200,7 +7494,7 @@ class AppDatabase extends _$AppDatabase {
         ),
       );
 
-      if (txId != null) await deleteTransaction(txId);
+      if (txId != null) await deleteTransaction(txId, keep: false);
     });
   }
 
@@ -7628,6 +7922,34 @@ class AppDatabase extends _$AppDatabase {
 
   Future<void> setModesViewMode(ModesViewMode mode) =>
       update(settings).write(SettingsCompanion(modesViewMode: Value(mode)));
+
+  /// Every first-use hint there is (GitHub #257) — what [FirstUseHint.id]
+  /// is set to on each screen.
+  static const firstUseHintIds = [
+    'dashboard',
+    'add',
+    'transactions',
+    'stats',
+    'calendar',
+  ];
+
+  /// A first-use hint dismissed for good (GitHub #257) — see
+  /// [Settings.seenHints].
+  Future<void> markHintSeen(String id) => transaction(() async {
+    final current = await getSettings();
+    final seen = {
+      for (final h in current.seenHints.split(','))
+        if (h.isNotEmpty) h,
+      id,
+    };
+    await update(
+      settings,
+    ).write(SettingsCompanion(seenHints: Value(seen.join(','))));
+  });
+
+  /// Every first-use hint shows again, once each.
+  Future<void> showHintsAgain() =>
+      update(settings).write(const SettingsCompanion(seenHints: Value('')));
 
   /// Turning Ready to Assign on is meant to be the only step — GitHub #100
   /// asked that every account join the shared pool at once rather than
@@ -8095,6 +8417,10 @@ class AppDatabase extends _$AppDatabase {
   Future<void> setCalendarShowsAmounts(bool value) => update(
     settings,
   ).write(SettingsCompanion(calendarShowsAmounts: Value(value)));
+
+  /// The Calendar's spending heatmap (GitHub #257).
+  Future<void> setCalendarHeatmap(bool value) =>
+      update(settings).write(SettingsCompanion(calendarHeatmap: Value(value)));
 
   /// The account a new transaction starts on (GitHub #226), or null for
   /// the one the newest transaction used.

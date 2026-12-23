@@ -1420,6 +1420,16 @@ class Settings extends Table {
   TextColumn get modesViewMode =>
       textEnum<ModesViewMode>().withDefault(const Constant('cards'))();
 
+  /// First-use hints already dismissed (GitHub #257): their ids,
+  /// comma-joined. Empty shows every hint once. Settings → "Show hints
+  /// again" empties it.
+  TextColumn get seenHints => text().withDefault(const Constant(''))();
+
+  /// The Calendar shades each day by how much went out — a spending
+  /// heatmap (GitHub #257). Off by default.
+  BoolColumn get calendarHeatmap =>
+      boolean().withDefault(const Constant(false))();
+
   /// Which account a quick-add notification reply posts to. Null falls back
   /// to the first balance-holding account (by sort order) — see
   /// `AppDatabase.resolveQuickAddAccountId`.
@@ -2246,4 +2256,22 @@ class HoldingEvents extends Table {
   DateTimeColumn get date => dateTime()();
   RealColumn get price => real()();
   RealColumn get quantity => real().nullable()();
+}
+
+/// Recently deleted (GitHub #257): a deleted transaction, kept for 30 days
+/// so it can be put back. [payload] is everything needed to restore it as
+/// it was — the row itself, its tags, split lines and links, and what
+/// pointed at it (a reminder it paid, a trip's planned cost) — as JSON.
+///
+/// No foreign keys on purpose: what it names may be gone by the time it's
+/// restored, and restoring checks each of them. Device-only, like backup
+/// history — a backup carries the ledger as it is, not its bin.
+@DataClassName('DeletedTransactionRow')
+class DeletedTransactions extends Table {
+  IntColumn get id => integer().autoIncrement()();
+
+  /// The deleted transaction's own id — restored under the same one.
+  IntColumn get transactionId => integer()();
+  TextColumn get payload => text()();
+  DateTimeColumn get deletedAt => dateTime()();
 }

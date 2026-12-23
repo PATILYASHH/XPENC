@@ -15,6 +15,7 @@ import '../investments/investment_sheets.dart' show holdingsProvider;
 import '../investments/investments_math.dart';
 import '../modes/mode_modules.dart';
 import '../modes/mode_widgets.dart';
+import '../transactions/recently_deleted_screen.dart';
 import '../../core/widgets/nav_bar_inset.dart';
 import '../../core/l10n/l10n.dart';
 
@@ -44,6 +45,9 @@ class MoreScreen extends ConsumerWidget {
     final netWorth = appMode == AppMode.basic
         ? null
         : ref.watch(netWorthProvider).valueOrNull ?? const Money.zero();
+
+    final deletedCount =
+        ref.watch(recentlyDeletedProvider).valueOrNull?.length ?? 0;
 
     final rules = ref.watch(recurringRulesProvider).valueOrNull ?? const [];
     final activeRuleCount = rules.where((r) => r.isActive).length;
@@ -214,6 +218,16 @@ class MoreScreen extends ConsumerWidget {
           route: '/more/backup',
           subtitle: tr('Back up, import & move to a new phone'),
           module: 'data',
+        ),
+        _Item(
+          Icons.restore_from_trash_outlined,
+          tr('Recently deleted'),
+          route: '/more/recently-deleted',
+          subtitle: deletedCount == 0
+              ? tr('Put back a deleted transaction')
+              : deletedCount == 1
+              ? tr('1 transaction · kept 30 days')
+              : tr('{0} transactions · kept 30 days', [deletedCount]),
         ),
       ]),
       _Group(tr('Setup'), [

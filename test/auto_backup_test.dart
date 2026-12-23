@@ -64,6 +64,8 @@ void main() {
       notificationQuickAddEnabled: false,
       notificationSummaryEnabled: true,
       modesViewMode: ModesViewMode.cards,
+      seenHints: '',
+      calendarHeatmap: false,
       autoBackupEnabled: enabled,
       autoBackupFrequency: frequency,
       autoBackupCustomDays: customDays,

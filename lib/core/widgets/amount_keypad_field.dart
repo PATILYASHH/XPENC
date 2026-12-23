@@ -19,7 +19,17 @@ class AmountKeypadController extends ChangeNotifier {
   String _text;
   bool _freshEntry;
 
-  String get text => _text;
+  /// The amount as a plain number — `"165"` even while the buffer holds the
+  /// sum `120+45` (calculator keys, GitHub #257) — so every caller reading
+  /// `Money.tryParse(controller.text)` keeps working unchanged. Empty while
+  /// a sum can't be worked out (a division by zero, or less than zero).
+  String get text => AmountBuffer.resolve(_text);
+
+  /// What was typed, sum and all: `120+45`. What the display box shows.
+  String get expression => _text;
+
+  /// Whether the buffer is a sum rather than a single number.
+  bool get isSum => AmountBuffer.hasOperator(_text);
 
   /// Replaces the buffer wholesale (e.g. clearing a field). Marks the buffer
   /// "fresh" so the next keypad tap starts a new number instead of appending
@@ -38,7 +48,7 @@ class AmountKeypadController extends ChangeNotifier {
 
   /// The live amount. Tolerates a trailing `.` while mid-type.
   Money get amount {
-    var b = _text;
+    var b = text;
     if (b.endsWith('.')) b = b.substring(0, b.length - 1);
     return Money.tryParse(b) ?? const Money.zero();
   }
@@ -254,9 +264,10 @@ class _AmountKeypadFieldState extends State<AmountKeypadField> {
       mainAxisSize: MainAxisSize.min,
       children: [
         AmountKeypadDisplayBox(
-          text: widget.controller.text,
+          text: widget.controller.expression,
           active: _active,
           onTap: _activate,
+          onBackspace: _onBackspace,
           label: widget.label,
           hintText: widget.hintText,
           currency: widget.currency,
@@ -267,7 +278,7 @@ class _AmountKeypadFieldState extends State<AmountKeypadField> {
         ),
         if (_active) ...[
           const SizedBox(height: 8),
-          AmountKeypadGrid(onDigit: _onDigit, onBackspace: _onBackspace),
+          AmountKeypadGrid(onDigit: _onDigit),
         ],
       ],
     );
@@ -294,10 +305,18 @@ class AmountKeypadDisplayBox extends StatelessWidget {
     this.displayKey,
     this.isDense = false,
     this.showPrefix = true,
+    this.onBackspace,
     super.key,
   });
 
+  /// The buffer as typed — a sum like `120+45` shows spaced out, with what
+  /// it comes to underneath.
   final String text;
+
+  /// The keypad's ⌫ (calculator keys moved it out of the grid, GitHub #257):
+  /// shown at the box's end while it's [active]. Null for a box whose
+  /// keypad has its own ⌫ elsewhere.
+  final VoidCallback? onBackspace;
 
   /// Whether this box is the current target of whatever keypad it's paired
   /// with — purely visual (shows the focused-border look), the caller owns
@@ -335,6 +354,8 @@ class AmountKeypadDisplayBox extends StatelessWidget {
         : currency != null
         ? (MoneyFormat.showSymbol ? '${currency!.shownSymbol} ' : '')
         : MoneyFormat.inputPrefix;
+    final sum = AmountBuffer.hasOperator(text);
+    final result = AmountBuffer.resolve(text);
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: onTap,
@@ -344,11 +365,15 @@ class AmountKeypadDisplayBox extends StatelessWidget {
           labelText: label,
           hintText: hintText,
           prefixText: prefix,
+          helperText: sum ? '= ${result.isEmpty ? '—' : result}' : null,
+          suffixIcon: active && onBackspace != null
+              ? KeypadBackspaceButton(onBackspace: onBackspace!, compact: true)
+              : null,
         ),
         isFocused: active,
         isEmpty: text.isEmpty,
         child: Text(
-          text,
+          sum ? AmountBuffer.spaced(text) : text,
           key: displayKey,
           style:
               style ??
@@ -362,22 +387,24 @@ class AmountKeypadDisplayBox extends StatelessWidget {
   }
 }
 
-/// The 4x3 Samsung-style digit grid: `1`-`9`, `.`, `0`, backspace. Each key
-/// is its own shaded block (not a bare ripple-on-transparent), with a brief
-/// press animation and a haptic tick — see GitHub #135. Public so a
-/// multi-field screen can host a single shared instance instead of going
-/// through [AmountKeypadField]'s one-grid-per-field composition.
+/// The 4x4 Samsung-style keypad: `1`-`9`, `.`, `0`, `00`, and a column of
+/// calculator keys — ÷ × − + (GitHub #257). Each key is its own shaded
+/// block (not a bare ripple-on-transparent), with a brief press animation
+/// and a haptic tick — see GitHub #135. ⌫ isn't in the grid: it sits on the
+/// amount being typed ([KeypadBackspaceButton]). Public so a multi-field
+/// screen can host a single shared instance instead of going through
+/// [AmountKeypadField]'s one-grid-per-field composition.
 class AmountKeypadGrid extends StatelessWidget {
-  const AmountKeypadGrid({required this.onDigit, required this.onBackspace, super.key});
+  const AmountKeypadGrid({required this.onDigit, super.key});
 
+  /// A digit, `.`, `00` or one of [AmountBuffer.operators].
   final ValueChanged<String> onDigit;
-  final VoidCallback onBackspace;
 
   static const _keys = <String>[
-    '1', '2', '3', //
-    '4', '5', '6', //
-    '7', '8', '9', //
-    '.', '0', '<', //
+    '1', '2', '3', AmountBuffer.divide, //
+    '4', '5', '6', AmountBuffer.times, //
+    '7', '8', '9', AmountBuffer.minus, //
+    '.', '0', '00', AmountBuffer.plus, //
   ];
 
   @override
@@ -388,16 +415,18 @@ class AmountKeypadGrid extends StatelessWidget {
         for (var r = 0; r < 4; r++)
           Row(
             children: [
-              for (var c = 0; c < 3; c++) Expanded(child: _buildKey(_keys[r * 3 + c])),
+              for (var c = 0; c < 4; c++)
+                Expanded(
+                  child: _DigitKey(
+                    label: _keys[r * 4 + c],
+                    operator: c == 3,
+                    onTap: () => onDigit(_keys[r * 4 + c]),
+                  ),
+                ),
             ],
           ),
       ],
     );
-  }
-
-  Widget _buildKey(String k) {
-    if (k == '<') return _BackspaceKey(onBackspace: onBackspace);
-    return _DigitKey(label: k, onTap: () => onDigit(k));
   }
 }
 
@@ -405,10 +434,17 @@ class AmountKeypadGrid extends StatelessWidget {
 /// its own background, not just an `InkWell` on transparent, with a brief
 /// press-darken/scale and a haptic tick on tap.
 class _DigitKey extends StatefulWidget {
-  const _DigitKey({required this.label, required this.onTap});
+  const _DigitKey({
+    required this.label,
+    required this.onTap,
+    this.operator = false,
+  });
 
   final String label;
   final VoidCallback onTap;
+
+  /// A calculator key — shaded apart from the digits.
+  final bool operator;
 
   @override
   State<_DigitKey> createState() => _DigitKeyState();
@@ -430,7 +466,9 @@ class _DigitKeyState extends State<_DigitKey> {
           scale: _pressed ? 0.94 : 1.0,
           duration: const Duration(milliseconds: 80),
           child: Material(
-            color: theme.colorScheme.surfaceContainerHighest,
+            color: widget.operator
+                ? theme.colorScheme.secondaryContainer
+                : theme.colorScheme.surfaceContainerHighest,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(14),
             ),
@@ -447,6 +485,9 @@ class _DigitKeyState extends State<_DigitKey> {
                     widget.label,
                     style: theme.textTheme.titleLarge?.copyWith(
                       fontWeight: FontWeight.w600,
+                      color: widget.operator
+                          ? theme.colorScheme.onSecondaryContainer
+                          : null,
                     ),
                   ),
                 ),
@@ -459,20 +500,27 @@ class _DigitKeyState extends State<_DigitKey> {
   }
 }
 
-/// The backspace key — same shaded-block look as [_DigitKey] but on
-/// `primaryContainer` (matching `BigPinKeypad`'s backspace styling), with a
-/// single tap deleting once and a press-and-hold auto-repeating deletes
-/// every ~120ms, like a system keyboard's backspace.
-class _BackspaceKey extends StatefulWidget {
-  const _BackspaceKey({required this.onBackspace});
+/// The keypad's ⌫ — a shaded block on `primaryContainer` (matching
+/// `BigPinKeypad`'s backspace styling), with a single tap deleting once and
+/// a press-and-hold auto-repeating deletes every ~120ms, like a system
+/// keyboard's backspace. Sits on the amount being typed rather than in
+/// [AmountKeypadGrid] (GitHub #257). [compact] is the size for the end of
+/// an [AmountKeypadDisplayBox].
+class KeypadBackspaceButton extends StatefulWidget {
+  const KeypadBackspaceButton({
+    required this.onBackspace,
+    this.compact = false,
+    super.key,
+  });
 
   final VoidCallback onBackspace;
+  final bool compact;
 
   @override
-  State<_BackspaceKey> createState() => _BackspaceKeyState();
+  State<KeypadBackspaceButton> createState() => _KeypadBackspaceButtonState();
 }
 
-class _BackspaceKeyState extends State<_BackspaceKey> {
+class _KeypadBackspaceButtonState extends State<KeypadBackspaceButton> {
   bool _pressed = false;
   bool _longPressFired = false;
   Timer? _initialDelay;
@@ -503,8 +551,11 @@ class _BackspaceKeyState extends State<_BackspaceKey> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
-    return Padding(
-      padding: const EdgeInsets.all(4),
+    return Semantics(
+      button: true,
+      label: MaterialLocalizations.of(context).deleteButtonTooltip,
+      child: Padding(
+      padding: EdgeInsets.all(widget.compact ? 6 : 4),
       child: GestureDetector(
         onTapDown: (_) => setState(() => _pressed = true),
         onTapUp: (_) => setState(() => _pressed = false),
@@ -538,16 +589,19 @@ class _BackspaceKeyState extends State<_BackspaceKey> {
               borderRadius: BorderRadius.circular(14),
             ),
             child: SizedBox(
-              height: 56,
+              height: widget.compact ? 36 : 44,
+              width: widget.compact ? 44 : 64,
               child: Center(
                 child: AppIcon(
                   Icons.backspace_outlined,
+                  size: widget.compact ? 20 : null,
                   color: cs.onPrimaryContainer,
                 ),
               ),
             ),
           ),
         ),
+      ),
       ),
     );
   }

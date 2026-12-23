@@ -127,6 +127,18 @@ List<SearchPage> searchPages({bool indiaTools = true}) => [
         ],
       ),
   const SearchPage(
+    label: 'Show hints again',
+    icon: Icons.tips_and_updates_outlined,
+    route: '/more/guide',
+    keywords: ['Guide', 'Tutorial', 'Tips'],
+  ),
+  const SearchPage(
+    label: 'Recently deleted',
+    icon: Icons.restore_from_trash_outlined,
+    route: '/more/recently-deleted',
+    keywords: ['Undo', 'Restore', 'Put back a deleted transaction'],
+  ),
+  const SearchPage(
     label: 'Language',
     icon: Icons.translate_rounded,
     route: '/more/settings/language',

@@ -4,10 +4,12 @@ import 'package:intl/intl.dart';
 
 import '../../core/budget_cycle.dart';
 import '../../core/widgets/app_surfaces.dart';
+import '../../core/widgets/first_use_hint.dart';
 import '../../core/widgets/module_shortcuts.dart';
 import '../../data/mode_providers.dart';
 import '../../data/providers.dart';
 import '../modes/mode_sandbox_views.dart';
+import 'stats_filter_bar.dart';
 import 'stats_modules.dart';
 import 'stats_sections.dart';
 import 'xpenc_score_screen.dart';
@@ -46,6 +48,16 @@ class StatsScreen extends ConsumerWidget {
         32,
       ).plusNavBar(context).plusTopBar(context),
       children: [
+        FirstUseHint(
+          id: 'stats',
+          icon: Icons.insights_outlined,
+          title: tr('Where your money goes'),
+          body: tr(
+            'Each tile below opens a closer look. The filter button shows '
+            'just one account or tag.',
+          ),
+          padding: const EdgeInsets.only(bottom: 12),
+        ),
         const XpencScoreCard(),
         const SizedBox(height: 12),
         ModuleShortcuts([
@@ -70,6 +82,8 @@ class StatsScreen extends ConsumerWidget {
             '/more/export',
           ),
         ], padding: EdgeInsets.zero),
+        const SizedBox(height: 16),
+        const StatsFilterBar(),
         const SizedBox(height: 16),
         SectionCaption(tr('This month')),
         const ThisMonthSection(),

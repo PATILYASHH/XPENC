@@ -202,6 +202,8 @@ class _XpencAppState extends ConsumerState<XpencApp>
       );
     }
     final posted = await ref.read(dbProvider).runDueRecurringRules();
+    // Recently deleted lets go of what's past 30 days (GitHub #257).
+    await ref.read(dbProvider).purgeRecentlyDeleted();
     if (!mounted) return;
     final notifications = ref.read(notificationServiceProvider);
     await notifications.syncRecurringNotifications();

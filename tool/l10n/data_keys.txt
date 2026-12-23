@@ -323,3 +323,11 @@ Medium is now called Moderate, and Pro is now Expert. Your data stays the same.
 Small fixes
 Accounts and Transactions
 Hiding amounts now hides the monthly totals too. Archived accounts keep their name on past transactions. You can add a bank name and last 4 digits to an account later.
+Recently deleted
+Undo
+Restore
+Put back a deleted transaction
+Show hints again
+Tutorial
+Tips
+Guide

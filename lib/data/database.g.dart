@@ -12866,6 +12866,33 @@ class $SettingsTable extends Settings
     requiredDuringInsert: false,
     defaultValue: const Constant('cards'),
   ).withConverter<ModesViewMode>($SettingsTable.$convertermodesViewMode);
+  static const VerificationMeta _seenHintsMeta = const VerificationMeta(
+    'seenHints',
+  );
+  @override
+  late final GeneratedColumn<String> seenHints = GeneratedColumn<String>(
+    'seen_hints',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _calendarHeatmapMeta = const VerificationMeta(
+    'calendarHeatmap',
+  );
+  @override
+  late final GeneratedColumn<bool> calendarHeatmap = GeneratedColumn<bool>(
+    'calendar_heatmap',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("calendar_heatmap" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
   static const VerificationMeta _quickAddAccountIdMeta = const VerificationMeta(
     'quickAddAccountId',
   );
@@ -13511,6 +13538,8 @@ class $SettingsTable extends Settings
     notificationQuickAddEnabled,
     notificationSummaryEnabled,
     modesViewMode,
+    seenHints,
+    calendarHeatmap,
     quickAddAccountId,
     autoBackupEnabled,
     autoBackupFrequency,
@@ -13908,6 +13937,21 @@ class $SettingsTable extends Settings
         notificationSummaryEnabled.isAcceptableOrUnknown(
           data['notification_summary_enabled']!,
           _notificationSummaryEnabledMeta,
+        ),
+      );
+    }
+    if (data.containsKey('seen_hints')) {
+      context.handle(
+        _seenHintsMeta,
+        seenHints.isAcceptableOrUnknown(data['seen_hints']!, _seenHintsMeta),
+      );
+    }
+    if (data.containsKey('calendar_heatmap')) {
+      context.handle(
+        _calendarHeatmapMeta,
+        calendarHeatmap.isAcceptableOrUnknown(
+          data['calendar_heatmap']!,
+          _calendarHeatmapMeta,
         ),
       );
     }
@@ -14496,6 +14540,14 @@ class $SettingsTable extends Settings
           data['${effectivePrefix}modes_view_mode'],
         )!,
       ),
+      seenHints: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}seen_hints'],
+      )!,
+      calendarHeatmap: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}calendar_heatmap'],
+      )!,
       quickAddAccountId: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}quick_add_account_id'],
@@ -14966,6 +15018,15 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
   /// How More → Trips & events lays out — see [ModesViewMode].
   final ModesViewMode modesViewMode;
 
+  /// First-use hints already dismissed (GitHub #257): their ids,
+  /// comma-joined. Empty shows every hint once. Settings → "Show hints
+  /// again" empties it.
+  final String seenHints;
+
+  /// The Calendar shades each day by how much went out — a spending
+  /// heatmap (GitHub #257). Off by default.
+  final bool calendarHeatmap;
+
   /// Which account a quick-add notification reply posts to. Null falls back
   /// to the first balance-holding account (by sort order) — see
   /// `AppDatabase.resolveQuickAddAccountId`.
@@ -15262,6 +15323,8 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
     required this.notificationQuickAddEnabled,
     required this.notificationSummaryEnabled,
     required this.modesViewMode,
+    required this.seenHints,
+    required this.calendarHeatmap,
     this.quickAddAccountId,
     required this.autoBackupEnabled,
     required this.autoBackupFrequency,
@@ -15420,6 +15483,8 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
         $SettingsTable.$convertermodesViewMode.toSql(modesViewMode),
       );
     }
+    map['seen_hints'] = Variable<String>(seenHints);
+    map['calendar_heatmap'] = Variable<bool>(calendarHeatmap);
     if (!nullToAbsent || quickAddAccountId != null) {
       map['quick_add_account_id'] = Variable<int>(quickAddAccountId);
     }
@@ -15609,6 +15674,8 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
       notificationQuickAddEnabled: Value(notificationQuickAddEnabled),
       notificationSummaryEnabled: Value(notificationSummaryEnabled),
       modesViewMode: Value(modesViewMode),
+      seenHints: Value(seenHints),
+      calendarHeatmap: Value(calendarHeatmap),
       quickAddAccountId: quickAddAccountId == null && nullToAbsent
           ? const Value.absent()
           : Value(quickAddAccountId),
@@ -15780,6 +15847,8 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
       modesViewMode: $SettingsTable.$convertermodesViewMode.fromJson(
         serializer.fromJson<String>(json['modesViewMode']),
       ),
+      seenHints: serializer.fromJson<String>(json['seenHints']),
+      calendarHeatmap: serializer.fromJson<bool>(json['calendarHeatmap']),
       quickAddAccountId: serializer.fromJson<int?>(json['quickAddAccountId']),
       autoBackupEnabled: serializer.fromJson<bool>(json['autoBackupEnabled']),
       autoBackupFrequency: $SettingsTable.$converterautoBackupFrequency
@@ -15941,6 +16010,8 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
       'modesViewMode': serializer.toJson<String>(
         $SettingsTable.$convertermodesViewMode.toJson(modesViewMode),
       ),
+      'seenHints': serializer.toJson<String>(seenHints),
+      'calendarHeatmap': serializer.toJson<bool>(calendarHeatmap),
       'quickAddAccountId': serializer.toJson<int?>(quickAddAccountId),
       'autoBackupEnabled': serializer.toJson<bool>(autoBackupEnabled),
       'autoBackupFrequency': serializer.toJson<String>(
@@ -16069,6 +16140,8 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
     bool? notificationQuickAddEnabled,
     bool? notificationSummaryEnabled,
     ModesViewMode? modesViewMode,
+    String? seenHints,
+    bool? calendarHeatmap,
     Value<int?> quickAddAccountId = const Value.absent(),
     bool? autoBackupEnabled,
     AutoBackupFrequency? autoBackupFrequency,
@@ -16181,6 +16254,8 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
     notificationSummaryEnabled:
         notificationSummaryEnabled ?? this.notificationSummaryEnabled,
     modesViewMode: modesViewMode ?? this.modesViewMode,
+    seenHints: seenHints ?? this.seenHints,
+    calendarHeatmap: calendarHeatmap ?? this.calendarHeatmap,
     quickAddAccountId: quickAddAccountId.present
         ? quickAddAccountId.value
         : this.quickAddAccountId,
@@ -16374,6 +16449,10 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
       modesViewMode: data.modesViewMode.present
           ? data.modesViewMode.value
           : this.modesViewMode,
+      seenHints: data.seenHints.present ? data.seenHints.value : this.seenHints,
+      calendarHeatmap: data.calendarHeatmap.present
+          ? data.calendarHeatmap.value
+          : this.calendarHeatmap,
       quickAddAccountId: data.quickAddAccountId.present
           ? data.quickAddAccountId.value
           : this.quickAddAccountId,
@@ -16572,6 +16651,8 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
           ..write('notificationQuickAddEnabled: $notificationQuickAddEnabled, ')
           ..write('notificationSummaryEnabled: $notificationSummaryEnabled, ')
           ..write('modesViewMode: $modesViewMode, ')
+          ..write('seenHints: $seenHints, ')
+          ..write('calendarHeatmap: $calendarHeatmap, ')
           ..write('quickAddAccountId: $quickAddAccountId, ')
           ..write('autoBackupEnabled: $autoBackupEnabled, ')
           ..write('autoBackupFrequency: $autoBackupFrequency, ')
@@ -16676,6 +16757,8 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
     notificationQuickAddEnabled,
     notificationSummaryEnabled,
     modesViewMode,
+    seenHints,
+    calendarHeatmap,
     quickAddAccountId,
     autoBackupEnabled,
     autoBackupFrequency,
@@ -16779,6 +16862,8 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
               this.notificationQuickAddEnabled &&
           other.notificationSummaryEnabled == this.notificationSummaryEnabled &&
           other.modesViewMode == this.modesViewMode &&
+          other.seenHints == this.seenHints &&
+          other.calendarHeatmap == this.calendarHeatmap &&
           other.quickAddAccountId == this.quickAddAccountId &&
           other.autoBackupEnabled == this.autoBackupEnabled &&
           other.autoBackupFrequency == this.autoBackupFrequency &&
@@ -16879,6 +16964,8 @@ class SettingsCompanion extends UpdateCompanion<SettingRow> {
   final Value<bool> notificationQuickAddEnabled;
   final Value<bool> notificationSummaryEnabled;
   final Value<ModesViewMode> modesViewMode;
+  final Value<String> seenHints;
+  final Value<bool> calendarHeatmap;
   final Value<int?> quickAddAccountId;
   final Value<bool> autoBackupEnabled;
   final Value<AutoBackupFrequency> autoBackupFrequency;
@@ -16976,6 +17063,8 @@ class SettingsCompanion extends UpdateCompanion<SettingRow> {
     this.notificationQuickAddEnabled = const Value.absent(),
     this.notificationSummaryEnabled = const Value.absent(),
     this.modesViewMode = const Value.absent(),
+    this.seenHints = const Value.absent(),
+    this.calendarHeatmap = const Value.absent(),
     this.quickAddAccountId = const Value.absent(),
     this.autoBackupEnabled = const Value.absent(),
     this.autoBackupFrequency = const Value.absent(),
@@ -17074,6 +17163,8 @@ class SettingsCompanion extends UpdateCompanion<SettingRow> {
     this.notificationQuickAddEnabled = const Value.absent(),
     this.notificationSummaryEnabled = const Value.absent(),
     this.modesViewMode = const Value.absent(),
+    this.seenHints = const Value.absent(),
+    this.calendarHeatmap = const Value.absent(),
     this.quickAddAccountId = const Value.absent(),
     this.autoBackupEnabled = const Value.absent(),
     this.autoBackupFrequency = const Value.absent(),
@@ -17172,6 +17263,8 @@ class SettingsCompanion extends UpdateCompanion<SettingRow> {
     Expression<bool>? notificationQuickAddEnabled,
     Expression<bool>? notificationSummaryEnabled,
     Expression<String>? modesViewMode,
+    Expression<String>? seenHints,
+    Expression<bool>? calendarHeatmap,
     Expression<int>? quickAddAccountId,
     Expression<bool>? autoBackupEnabled,
     Expression<String>? autoBackupFrequency,
@@ -17283,6 +17376,8 @@ class SettingsCompanion extends UpdateCompanion<SettingRow> {
       if (notificationSummaryEnabled != null)
         'notification_summary_enabled': notificationSummaryEnabled,
       if (modesViewMode != null) 'modes_view_mode': modesViewMode,
+      if (seenHints != null) 'seen_hints': seenHints,
+      if (calendarHeatmap != null) 'calendar_heatmap': calendarHeatmap,
       if (quickAddAccountId != null) 'quick_add_account_id': quickAddAccountId,
       if (autoBackupEnabled != null) 'auto_backup_enabled': autoBackupEnabled,
       if (autoBackupFrequency != null)
@@ -17400,6 +17495,8 @@ class SettingsCompanion extends UpdateCompanion<SettingRow> {
     Value<bool>? notificationQuickAddEnabled,
     Value<bool>? notificationSummaryEnabled,
     Value<ModesViewMode>? modesViewMode,
+    Value<String>? seenHints,
+    Value<bool>? calendarHeatmap,
     Value<int?>? quickAddAccountId,
     Value<bool>? autoBackupEnabled,
     Value<AutoBackupFrequency>? autoBackupFrequency,
@@ -17507,6 +17604,8 @@ class SettingsCompanion extends UpdateCompanion<SettingRow> {
       notificationSummaryEnabled:
           notificationSummaryEnabled ?? this.notificationSummaryEnabled,
       modesViewMode: modesViewMode ?? this.modesViewMode,
+      seenHints: seenHints ?? this.seenHints,
+      calendarHeatmap: calendarHeatmap ?? this.calendarHeatmap,
       quickAddAccountId: quickAddAccountId ?? this.quickAddAccountId,
       autoBackupEnabled: autoBackupEnabled ?? this.autoBackupEnabled,
       autoBackupFrequency: autoBackupFrequency ?? this.autoBackupFrequency,
@@ -17745,6 +17844,12 @@ class SettingsCompanion extends UpdateCompanion<SettingRow> {
         $SettingsTable.$convertermodesViewMode.toSql(modesViewMode.value),
       );
     }
+    if (seenHints.present) {
+      map['seen_hints'] = Variable<String>(seenHints.value);
+    }
+    if (calendarHeatmap.present) {
+      map['calendar_heatmap'] = Variable<bool>(calendarHeatmap.value);
+    }
     if (quickAddAccountId.present) {
       map['quick_add_account_id'] = Variable<int>(quickAddAccountId.value);
     }
@@ -17981,6 +18086,8 @@ class SettingsCompanion extends UpdateCompanion<SettingRow> {
           ..write('notificationQuickAddEnabled: $notificationQuickAddEnabled, ')
           ..write('notificationSummaryEnabled: $notificationSummaryEnabled, ')
           ..write('modesViewMode: $modesViewMode, ')
+          ..write('seenHints: $seenHints, ')
+          ..write('calendarHeatmap: $calendarHeatmap, ')
           ..write('quickAddAccountId: $quickAddAccountId, ')
           ..write('autoBackupEnabled: $autoBackupEnabled, ')
           ..write('autoBackupFrequency: $autoBackupFrequency, ')
@@ -31786,6 +31893,315 @@ class HoldingEventsCompanion extends UpdateCompanion<HoldingEventRow> {
   }
 }
 
+class $DeletedTransactionsTable extends DeletedTransactions
+    with TableInfo<$DeletedTransactionsTable, DeletedTransactionRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $DeletedTransactionsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _transactionIdMeta = const VerificationMeta(
+    'transactionId',
+  );
+  @override
+  late final GeneratedColumn<int> transactionId = GeneratedColumn<int>(
+    'transaction_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _payloadMeta = const VerificationMeta(
+    'payload',
+  );
+  @override
+  late final GeneratedColumn<String> payload = GeneratedColumn<String>(
+    'payload',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _deletedAtMeta = const VerificationMeta(
+    'deletedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> deletedAt = GeneratedColumn<DateTime>(
+    'deleted_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [id, transactionId, payload, deletedAt];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'deleted_transactions';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<DeletedTransactionRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('transaction_id')) {
+      context.handle(
+        _transactionIdMeta,
+        transactionId.isAcceptableOrUnknown(
+          data['transaction_id']!,
+          _transactionIdMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_transactionIdMeta);
+    }
+    if (data.containsKey('payload')) {
+      context.handle(
+        _payloadMeta,
+        payload.isAcceptableOrUnknown(data['payload']!, _payloadMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_payloadMeta);
+    }
+    if (data.containsKey('deleted_at')) {
+      context.handle(
+        _deletedAtMeta,
+        deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_deletedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  DeletedTransactionRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return DeletedTransactionRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      transactionId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}transaction_id'],
+      )!,
+      payload: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}payload'],
+      )!,
+      deletedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}deleted_at'],
+      )!,
+    );
+  }
+
+  @override
+  $DeletedTransactionsTable createAlias(String alias) {
+    return $DeletedTransactionsTable(attachedDatabase, alias);
+  }
+}
+
+class DeletedTransactionRow extends DataClass
+    implements Insertable<DeletedTransactionRow> {
+  final int id;
+
+  /// The deleted transaction's own id — restored under the same one.
+  final int transactionId;
+  final String payload;
+  final DateTime deletedAt;
+  const DeletedTransactionRow({
+    required this.id,
+    required this.transactionId,
+    required this.payload,
+    required this.deletedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['transaction_id'] = Variable<int>(transactionId);
+    map['payload'] = Variable<String>(payload);
+    map['deleted_at'] = Variable<DateTime>(deletedAt);
+    return map;
+  }
+
+  DeletedTransactionsCompanion toCompanion(bool nullToAbsent) {
+    return DeletedTransactionsCompanion(
+      id: Value(id),
+      transactionId: Value(transactionId),
+      payload: Value(payload),
+      deletedAt: Value(deletedAt),
+    );
+  }
+
+  factory DeletedTransactionRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return DeletedTransactionRow(
+      id: serializer.fromJson<int>(json['id']),
+      transactionId: serializer.fromJson<int>(json['transactionId']),
+      payload: serializer.fromJson<String>(json['payload']),
+      deletedAt: serializer.fromJson<DateTime>(json['deletedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'transactionId': serializer.toJson<int>(transactionId),
+      'payload': serializer.toJson<String>(payload),
+      'deletedAt': serializer.toJson<DateTime>(deletedAt),
+    };
+  }
+
+  DeletedTransactionRow copyWith({
+    int? id,
+    int? transactionId,
+    String? payload,
+    DateTime? deletedAt,
+  }) => DeletedTransactionRow(
+    id: id ?? this.id,
+    transactionId: transactionId ?? this.transactionId,
+    payload: payload ?? this.payload,
+    deletedAt: deletedAt ?? this.deletedAt,
+  );
+  DeletedTransactionRow copyWithCompanion(DeletedTransactionsCompanion data) {
+    return DeletedTransactionRow(
+      id: data.id.present ? data.id.value : this.id,
+      transactionId: data.transactionId.present
+          ? data.transactionId.value
+          : this.transactionId,
+      payload: data.payload.present ? data.payload.value : this.payload,
+      deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('DeletedTransactionRow(')
+          ..write('id: $id, ')
+          ..write('transactionId: $transactionId, ')
+          ..write('payload: $payload, ')
+          ..write('deletedAt: $deletedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, transactionId, payload, deletedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is DeletedTransactionRow &&
+          other.id == this.id &&
+          other.transactionId == this.transactionId &&
+          other.payload == this.payload &&
+          other.deletedAt == this.deletedAt);
+}
+
+class DeletedTransactionsCompanion
+    extends UpdateCompanion<DeletedTransactionRow> {
+  final Value<int> id;
+  final Value<int> transactionId;
+  final Value<String> payload;
+  final Value<DateTime> deletedAt;
+  const DeletedTransactionsCompanion({
+    this.id = const Value.absent(),
+    this.transactionId = const Value.absent(),
+    this.payload = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+  });
+  DeletedTransactionsCompanion.insert({
+    this.id = const Value.absent(),
+    required int transactionId,
+    required String payload,
+    required DateTime deletedAt,
+  }) : transactionId = Value(transactionId),
+       payload = Value(payload),
+       deletedAt = Value(deletedAt);
+  static Insertable<DeletedTransactionRow> custom({
+    Expression<int>? id,
+    Expression<int>? transactionId,
+    Expression<String>? payload,
+    Expression<DateTime>? deletedAt,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (transactionId != null) 'transaction_id': transactionId,
+      if (payload != null) 'payload': payload,
+      if (deletedAt != null) 'deleted_at': deletedAt,
+    });
+  }
+
+  DeletedTransactionsCompanion copyWith({
+    Value<int>? id,
+    Value<int>? transactionId,
+    Value<String>? payload,
+    Value<DateTime>? deletedAt,
+  }) {
+    return DeletedTransactionsCompanion(
+      id: id ?? this.id,
+      transactionId: transactionId ?? this.transactionId,
+      payload: payload ?? this.payload,
+      deletedAt: deletedAt ?? this.deletedAt,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (transactionId.present) {
+      map['transaction_id'] = Variable<int>(transactionId.value);
+    }
+    if (payload.present) {
+      map['payload'] = Variable<String>(payload.value);
+    }
+    if (deletedAt.present) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('DeletedTransactionsCompanion(')
+          ..write('id: $id, ')
+          ..write('transactionId: $transactionId, ')
+          ..write('payload: $payload, ')
+          ..write('deletedAt: $deletedAt')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -31861,6 +32277,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   );
   late final $HoldingsTable holdings = $HoldingsTable(this);
   late final $HoldingEventsTable holdingEvents = $HoldingEventsTable(this);
+  late final $DeletedTransactionsTable deletedTransactions =
+      $DeletedTransactionsTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -31916,6 +32334,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     investmentGroups,
     holdings,
     holdingEvents,
+    deletedTransactions,
   ];
   @override
   StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
@@ -47085,6 +47504,8 @@ typedef $$SettingsTableCreateCompanionBuilder =
       Value<bool> notificationQuickAddEnabled,
       Value<bool> notificationSummaryEnabled,
       Value<ModesViewMode> modesViewMode,
+      Value<String> seenHints,
+      Value<bool> calendarHeatmap,
       Value<int?> quickAddAccountId,
       Value<bool> autoBackupEnabled,
       Value<AutoBackupFrequency> autoBackupFrequency,
@@ -47184,6 +47605,8 @@ typedef $$SettingsTableUpdateCompanionBuilder =
       Value<bool> notificationQuickAddEnabled,
       Value<bool> notificationSummaryEnabled,
       Value<ModesViewMode> modesViewMode,
+      Value<String> seenHints,
+      Value<bool> calendarHeatmap,
       Value<int?> quickAddAccountId,
       Value<bool> autoBackupEnabled,
       Value<AutoBackupFrequency> autoBackupFrequency,
@@ -47511,6 +47934,16 @@ class $$SettingsTableFilterComposer
   get modesViewMode => $composableBuilder(
     column: $table.modesViewMode,
     builder: (column) => ColumnWithTypeConverterFilters(column),
+  );
+
+  ColumnFilters<String> get seenHints => $composableBuilder(
+    column: $table.seenHints,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get calendarHeatmap => $composableBuilder(
+    column: $table.calendarHeatmap,
+    builder: (column) => ColumnFilters(column),
   );
 
   ColumnFilters<bool> get autoBackupEnabled => $composableBuilder(
@@ -48039,6 +48472,16 @@ class $$SettingsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get seenHints => $composableBuilder(
+    column: $table.seenHints,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get calendarHeatmap => $composableBuilder(
+    column: $table.calendarHeatmap,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<bool> get autoBackupEnabled => $composableBuilder(
     column: $table.autoBackupEnabled,
     builder: (column) => ColumnOrderings(column),
@@ -48532,6 +48975,14 @@ class $$SettingsTableAnnotationComposer
         builder: (column) => column,
       );
 
+  GeneratedColumn<String> get seenHints =>
+      $composableBuilder(column: $table.seenHints, builder: (column) => column);
+
+  GeneratedColumn<bool> get calendarHeatmap => $composableBuilder(
+    column: $table.calendarHeatmap,
+    builder: (column) => column,
+  );
+
   GeneratedColumn<bool> get autoBackupEnabled => $composableBuilder(
     column: $table.autoBackupEnabled,
     builder: (column) => column,
@@ -48871,6 +49322,8 @@ class $$SettingsTableTableManager
                 Value<bool> notificationQuickAddEnabled = const Value.absent(),
                 Value<bool> notificationSummaryEnabled = const Value.absent(),
                 Value<ModesViewMode> modesViewMode = const Value.absent(),
+                Value<String> seenHints = const Value.absent(),
+                Value<bool> calendarHeatmap = const Value.absent(),
                 Value<int?> quickAddAccountId = const Value.absent(),
                 Value<bool> autoBackupEnabled = const Value.absent(),
                 Value<AutoBackupFrequency> autoBackupFrequency =
@@ -48971,6 +49424,8 @@ class $$SettingsTableTableManager
                 notificationQuickAddEnabled: notificationQuickAddEnabled,
                 notificationSummaryEnabled: notificationSummaryEnabled,
                 modesViewMode: modesViewMode,
+                seenHints: seenHints,
+                calendarHeatmap: calendarHeatmap,
                 quickAddAccountId: quickAddAccountId,
                 autoBackupEnabled: autoBackupEnabled,
                 autoBackupFrequency: autoBackupFrequency,
@@ -49071,6 +49526,8 @@ class $$SettingsTableTableManager
                 Value<bool> notificationQuickAddEnabled = const Value.absent(),
                 Value<bool> notificationSummaryEnabled = const Value.absent(),
                 Value<ModesViewMode> modesViewMode = const Value.absent(),
+                Value<String> seenHints = const Value.absent(),
+                Value<bool> calendarHeatmap = const Value.absent(),
                 Value<int?> quickAddAccountId = const Value.absent(),
                 Value<bool> autoBackupEnabled = const Value.absent(),
                 Value<AutoBackupFrequency> autoBackupFrequency =
@@ -49171,6 +49628,8 @@ class $$SettingsTableTableManager
                 notificationQuickAddEnabled: notificationQuickAddEnabled,
                 notificationSummaryEnabled: notificationSummaryEnabled,
                 modesViewMode: modesViewMode,
+                seenHints: seenHints,
+                calendarHeatmap: calendarHeatmap,
                 quickAddAccountId: quickAddAccountId,
                 autoBackupEnabled: autoBackupEnabled,
                 autoBackupFrequency: autoBackupFrequency,
@@ -62798,6 +63257,199 @@ typedef $$HoldingEventsTableProcessedTableManager =
       HoldingEventRow,
       PrefetchHooks Function({bool holdingId})
     >;
+typedef $$DeletedTransactionsTableCreateCompanionBuilder =
+    DeletedTransactionsCompanion Function({
+      Value<int> id,
+      required int transactionId,
+      required String payload,
+      required DateTime deletedAt,
+    });
+typedef $$DeletedTransactionsTableUpdateCompanionBuilder =
+    DeletedTransactionsCompanion Function({
+      Value<int> id,
+      Value<int> transactionId,
+      Value<String> payload,
+      Value<DateTime> deletedAt,
+    });
+
+class $$DeletedTransactionsTableFilterComposer
+    extends Composer<_$AppDatabase, $DeletedTransactionsTable> {
+  $$DeletedTransactionsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get transactionId => $composableBuilder(
+    column: $table.transactionId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get payload => $composableBuilder(
+    column: $table.payload,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$DeletedTransactionsTableOrderingComposer
+    extends Composer<_$AppDatabase, $DeletedTransactionsTable> {
+  $$DeletedTransactionsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get transactionId => $composableBuilder(
+    column: $table.transactionId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get payload => $composableBuilder(
+    column: $table.payload,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$DeletedTransactionsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $DeletedTransactionsTable> {
+  $$DeletedTransactionsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<int> get transactionId => $composableBuilder(
+    column: $table.transactionId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get payload =>
+      $composableBuilder(column: $table.payload, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get deletedAt =>
+      $composableBuilder(column: $table.deletedAt, builder: (column) => column);
+}
+
+class $$DeletedTransactionsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $DeletedTransactionsTable,
+          DeletedTransactionRow,
+          $$DeletedTransactionsTableFilterComposer,
+          $$DeletedTransactionsTableOrderingComposer,
+          $$DeletedTransactionsTableAnnotationComposer,
+          $$DeletedTransactionsTableCreateCompanionBuilder,
+          $$DeletedTransactionsTableUpdateCompanionBuilder,
+          (
+            DeletedTransactionRow,
+            BaseReferences<
+              _$AppDatabase,
+              $DeletedTransactionsTable,
+              DeletedTransactionRow
+            >,
+          ),
+          DeletedTransactionRow,
+          PrefetchHooks Function()
+        > {
+  $$DeletedTransactionsTableTableManager(
+    _$AppDatabase db,
+    $DeletedTransactionsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$DeletedTransactionsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$DeletedTransactionsTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$DeletedTransactionsTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<int> transactionId = const Value.absent(),
+                Value<String> payload = const Value.absent(),
+                Value<DateTime> deletedAt = const Value.absent(),
+              }) => DeletedTransactionsCompanion(
+                id: id,
+                transactionId: transactionId,
+                payload: payload,
+                deletedAt: deletedAt,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required int transactionId,
+                required String payload,
+                required DateTime deletedAt,
+              }) => DeletedTransactionsCompanion.insert(
+                id: id,
+                transactionId: transactionId,
+                payload: payload,
+                deletedAt: deletedAt,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$DeletedTransactionsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $DeletedTransactionsTable,
+      DeletedTransactionRow,
+      $$DeletedTransactionsTableFilterComposer,
+      $$DeletedTransactionsTableOrderingComposer,
+      $$DeletedTransactionsTableAnnotationComposer,
+      $$DeletedTransactionsTableCreateCompanionBuilder,
+      $$DeletedTransactionsTableUpdateCompanionBuilder,
+      (
+        DeletedTransactionRow,
+        BaseReferences<
+          _$AppDatabase,
+          $DeletedTransactionsTable,
+          DeletedTransactionRow
+        >,
+      ),
+      DeletedTransactionRow,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -62904,4 +63556,6 @@ class $AppDatabaseManager {
       $$HoldingsTableTableManager(_db, _db.holdings);
   $$HoldingEventsTableTableManager get holdingEvents =>
       $$HoldingEventsTableTableManager(_db, _db.holdingEvents);
+  $$DeletedTransactionsTableTableManager get deletedTransactions =>
+      $$DeletedTransactionsTableTableManager(_db, _db.deletedTransactions);
 }

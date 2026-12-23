@@ -13,8 +13,10 @@ import '../../core/currency.dart';
 import '../../core/money.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/widgets/amount_keypad_field.dart';
+import 'amount_buffer.dart';
 import '../../core/widgets/app_surfaces.dart';
 import '../../core/widgets/custom_icon_badge.dart';
+import '../../core/widgets/first_use_hint.dart';
 import '../../core/widgets/icon_picker_sheet.dart';
 import '../../core/widgets/money_text.dart';
 import '../../data/currency_conversion.dart';
@@ -29,8 +31,10 @@ import '../payees/payee_picker_sheet.dart';
 import '../persons/person_avatar.dart';
 import '../settings/currency_picker_sheet.dart';
 import '../tags/tag_picker_sheet.dart';
+import '../transactions/recently_deleted_screen.dart';
 import 'account_strip.dart';
 import 'date_time_combine.dart';
+import '../quick_entry/entry_sources.dart';
 import 'note_suggestions.dart';
 import 'receipt_storage.dart';
 import 'when_sheet.dart';
@@ -196,6 +200,13 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
 
   final _noteController = TextEditingController();
   final _noteFocus = FocusNode();
+
+  /// The category was filled in from what the Note says (GitHub #257), not
+  /// picked. It follows the note while that stays true: a different note
+  /// can pick again, and a note that no longer says anything clears it. A
+  /// category picked by hand is never changed by the note.
+  bool _categoryFromNote = false;
+  String _noteSeen = '';
 
   /// Expense only — who got paid. Free text with autocomplete, never read for
   /// any other transaction type.
@@ -384,6 +395,18 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
       _onKey(char);
       return true;
     }
+    // Calculator keys (GitHub #257), as a PC keyboard types them.
+    final op = switch (char) {
+      '+' => AmountBuffer.plus,
+      '-' => AmountBuffer.minus,
+      '*' || 'x' || 'X' => AmountBuffer.times,
+      '/' => AmountBuffer.divide,
+      _ => null,
+    };
+    if (op != null) {
+      _onKey(op);
+      return true;
+    }
     if (key == LogicalKeyboardKey.backspace) {
       _onBackspace();
       return true;
@@ -417,6 +440,7 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
         ? initial!
         : TxType.expense;
     _noteFocus.addListener(_onFieldFocusChanged);
+    _noteController.addListener(_onNoteChanged);
     if (_isEditing) {
       _loading = true;
       WidgetsBinding.instance.addPostFrameCallback((_) => _loadForEdit());
@@ -684,6 +708,7 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
       _accountId = row.accountId;
       _toAccountId = row.toAccountId;
       _categoryId = row.categoryId;
+      _categoryFromNote = false;
       _date = row.date;
       _dateChosen = true;
       _noteController.text = row.note ?? '';
@@ -754,6 +779,7 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
       _accountId = row.accountId;
       _toAccountId = row.toAccountId;
       _categoryId = row.categoryId;
+      _categoryFromNote = false;
       _noteController.text = row.note ?? '';
       _payeeController.text = row.payee ?? '';
       _payeePersonId = row.type.isIncomeOrExpense ? row.personId : null;
@@ -807,6 +833,7 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
       _accountId = row.accountId;
       _toAccountId = row.toAccountId;
       _categoryId = row.categoryId;
+      _categoryFromNote = false;
       _noteController.text = row.note ?? '';
       _payeeController.text = row.payee ?? '';
       _tagIds = tagIds.toSet();
@@ -907,7 +934,9 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
         _pickerTile(
           icon: AppIcons.resolve(cat?.iconKey ?? 'other'),
           iconKey: cat?.iconKey,
-          label: tr('Category'),
+          label: _categoryFromNote
+              ? tr('Category · from your note')
+              : tr('Category'),
           value: cat == null
               ? tr('Select category')
               : parent == null
@@ -950,6 +979,29 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
     _activeAmountCtrl.applyBackspace();
     _afterAmountTyped();
   });
+
+  /// The sum being typed into whichever amount the keypad is on —
+  /// `120 + 45 = 165` — beside the keypad (calculator keys, GitHub #257).
+  /// Nothing while it's a single number.
+  Widget _sumLine(ThemeData theme) {
+    final ctrl = _activeAmountCtrl;
+    if (!ctrl.isSum) return const SizedBox.shrink();
+    final result = ctrl.text;
+    return Padding(
+      padding: const EdgeInsets.only(left: 4),
+      child: Text(
+        '${AmountBuffer.spaced(ctrl.expression)}  =  '
+        '${result.isEmpty ? '—' : result}',
+        key: const Key('keypadSum'),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: theme.textTheme.bodyMedium?.copyWith(
+          color: theme.colorScheme.onSurfaceVariant,
+          fontFeatures: kTabularFigures,
+        ),
+      ),
+    );
+  }
 
   void _afterAmountTyped() {
     if (identical(_activeAmountCtrl, _foreignAmountCtrl)) {
@@ -1052,7 +1104,37 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
       ),
     );
     if (selected == null || !mounted) return;
-    setState(() => _categoryId = selected);
+    setState(() {
+      _categoryId = selected;
+      _categoryFromNote = false;
+    });
+  }
+
+  void _onNoteChanged() {
+    final text = _noteController.text;
+    if (text == _noteSeen) return; // only the cursor moved
+    _noteSeen = text;
+    _categoryFromWhatNoteSays();
+  }
+
+  /// Fills in the category from the Note on a new entry, while nobody has
+  /// picked one — see [_categoryFromNote] and [categoryForNote].
+  void _categoryFromWhatNoteSays() {
+    if (_isEditing || _isSplitting || !mounted) return;
+    if (_categoryId != null && !_categoryFromNote) return;
+    final match = categoryForNote(
+      _noteController.text,
+      type: _type,
+      keywords: ref.read(entryKeywordsProvider),
+      history: ref.read(noteHistoryProvider),
+      categories: ref.read(categoryMapProvider),
+      modeId: _pickerModeId,
+    );
+    if (match == _categoryId) return;
+    setState(() {
+      _categoryId = match;
+      _categoryFromNote = match != null;
+    });
   }
 
   /// The currency [accountId] actually posts in — null for the parent
@@ -1831,7 +1913,7 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
         const SizedBox(width: 10),
         Expanded(
           child: AmountKeypadDisplayBox(
-            text: row.amountCtrl.text,
+            text: row.amountCtrl.expression,
             active: identical(_activeAmountCtrl, row.amountCtrl),
             onTap: () => _activateAmountCtrl(row.amountCtrl),
             hintText: '0.00',
@@ -2035,7 +2117,7 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
                 const SizedBox(width: 10),
                 Expanded(
                   child: AmountKeypadDisplayBox(
-                    text: _foreignAmountCtrl.text,
+                    text: _foreignAmountCtrl.expression,
                     active: identical(_activeAmountCtrl, _foreignAmountCtrl),
                     onTap: () => _activateAmountCtrl(_foreignAmountCtrl),
                     hintText: '0.00',
@@ -2110,7 +2192,7 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
             const SizedBox(width: 10),
             Expanded(
               child: AmountKeypadDisplayBox(
-                text: _changeAmountCtrl.text,
+                text: _changeAmountCtrl.expression,
                 active: identical(_activeAmountCtrl, _changeAmountCtrl),
                 onTap: () => _activateAmountCtrl(_changeAmountCtrl),
                 hintText: '0.00',
@@ -2266,7 +2348,7 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
         const SizedBox(width: 10),
         Expanded(
           child: AmountKeypadDisplayBox(
-            text: row.amountCtrl.text,
+            text: row.amountCtrl.expression,
             active: identical(_activeAmountCtrl, row.amountCtrl),
             onTap: () => _activateAmountCtrl(row.amountCtrl),
             hintText: '0.00',
@@ -2698,7 +2780,10 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: const Tr('Delete this transaction?'),
-        content: const Tr('The amount will be added back to your balance.'),
+        content: const Tr(
+          'The amount will be added back to your balance. It stays in '
+          'Recently deleted for 30 days.',
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
@@ -2716,8 +2801,10 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
     );
     if (confirmed != true || !mounted) return;
 
+    final db = ref.read(dbProvider);
+    final int? trashId;
     try {
-      await ref.read(dbProvider).deleteTransaction(widget.transactionId!);
+      trashId = await db.deleteTransaction(widget.transactionId!);
     } on ArgumentError catch (e) {
       messenger.showSnackBar(
         SnackBar(content: Text(e.message?.toString() ?? tr('Could not delete'))),
@@ -2727,9 +2814,7 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
     if (!mounted) return;
 
     navigator.pop();
-    messenger.showSnackBar(
-      const SnackBar(content: Tr('Transaction deleted')),
-    );
+    showDeletedSnackBar(messenger, db, trashId);
   }
 
   // ── Build ─────────────────────────────────────────────────────────────────
@@ -2852,6 +2937,11 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
                               _type = s.first;
                               // category is meaningless on type change
                               _categoryId = null;
+                              // …but the Note may name one of the new kind.
+                              _categoryFromNote = false;
+                              WidgetsBinding.instance.addPostFrameCallback(
+                                (_) => _categoryFromWhatNoteSays(),
+                              );
                               if (_type != TxType.transfer) _toAccountId = null;
                               // Split is expense-only.
                               if (_type != TxType.expense) {
@@ -2946,23 +3036,30 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
                                     mainAxisSize: MainAxisSize.min,
                                     crossAxisAlignment: CrossAxisAlignment.end,
                                     children: [
-                                      TextButton.icon(
-                                        key: const Key('keypadDone'),
-                                        style: TextButton.styleFrom(
-                                          visualDensity: VisualDensity.compact,
-                                        ),
-                                        onPressed: () => setState(
-                                          () => _keypadHidden = true,
-                                        ),
-                                        icon: const AppIcon(
-                                          Icons.keyboard_arrow_down_rounded,
-                                        ),
-                                        label: const Tr('Done'),
+                                      Row(
+                                        children: [
+                                          Expanded(child: _sumLine(theme)),
+                                          TextButton.icon(
+                                            key: const Key('keypadDone'),
+                                            style: TextButton.styleFrom(
+                                              visualDensity:
+                                                  VisualDensity.compact,
+                                            ),
+                                            onPressed: () => setState(
+                                              () => _keypadHidden = true,
+                                            ),
+                                            icon: const AppIcon(
+                                              Icons
+                                                  .keyboard_arrow_down_rounded,
+                                            ),
+                                            label: const Tr('Done'),
+                                          ),
+                                          KeypadBackspaceButton(
+                                            onBackspace: _onBackspace,
+                                          ),
+                                        ],
                                       ),
-                                      AmountKeypadGrid(
-                                        onDigit: _onKey,
-                                        onBackspace: _onBackspace,
-                                      ),
+                                      AmountKeypadGrid(onDigit: _onKey),
                                     ],
                                   ),
                                 ),
@@ -2980,7 +3077,20 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
     Map<int, CategoryRow> categoryMap,
   ) {
     if (_isEditingTemplate) return _templatePickers(accountMap, categoryMap);
-    final tiles = <Widget>[];
+    final tiles = <Widget>[
+      if (!_isEditing)
+        FirstUseHint(
+          id: 'add',
+          icon: Icons.add_circle_outline_rounded,
+          title: tr('Add an entry'),
+          body: tr(
+            'Type the amount, pick a category and save. The keypad does '
+            'sums too, like 120 + 45, and a note like “zomato” can pick the '
+            'category for you.',
+          ),
+          padding: const EdgeInsets.only(bottom: 12),
+        ),
+    ];
     // Foreign currency's editor sits right under the amount it's about,
     // opened from the 🌐 beside it ([_foreignCurrencyButton]).
     if (_isForeignCurrency && _offersForeignCurrency(accountMap)) {
@@ -3127,7 +3237,11 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
           _pickerTile(
             icon: AppIcons.resolve(cat?.iconKey ?? 'other'),
             iconKey: cat?.iconKey,
-            label: isRefund ? tr('Refund to') : tr('Category'),
+            label: isRefund
+              ? tr('Refund to')
+              : _categoryFromNote
+              ? tr('Category · from your note')
+              : tr('Category'),
             value: cat == null
                 ? tr('Select category')
                 : parent == null
@@ -3388,7 +3502,7 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
                       Expanded(
                         child: AmountKeypadDisplayBox(
                           key: const Key('theirShareBox'),
-                          text: _theirShareCtrl.text,
+                          text: _theirShareCtrl.expression,
                           active: identical(_activeAmountCtrl, _theirShareCtrl),
                           onTap: () => _activateAmountCtrl(_theirShareCtrl),
                           hintText: '0.00',

@@ -16,6 +16,8 @@ import '../../data/tables.dart';
 import '../auto/repeat_every.dart';
 import 'cash_flow_projection.dart';
 import 'chart_widgets.dart';
+import 'money_flow_chart.dart';
+import 'stats_filter_bar.dart';
 import 'stats_sections.dart';
 import 'xpenc_score.dart';
 import 'xpenc_score_provider.dart';
@@ -351,7 +353,7 @@ class _CashFlowBody extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     return _LedgerGate(
       builder: (context) {
-        final months = ref.watch(monthlyTotalsProvider(6));
+        final months = ref.watch(statsMonthlyTotalsProvider(6));
         final income = months.fold(const Money.zero(), (s, m) => s + m.income);
         final expense = months.fold(
           const Money.zero(),
@@ -362,8 +364,13 @@ class _CashFlowBody extends ConsumerWidget {
 
         return _ModuleList(
           children: [
+            const StatsFilterBar(),
+            _gap,
             SectionCaption(tr('This month')),
             const ThisMonthSection(),
+            _gap,
+            SectionCaption(tr('Where it went')),
+            const MoneyFlowSection(),
             _gap,
             SectionCaption(tr('Last 6 months')),
             _TilePair(
@@ -536,6 +543,8 @@ class SpendingModuleBody extends ConsumerWidget {
 
     return _ModuleList(
       children: [
+        const StatsFilterBar(),
+        const SizedBox(height: 16),
         PeriodToggle(
           showYear: showYear,
           onChanged: (v) => ref.read(statsShowYearProvider.notifier).state = v,
@@ -597,10 +606,11 @@ class _IncomeBody extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     return _LedgerGate(
       builder: (context) {
-        final txs = ref.watch(allTransactionsProvider).valueOrNull ?? const [];
+        final txs =
+            ref.watch(statsTransactionsProvider).valueOrNull ?? const [];
         final categories = ref.watch(categoryMapProvider);
-        final months = ref.watch(monthlyTotalsProvider(6));
-        final thisMonth = ref.watch(monthTotalsProvider).valueOrNull;
+        final months = ref.watch(statsMonthlyTotalsProvider(6));
+        final thisMonth = ref.watch(statsMonthTotalsProvider).valueOrNull;
 
         final now = DateTime.now();
         final since = DateTime(now.year, now.month - 5);
@@ -657,6 +667,8 @@ class _IncomeBody extends ConsumerWidget {
 
         return _ModuleList(
           children: [
+            const StatsFilterBar(),
+            _gap,
             _TilePair(
               StatTile(
                 label: tr('This month'),

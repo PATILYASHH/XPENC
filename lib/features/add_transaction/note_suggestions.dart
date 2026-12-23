@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/voice/voice_parser.dart';
+import '../../data/database.dart';
 import '../../data/providers.dart';
 import '../../data/tables.dart';
 
@@ -79,6 +81,67 @@ List<String> suggestNotes(
   });
   return [for (final u in picked.take(limit)) u.text];
 }
+
+/// The category a [note] points at, for an entry of [type] (GitHub #257):
+/// first a category keyword found in it as a whole word, longest keyword
+/// first — the ones people set themselves under Categories; else the
+/// category this same note was last filed under most often. Null when
+/// neither says anything, or [type] is a transfer.
+///
+/// Only a live category of the entry's kind counts, and only an everyday
+/// one or [modeId]'s own — the same ones the category picker offers.
+int? categoryForNote(
+  String note, {
+  required TxType type,
+  required List<EntryKeyword> keywords,
+  required List<NoteUse> history,
+  required Map<int, CategoryRow> categories,
+  int? modeId,
+}) {
+  if (type != TxType.expense && type != TxType.income) return null;
+  final kind = type == TxType.income ? CategoryKind.income : CategoryKind.expense;
+  bool usable(int id) {
+    final c = categories[id];
+    return c != null &&
+        !c.isArchived &&
+        c.kind == kind &&
+        (c.modeId == null || c.modeId == modeId);
+  }
+
+  final words = _words(note);
+  if (words.isEmpty) return null;
+  final sentence = ' ${words.join(' ')} ';
+  final byLength = [...keywords]
+    ..sort((a, b) => b.word.length.compareTo(a.word.length));
+  for (final k in byLength) {
+    if (!usable(k.categoryId)) continue;
+    final word = _words(k.word).join(' ');
+    if (word.isEmpty) continue;
+    if (sentence.contains(' $word ') || sentence.contains(' ${word}s ')) {
+      return k.categoryId;
+    }
+  }
+
+  final key = _key(note);
+  for (final u in history) {
+    if (_key(u.text) != key) continue;
+    int? best;
+    var most = 0;
+    u.byCategory.forEach((id, n) {
+      if (n > most && usable(id)) {
+        best = id;
+        most = n;
+      }
+    });
+    return best;
+  }
+  return null;
+}
+
+List<String> _words(String text) => [
+  for (final w in text.toLowerCase().split(RegExp(r'[^\p{L}\p{N}]+', unicode: true)))
+    if (w.isNotEmpty) w,
+];
 
 /// Past notes in one row under the Note field, scrolled sideways: a tap puts
 /// one in the field. Narrowed to what's typed, as it's typed. Nothing to

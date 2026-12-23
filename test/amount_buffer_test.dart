@@ -78,4 +78,88 @@ void main() {
       expect(AmountBuffer.applyKey(afterBackspace, '9'), '15.49');
     });
   });
+
+  group('Calculator keys (GitHub #257)', () {
+    String type(List<String> keys, [String start = '']) {
+      var b = start;
+      for (final k in keys) {
+        b = AmountBuffer.applyKey(b, k);
+      }
+      return b;
+    }
+
+    const plus = AmountBuffer.plus;
+    const minus = AmountBuffer.minus;
+    const times = AmountBuffer.times;
+    const divide = AmountBuffer.divide;
+
+    test('00 appends two zeros', () {
+      expect(type(['5', '00']), '500');
+    });
+
+    test('00 on an empty buffer is a single zero', () {
+      expect(type(['00']), '0');
+    });
+
+    test('an operator on an empty buffer is ignored', () {
+      expect(type([plus]), '');
+    });
+
+    test('a second operator replaces the first', () {
+      expect(type(['1', '2', plus, times]), '12$times');
+    });
+
+    test('an operator after a trailing dot drops the dot', () {
+      expect(type(['1', '2', '.', plus]), '12$plus');
+    });
+
+    test('each number in a sum keeps its own two-decimal cap', () {
+      expect(type(['1', '.', '2', '5', plus, '3', '.', '7', '5', '9']),
+          '1.25${plus}3.75');
+    });
+
+    test('a dot after an operator starts 0.', () {
+      expect(type(['4', plus, '.']), '4${plus}0.');
+    });
+
+    test('a lone leading zero after an operator is replaced', () {
+      expect(type(['4', plus, '0', '7']), '4${plus}7');
+    });
+
+    test('an operator continues a prefilled amount rather than replacing it',
+        () {
+      expect(AmountBuffer.applyKey('450', plus, freshEntry: true), '450$plus');
+    });
+
+    test('evaluates × and ÷ before + and −', () {
+      expect(AmountBuffer.evaluate('120${plus}45${times}2'), 210);
+      expect(AmountBuffer.evaluate('100${minus}20${divide}4'), 95);
+    });
+
+    test('rounds to two decimals', () {
+      expect(AmountBuffer.evaluate('10${divide}3'), 3.33);
+      expect(AmountBuffer.evaluate('0.1${plus}0.2'), 0.3);
+    });
+
+    test('a trailing operator is ignored while typing', () {
+      expect(AmountBuffer.evaluate('120$plus'), 120);
+    });
+
+    test('division by zero and negative totals give nothing', () {
+      expect(AmountBuffer.evaluate('5${divide}0'), isNull);
+      expect(AmountBuffer.evaluate('5${minus}9'), isNull);
+    });
+
+    test('resolve gives the plain number callers parse', () {
+      expect(AmountBuffer.resolve('120${plus}45'), '165');
+      expect(AmountBuffer.resolve('10${divide}4'), '2.5');
+      expect(AmountBuffer.resolve('10${divide}3'), '3.33');
+      expect(AmountBuffer.resolve('12.'), '12.');
+      expect(AmountBuffer.resolve('5${minus}9'), '');
+    });
+
+    test('spaced puts room around operators', () {
+      expect(AmountBuffer.spaced('120${plus}45'), '120 $plus 45');
+    });
+  });
 }

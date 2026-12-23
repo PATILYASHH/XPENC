@@ -230,12 +230,8 @@ void main() {
       await tester.tap(find.byType(AmountKeypadDisplayBox).last);
       await tester.pump();
       for (var i = 0; i < 3; i++) {
-        await tester.tap(
-          find.descendant(
-            of: find.byType(AmountKeypadGrid),
-            matching: find.byIcon(Icons.backspace_outlined),
-          ),
-        );
+        // ⌫ sits beside Done, above the grid (calculator keys, #257).
+        await tester.tap(find.byType(KeypadBackspaceButton));
         await tester.pump();
       }
       expect(heroAmount(tester), isNot(contains('30')));

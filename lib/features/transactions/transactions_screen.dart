@@ -34,6 +34,8 @@ import '../dashboard/month_picker_sheet.dart';
 import 'duplicate_transaction.dart';
 import 'swipe_actions_screen.dart';
 import 'tx_swipe_action.dart';
+import '../../core/widgets/first_use_hint.dart';
+import 'recently_deleted_screen.dart';
 import 'transaction_filters.dart';
 import '../../core/widgets/nav_bar_inset.dart';
 import '../persons/person_avatar.dart';
@@ -73,7 +75,8 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
     super.dispose();
   }
 
-  /// Deleting a ledger row is not undoable, so it is not done on a swipe alone.
+  /// Deleting is still not done on a swipe alone, though it can be put back
+  /// from Recently deleted (GitHub #257).
   Future<void> _confirmDelete(TransactionRow tx, String title) async {
     final ok = await showAppDialog<bool>(
       context: context,
@@ -83,7 +86,8 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
         content: Text(
           tr(
             '{0} · {1}\n\n'
-            'The account balance will be corrected. This cannot be undone.',
+            'The account balance will be corrected. It stays in Recently '
+            'deleted for 30 days.',
             [title, MoneyFormat.symbol(tx.amount)],
           ),
         ),
@@ -189,10 +193,8 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
   Future<void> _deleteTransaction(int id) async {
     final messenger = ScaffoldMessenger.of(context);
     try {
-      await ref.read(dbProvider).deleteTransaction(id);
-      messenger.showSnackBar(
-        const SnackBar(content: Tr('Transaction deleted')),
-      );
+      final db = ref.read(dbProvider);
+      showDeletedSnackBar(messenger, db, await db.deleteTransaction(id));
     } on ArgumentError catch (e) {
       // e.g. a person movement, which must be deleted from the person's page.
       messenger.showSnackBar(
@@ -540,6 +542,19 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
               ),
             ),
           const SliverToBoxAdapter(child: ModuleShortcuts(_shortcuts)),
+          SliverToBoxAdapter(
+            child: FirstUseHint(
+              id: 'transactions',
+              icon: Icons.receipt_long_outlined,
+              title: tr('Everything you’ve entered'),
+              body: tr(
+                'Tap an entry to see or change it, or swipe it for quick '
+                'actions. Deleted one by mistake? It stays in More → '
+                'Recently deleted for 30 days.',
+              ),
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+            ),
+          ),
           body,
           const SliverToBoxAdapter(child: SizedBox(height: 24)),
           const NavBarInsetSliver(),

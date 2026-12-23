@@ -22,6 +22,7 @@ import '../../core/theme/theme_pack.dart';
 import '../../core/theme/theme_preset.dart';
 import '../../core/widgets/app_surfaces.dart';
 import '../../core/widgets/custom_icon_badge.dart';
+import '../../core/widgets/first_use_hint.dart';
 import '../../core/widgets/money_text.dart';
 import '../../core/widgets/motion.dart';
 import '../../data/currency_conversion.dart';
@@ -39,6 +40,7 @@ import '../reports/stats_modules.dart';
 import 'dashboard_editor.dart';
 import 'dashboard_layout.dart';
 import 'pinned_total.dart';
+import 'safe_to_spend.dart';
 import 'sparkline.dart';
 import '../../core/widgets/nav_bar_inset.dart';
 import '../modes/mode_cards.dart';
@@ -75,6 +77,7 @@ class DashboardScreen extends ConsumerStatefulWidget {
     DashboardWidget.groups => const _GroupsSection(),
     DashboardWidget.shopping => const _ShoppingSection(),
     DashboardWidget.trips => const _TripsSection(),
+    DashboardWidget.safeToSpend => const _SafeToSpendSection(),
   };
 
   @override
@@ -155,6 +158,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
             const SliverToBoxAdapter(child: SizedBox(height: 8)),
             SliverList.list(
               children: [
+                const _DashboardHint(),
                 // Keyed by widget, so a reordered section keeps its state.
                 for (var i = 0; i < shown.length; i++) _holdable(shown[i], i),
                 ...footer,
@@ -217,6 +221,7 @@ class _DesktopDashboard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                const _DashboardHint(),
                 if (hero.length == 2)
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -243,6 +248,23 @@ class _DesktopDashboard extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The Dashboard's first-use hint (GitHub #257).
+class _DashboardHint extends StatelessWidget {
+  const _DashboardHint();
+
+  @override
+  Widget build(BuildContext context) => FirstUseHint(
+    id: 'dashboard',
+    icon: Icons.space_dashboard_outlined,
+    title: tr('Your money at a glance'),
+    body: tr(
+      'Tap Customize dashboard at the bottom to add, move or hide cards, '
+      'like Safe to spend. The + button adds an entry.',
+    ),
+    padding: _sectionPad,
+  );
 }
 
 // ── Shared bits ───────────────────────────────────────────────────────────
@@ -3078,6 +3100,151 @@ String _percent(double fraction) => '${(fraction * 100).round()}%';
 
 /// Six months of income against expense, ending with the month picked in
 /// the top bar.
+/// Safe to spend per day (GitHub #257) — see [SafeToSpend]. Always this
+/// cycle, whatever month the Dashboard is showing: it's about today.
+class _SafeToSpendSection extends ConsumerWidget {
+  const _SafeToSpendSection();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final muted = theme.colorScheme.onSurfaceVariant;
+    final s = ref.watch(safeToSpendProvider);
+    final showDetails = ref.dashShown(DashboardWidget.safeToSpend, 'details');
+    final over = s.perDay.isNegative;
+    final todayOver = s.leftToday.isNegative;
+    final used = s.perDay.paise <= 0
+        ? 1.0
+        : (s.spentToday.paise / s.perDay.paise).clamp(0.0, 1.0);
+
+    Widget figure(String label, Money amount, Color? color) => Expanded(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label, style: theme.textTheme.bodySmall?.copyWith(color: muted)),
+          const SizedBox(height: 2),
+          MoneyText(
+            amount,
+            compact: true,
+            color: color,
+            style: theme.textTheme.titleSmall?.copyWith(
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
+    );
+
+    final Widget body;
+    if (s.noIncome) {
+      body = Tr(
+        'Shows once money comes in this cycle — your salary, say. It then '
+        'spreads what’s left over the days to come.',
+        style: theme.textTheme.bodyMedium?.copyWith(color: muted),
+      );
+    } else {
+      body = Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: [
+              Flexible(
+                child: MoneyText(
+                  over ? s.left.abs : s.leftToday.abs,
+                  key: const Key('safeToSpendToday'),
+                  color: over || todayOver ? AppColors.expense : null,
+                  style: theme.textTheme.headlineMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(
+                  over
+                      ? tr('over for this cycle')
+                      : todayOver
+                      ? tr('over today')
+                      : tr('left today'),
+                  style: theme.textTheme.bodyMedium?.copyWith(color: muted),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            over
+                ? tr('Bills and spending are past what came in, with {0} '
+                      'days to go', ['${s.daysLeft}'])
+                : s.daysLeft == 1
+                ? tr('{0} for today, the cycle’s last day', [
+                    MoneyFormat.symbol(s.perDay),
+                  ])
+                : tr('{0} a day for the next {1} days', [
+                    MoneyFormat.symbol(s.perDay),
+                    '${s.daysLeft}',
+                  ]),
+            style: theme.textTheme.bodySmall?.copyWith(color: muted),
+          ),
+          if (!over) ...[
+            const SizedBox(height: 12),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(4),
+              child: LinearProgressIndicator(
+                value: used,
+                minHeight: 6,
+                color: todayOver ? AppColors.expense : null,
+              ),
+            ),
+          ],
+          if (showDetails) ...[
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                figure(tr('Money in'), s.moneyIn, AppColors.income),
+                figure(
+                  tr('Spent'),
+                  s.spentEarlier + s.spentToday,
+                  AppColors.expense,
+                ),
+                figure(
+                  s.billCount == 1
+                      ? tr('1 bill due')
+                      : tr('{0} bills due', ['${s.billCount}']),
+                  s.billsDue,
+                  null,
+                ),
+              ],
+            ),
+          ],
+        ],
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 24),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _SectionHeader(tr('Safe to spend')),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            child: AppCard(
+              margin: EdgeInsets.zero,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
+                child: body,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _CashFlowSection extends ConsumerWidget {
   const _CashFlowSection();
 

@@ -44,6 +44,7 @@ import '../../features/dashboard/total_money_screen.dart';
 import '../../features/data_export/backup_screen.dart';
 import '../../features/data_export/csv_import_screen.dart';
 import '../../features/data_export/download_data_screen.dart';
+import '../../features/transactions/recently_deleted_screen.dart';
 import '../../features/message_capture/sms_tracking_screen.dart';
 import '../../features/message_capture/ocr_feedback/ocr_correction_capture_screen.dart';
 import '../../features/message_capture/ocr_feedback/ocr_correction_screen.dart';
@@ -559,6 +560,11 @@ final appRouter = GoRouter(
                   path: 'export',
                   parentNavigatorKey: _rootKey,
                   builder: (_, _) => const DownloadDataScreen(),
+                ),
+                GoRoute(
+                  path: 'recently-deleted',
+                  parentNavigatorKey: _rootKey,
+                  builder: (_, _) => const RecentlyDeletedScreen(),
                 ),
                 GoRoute(
                   path: 'backup',

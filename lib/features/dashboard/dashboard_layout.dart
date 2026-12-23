@@ -29,6 +29,7 @@ enum DashboardWidget {
   groups,
   shopping,
   trips,
+  safeToSpend,
 }
 
 extension DashboardWidgetX on DashboardWidget {
@@ -52,6 +53,7 @@ extension DashboardWidgetX on DashboardWidget {
     DashboardWidget.groups => tr('Groups'),
     DashboardWidget.shopping => tr('Shopping lists'),
     DashboardWidget.trips => tr('Trips & events'),
+    DashboardWidget.safeToSpend => tr('Safe to spend'),
   };
 
   String get description => switch (this) {
@@ -73,6 +75,8 @@ extension DashboardWidgetX on DashboardWidget {
     DashboardWidget.groups => tr('Where each shared group stands'),
     DashboardWidget.shopping => tr('Lists with items still to buy'),
     DashboardWidget.trips => tr('The trip that’s ON, or the next one'),
+    DashboardWidget.safeToSpend =>
+      tr('What you can spend a day until the cycle ends'),
   };
 
   IconData get icon => switch (this) {
@@ -93,6 +97,7 @@ extension DashboardWidgetX on DashboardWidget {
     DashboardWidget.groups => Icons.groups_outlined,
     DashboardWidget.shopping => Icons.shopping_cart_outlined,
     DashboardWidget.trips => Icons.luggage_outlined,
+    DashboardWidget.safeToSpend => Icons.today_outlined,
   };
 
   /// Why this widget won't appear under the current mode, or null when it
@@ -253,6 +258,9 @@ extension DashboardWidgetOptionsX on DashboardWidget {
     ],
     DashboardWidget.trips => [
       DashboardOption('count', tr('Trips'), _counts([1, 2, 3])),
+    ],
+    DashboardWidget.safeToSpend => [
+      DashboardOption('details', tr('Money in, spent & bills'), _showHide),
     ],
   };
 

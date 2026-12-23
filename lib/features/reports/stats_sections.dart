@@ -109,7 +109,7 @@ class ThisMonthSection extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final totalsAsync = ref.watch(monthTotalsProvider);
+    final totalsAsync = ref.watch(statsMonthTotalsProvider);
     final cs = Theme.of(context).colorScheme;
 
     return totalsAsync.when(
@@ -191,7 +191,7 @@ class IncomeExpenseSection extends ConsumerWidget {
     if (ledger.isLoading) return const StatsSectionLoader(height: 240);
     if (ledger.hasError) return const InlineErrorView();
     return IncomeExpenseBarChart(
-      months: ref.watch(monthlyTotalsProvider(months)),
+      months: ref.watch(statsMonthlyTotalsProvider(months)),
     );
   }
 }
@@ -326,8 +326,8 @@ class CategorySection extends ConsumerWidget {
     final categories = ref.watch(categoryMapProvider);
     final modes = ref.watch(modeMapProvider);
     final modeSpend = showYear
-        ? ref.watch(yearModeSpendProvider(year))
-        : ref.watch(modeSpendForPeriodProvider);
+        ? ref.watch(statsYearModeSpendProvider(year))
+        : ref.watch(statsModeSpendForPeriodProvider);
 
     Widget chartOf(Map<int, Money> rawSpend) {
       final slices = <({String label, Money value, Color color, int? id})>[];
@@ -373,10 +373,10 @@ class CategorySection extends ConsumerWidget {
     }
 
     if (showYear) {
-      return chartOf(ref.watch(yearSpendByCategoryProvider(year)));
+      return chartOf(ref.watch(statsYearSpendByCategoryProvider(year)));
     }
 
-    final spendAsync = ref.watch(spendByCategoryProvider);
+    final spendAsync = ref.watch(statsSpendByCategoryProvider);
     return spendAsync.when(
       loading: () => const StatsSectionLoader(height: 220),
       error: (_, _) => const InlineErrorView(),
@@ -399,7 +399,7 @@ class HighlightsSection extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final txsAsync = ref.watch(allTransactionsProvider);
+    final txsAsync = ref.watch(statsTransactionsProvider);
     final categories = ref.watch(categoryMapProvider);
     final splitsByTx = ref.watch(transactionSplitsByTxProvider);
 
@@ -676,7 +676,7 @@ class TransactionStandings extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final txsAsync = ref.watch(allTransactionsProvider);
+    final txsAsync = ref.watch(statsTransactionsProvider);
     final categories = ref.watch(categoryMapProvider);
     final splitsByTx = ref.watch(transactionSplitsByTxProvider);
 
@@ -759,8 +759,8 @@ class CategoryStandings extends ConsumerWidget {
     final categories = ref.watch(categoryMapProvider);
     final modes = ref.watch(modeMapProvider);
     final modeSpend = showYear
-        ? ref.watch(yearModeSpendProvider(year))
-        : ref.watch(modeSpendForPeriodProvider);
+        ? ref.watch(statsYearModeSpendProvider(year))
+        : ref.watch(statsModeSpendForPeriodProvider);
 
     Widget rankingOf(Map<int, Money> rawSpend) {
       // Same grouping rule as the pie above: subcategories stand alone
@@ -832,10 +832,10 @@ class CategoryStandings extends ConsumerWidget {
     }
 
     if (showYear) {
-      return rankingOf(ref.watch(yearSpendByCategoryProvider(year)));
+      return rankingOf(ref.watch(statsYearSpendByCategoryProvider(year)));
     }
 
-    final spendAsync = ref.watch(spendByCategoryProvider);
+    final spendAsync = ref.watch(statsSpendByCategoryProvider);
     return spendAsync.when(
       loading: () => const StatsSectionLoader(height: 220),
       error: (_, _) => const InlineErrorView(),

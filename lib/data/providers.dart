@@ -1695,6 +1695,20 @@ final failedPasscodeAttemptsProvider = Provider<int>((ref) {
 
 /// Whether the calendar's selected-day section shows an inflow/outflow total
 /// strip. On by default — see GitHub #75.
+/// First-use hints already dismissed (GitHub #257). Null — no hints at
+/// all — until settings have loaded, so a hint never flashes up for someone
+/// who's seen it, and until the welcome flow is done: the tips are for the
+/// app as it is once it's set up.
+final seenHintsProvider = Provider<Set<String>?>((ref) {
+  final settings = ref.watch(settingsProvider).valueOrNull;
+  if (settings == null || !settings.onboarded) return null;
+  final raw = settings.seenHints;
+  return {
+    for (final h in raw.split(','))
+      if (h.isNotEmpty) h,
+  };
+});
+
 final showCalendarDayTotalsProvider = Provider<bool>((ref) {
   return ref.watch(settingsProvider).valueOrNull?.showCalendarDayTotals ?? true;
 });
@@ -1706,6 +1720,11 @@ final weekStartProvider = Provider<WeekStart>((ref) {
 
 /// Calendar day cells show figures instead of dots (GitHub #218) — see
 /// `Settings.calendarShowsAmounts`.
+/// The Calendar's spending heatmap (GitHub #257).
+final calendarHeatmapProvider = Provider<bool>((ref) {
+  return ref.watch(settingsProvider).valueOrNull?.calendarHeatmap ?? false;
+});
+
 final calendarShowsAmountsProvider = Provider<bool>((ref) {
   return ref.watch(settingsProvider).valueOrNull?.calendarShowsAmounts ?? false;
 });
@@ -3182,4 +3201,208 @@ final periodEndPersonBalancesProvider = Provider<Map<int, Money>?>((ref) {
     out[e.personId] = (out[e.personId] ?? const Money.zero()) + signed;
   }
   return out;
+});
+
+// ── Stats filter (GitHub #257) ──────────────────────────────────────────────
+//
+// Stats' money in and out — This month, Cash flow, Spending, Money in — for
+// some accounts or tags only. Each provider below hands back its everyday
+// twin untouched while nothing is picked, so an unfiltered Stats can't drift
+// from the Dashboard; picked, it works the same figure out from the matching
+// transactions by the same rules.
+
+/// What Stats is narrowed to. Empty sets mean all.
+class StatsFilter {
+  const StatsFilter({this.accountIds = const {}, this.tagIds = const {}});
+
+  final Set<int> accountIds;
+  final Set<int> tagIds;
+
+  bool get isEmpty => accountIds.isEmpty && tagIds.isEmpty;
+  int get count => accountIds.length + tagIds.length;
+
+  StatsFilter copyWith({Set<int>? accountIds, Set<int>? tagIds}) =>
+      StatsFilter(
+        accountIds: accountIds ?? this.accountIds,
+        tagIds: tagIds ?? this.tagIds,
+      );
+
+  /// Whether [t] is in: from (or, a transfer, into) one of [accountIds] —
+  /// a debit card or UPI handle counting as the bank it draws from — and
+  /// carrying one of [tagIds]. Each set left empty lets everything through.
+  bool matches(
+    TransactionRow t,
+    Map<int, AccountRow> accounts,
+    Map<int, List<TagRow>> tagsByTx,
+  ) {
+    if (accountIds.isNotEmpty) {
+      bool picked(int? id) {
+        if (id == null) return false;
+        if (accountIds.contains(id)) return true;
+        final linked = accounts[id]?.linkedAccountId;
+        return linked != null && accountIds.contains(linked);
+      }
+
+      if (!picked(t.accountId) && !picked(t.toAccountId)) return false;
+    }
+    if (tagIds.isNotEmpty) {
+      final tags = tagsByTx[t.id] ?? const <TagRow>[];
+      if (!tags.any((tag) => tagIds.contains(tag.id))) return false;
+    }
+    return true;
+  }
+}
+
+final statsFilterProvider = StateProvider<StatsFilter>(
+  (ref) => const StatsFilter(),
+);
+
+/// The ledger as Stats is filtered to see it.
+final statsTransactionsProvider = Provider<AsyncValue<List<TransactionRow>>>((
+  ref,
+) {
+  final all = ref.watch(allTransactionsProvider);
+  final filter = ref.watch(statsFilterProvider);
+  if (filter.isEmpty) return all;
+  final accounts = ref.watch(allAccountMapProvider);
+  final tagsByTx = ref.watch(transactionTagsByTxProvider);
+  return all.whenData(
+    (txs) => [
+      for (final t in txs)
+        if (filter.matches(t, accounts, tagsByTx)) t,
+    ],
+  );
+});
+
+/// [monthTotalsProvider], filtered.
+final statsMonthTotalsProvider =
+    Provider<AsyncValue<({Money income, Money expense})>>((ref) {
+      if (ref.watch(statsFilterProvider).isEmpty) {
+        return ref.watch(monthTotalsProvider);
+      }
+      final period = budgetPeriodFor(
+        ref.watch(selectedMonthProvider),
+        ref.watch(budgetStartDayProvider),
+      );
+      return ref.watch(statsTransactionsProvider).whenData((txs) {
+        var income = const Money.zero();
+        var expense = const Money.zero();
+        for (final t in txs) {
+          if (t.date.isBefore(period.start) || t.date.isAfter(period.end)) {
+            continue;
+          }
+          if (t.type == TxType.income) income += t.amount;
+          if (t.type == TxType.expense) expense += t.amount;
+        }
+        return (income: income, expense: expense);
+      });
+    });
+
+/// [monthlyTotalsProvider], filtered.
+final statsMonthlyTotalsProvider =
+    Provider.family<List<({DateTime month, Money income, Money expense})>, int>(
+      (ref, months) {
+        if (ref.watch(statsFilterProvider).isEmpty) {
+          return ref.watch(monthlyTotalsProvider(months));
+        }
+        final txs =
+            ref.watch(statsTransactionsProvider).valueOrNull ?? const [];
+        final last = _thisCalendarMonth();
+        return List.generate(months, (i) {
+          final m = DateTime(last.year, last.month - (months - 1 - i));
+          var income = const Money.zero();
+          var expense = const Money.zero();
+          for (final t in txs) {
+            if (t.date.year != m.year || t.date.month != m.month) continue;
+            if (t.type == TxType.income) income += t.amount;
+            if (t.type == TxType.expense) expense += t.amount;
+          }
+          return (month: m, income: income, expense: expense);
+        });
+      },
+    );
+
+/// Spend per category between [start] and [end] from [txs] — the rules of
+/// [AppDatabase.watchSpendByCategory] (modes left out, splits by line,
+/// refunds giving back in their purchase's period) over a list already in
+/// memory.
+Map<int, Money> spendByCategoryIn(
+  Iterable<TransactionRow> txs, {
+  required DateTime start,
+  required DateTime end,
+  required Map<int, CategoryKind> kinds,
+  required Map<int, DateTime> refundHome,
+  required Map<int, List<TransactionSplitRow>> splitsByTx,
+}) {
+  final out = <int, Money>{};
+  void add(int id, Money amount) =>
+      out[id] = (out[id] ?? const Money.zero()) + amount;
+  bool inWindow(DateTime d) => !d.isBefore(start) && !d.isAfter(end);
+  for (final t in txs) {
+    if (t.modeId != null) continue;
+    if (AppDatabase.isRefund(t, kinds)) {
+      final home = refundHome[t.id] ?? t.date;
+      if (inWindow(home)) add(t.categoryId!, -t.amount);
+      continue;
+    }
+    if (!inWindow(t.date)) continue;
+    if (t.type == TxType.expense) {
+      if (t.categoryId != null) {
+        add(t.categoryId!, t.amount);
+      } else {
+        for (final s in splitsByTx[t.id] ?? const <TransactionSplitRow>[]) {
+          add(s.categoryId, s.amount);
+        }
+      }
+    } else if (t.type == TxType.transfer && t.categoryId != null) {
+      add(t.categoryId!, t.amount);
+    }
+  }
+  return out;
+}
+
+/// [spendByCategoryProvider], filtered.
+final statsSpendByCategoryProvider = Provider<AsyncValue<Map<int, Money>>>((
+  ref,
+) {
+  if (ref.watch(statsFilterProvider).isEmpty) {
+    return ref.watch(spendByCategoryProvider);
+  }
+  final period = budgetPeriodFor(
+    ref.watch(selectedMonthProvider),
+    ref.watch(budgetStartDayProvider),
+  );
+  final kinds = ref.watch(_categoryKindsProvider);
+  final refundHome = ref.watch(refundHomeDatesProvider);
+  final splitsByTx = ref.watch(transactionSplitsByTxProvider);
+  return ref
+      .watch(statsTransactionsProvider)
+      .whenData(
+        (txs) => spendByCategoryIn(
+          txs,
+          start: period.start,
+          end: period.end,
+          kinds: kinds,
+          refundHome: refundHome,
+          splitsByTx: splitsByTx,
+        ),
+      );
+});
+
+/// [yearSpendByCategoryProvider], filtered.
+final statsYearSpendByCategoryProvider = Provider.family<Map<int, Money>, int>((
+  ref,
+  year,
+) {
+  if (ref.watch(statsFilterProvider).isEmpty) {
+    return ref.watch(yearSpendByCategoryProvider(year));
+  }
+  return spendByCategoryIn(
+    ref.watch(statsTransactionsProvider).valueOrNull ?? const [],
+    start: DateTime(year),
+    end: DateTime(year + 1).subtract(const Duration(milliseconds: 1)),
+    kinds: ref.watch(_categoryKindsProvider),
+    refundHome: ref.watch(refundHomeDatesProvider),
+    splitsByTx: ref.watch(transactionSplitsByTxProvider),
+  );
 });

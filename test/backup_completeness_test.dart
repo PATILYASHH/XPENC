@@ -17,8 +17,13 @@ void main() {
   tearDown(() => db.close());
 
   /// Tables that are deliberately per-device: backup history describes
-  /// files on this phone, OCR corrections train this phone's reader.
-  const deviceOnly = {'backup_records', 'ocr_corrections'};
+  /// files on this phone, OCR corrections train this phone's reader, and
+  /// Recently deleted is this phone's bin, not the ledger (GitHub #257).
+  const deviceOnly = {
+    'backup_records',
+    'ocr_corrections',
+    'deleted_transactions',
+  };
 
   test('every table is in the backup, or knowingly device-only', () async {
     final dump = await db.exportAll();
