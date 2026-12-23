@@ -255,6 +255,140 @@ void main() {
     },
   );
 
+  group('payment apps outside India', () {
+    void reads(
+      String name,
+      String text, {
+      required num amount,
+      TxDirection direction = TxDirection.debit,
+      String? payee,
+      String? reference,
+    }) => test(name, () {
+      final p = ok(text);
+      expect(p.amount, Money.fromRupees(amount));
+      expect(p.direction, direction);
+      expect(p.merchant, payee);
+      expect(p.reference, reference);
+    });
+
+    reads(
+      'PayPal, a sentence',
+      'You sent \$120.50 to Daniel Reed\nWe\'ll let Daniel know.',
+      amount: 120.50,
+      payee: 'Daniel Reed',
+    );
+    reads(
+      'PayPal, details',
+      'Maria Lopez\n-\$45.00\nMoney Sent\nStatus     Completed\n'
+          'Transaction ID     8XJ20541KT937262R',
+      amount: 45,
+      payee: 'Maria Lopez',
+      reference: '8XJ20541KT937262R',
+    );
+    reads(
+      'Venmo, money in',
+      'Priya Shah paid you\n+ \$18.75\nTaxi\nStatus     Complete',
+      amount: 18.75,
+      direction: TxDirection.credit,
+      payee: 'Priya Shah',
+    );
+    reads(
+      'Wise: what they get, not the fee',
+      'To Anna Schmidt\n300.00 EUR\nSent\nTransfer number     1284463920\n'
+          'Our fee     1.42 EUR',
+      amount: 300,
+      payee: 'Anna Schmidt',
+      reference: '1284463920',
+    );
+    reads(
+      'Revolut: only a sign and a shop',
+      '9:41\n-£23.90\nTesco Express\n19 December 2026, 18:05\nCompleted',
+      amount: 23.90,
+      payee: 'Tesco Express',
+    );
+    reads(
+      'a real GCash screen — ₱ read as P, a reference in groups',
+      'Express Send\nARVIN BAUTISTA\n+63 917 555 0123\nSent via GCash\n'
+          'Amount     800.00\nTotal Amount Sent     P800.00\n'
+          'Ref No. 0019 144 239168',
+      amount: 800,
+      payee: 'ARVIN BAUTISTA',
+      reference: '0019144239168',
+    );
+    reads(
+      'a real GCash details screen — a phone number is not the amount',
+      'Transaction Details\nTransfer from\n0930215     to\n0999375\n'
+          'Amount     +1,500.00\nDate & Time Oct 06, 2024 8:26 AM',
+      amount: 1500,
+      direction: TxDirection.credit,
+    );
+    reads(
+      'M-Pesa: not the balance or the cost',
+      'TLF4K2M9QX Confirmed. Ksh500.00 sent to JOHN KAMAU\n'
+          '0712345678 on 15/12/26 at 7:02 PM. New M-PESA balance is\n'
+          'Ksh1,240.50. Transaction cost, Ksh7.00.',
+      amount: 500,
+      payee: 'JOHN KAMAU',
+    );
+    reads(
+      'PIX: a decimal comma, in Portuguese',
+      'Comprovante de transferencia\nValor     R\$ 89,90\n'
+          'Tipo     Pix enviado\nPara     Carlos Oliveira',
+      amount: 89.90,
+      payee: 'Carlos Oliveira',
+    );
+  });
+
+  group('bills and receipts', () {
+    test('the grand total, with the shop from the top', () {
+      final p = ok(
+        '— aE __\nSPICE GARDEN\n12 FC Road, Pune 411004\n'
+        'GSTIN: 27ABCDE1234F1Z5\nBill No: 1482     13/12/2026\n'
+        '2 Paneer Tikka     480.00\nSub Total     850.00\n'
+        'CGST 2.5%     21.25\nSGST 2.5%     21.25\nGRAND TOTAL     892.50',
+      );
+      expect(p.amount, Money.fromRupees(892.50));
+      expect(p.direction, TxDirection.debit);
+      expect(p.merchant, 'SPICE GARDEN');
+    });
+
+    test('not the total before the discount, the cash or the change', () {
+      final p = ok(
+        'FRESH MART SUPERMARKET\nTAX INVOICE\nTotal Items: 5     Qty: 5\n'
+        'Total Amount     1,434.00\nDiscount     70.00\n'
+        'Net Payable     Rs. 1,364.00\nCash     1,500.00\nChange     136.00',
+      );
+      expect(p.amount, Money.fromRupees(1364));
+    });
+
+    test('a faint total is put right by cash less change', () {
+      final p = ok(
+        'CORNER STORE\nReceipt\nTea     4.20\nMilk     8.80\n'
+        'Subtotal     13.00\nTotal     18.00\nCash     20.00\nChange     7.00',
+      );
+      expect(p.amount, Money.fromRupees(13));
+    });
+
+    test('a decimal comma', () {
+      final p = ok(
+        'CAFE LUMIERE\n08.12.2026     12:31\nEau     1,50\n'
+        'TOTAL EUR     18,40\ndont TVA 10%     1,67',
+      );
+      expect(p.amount, Money.fromRupees(18.40));
+      expect(p.merchant, 'CAFE LUMIERE');
+    });
+  });
+
+  test('a failed payment is never added', () {
+    expect(
+      rejected(
+        'Payment failed\n₹480\nTo Metro Mart\n'
+        'Any amount debited will be refunded within 3 days',
+      ),
+      RejectReason.declined,
+    );
+  });
+
   group('rejections — never invent a transaction from noise', () {
     test('no text recognised at all', () {
       expect(rejected(''), RejectReason.notATransaction);

@@ -7,8 +7,11 @@ final _pattern = RegExp(
   r'(?<![\d/.-])(\d{1,2})[-/ ]?'
   r'(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*[-/, ]*'
   r'(\d{4}|\d{2})(?!\d)'
-  r'|(?<![\d/.-])(\d{1,2})([-/])(\d{1,2})\5(\d{4}|\d{2})(?![\d/-])'
-  r'|(?<![\d/.-])(\d{4})-(\d{2})-(\d{2})(?!\d)',
+  r'|(?<![\d/.-])(\d{1,2})([-/.])(\d{1,2})\5(\d{4}|\d{2})(?![\d/-])'
+  r'|(?<![\d/.-])(\d{4})[-/](\d{2})[-/](\d{2})(?!\d)'
+  // "Dec 15, 2026", as US apps and bills write it.
+  r'|\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.? '
+  r'(\d{1,2})(?:st|nd|rd|th)?,? (\d{4})(?!\d)',
   caseSensitive: false,
 );
 
@@ -24,11 +27,15 @@ DateTime? dateInMessage(String text, DateTime receivedAt) {
   final latest = DateTime(receivedAt.year, receivedAt.month, receivedAt.day);
   final earliest = DateTime(latest.year - 1, latest.month, latest.day);
   for (final m in _pattern.allMatches(text)) {
-    final (String y, int month, String d) = m[1] != null
+    var (String y, int month, String d) = m[1] != null
         ? (m[3]!, _months.indexOf(m[2]!.toLowerCase()) + 1, m[1]!)
         : m[4] != null
         ? (m[7]!, int.parse(m[6]!), m[4]!)
-        : (m[8]!, int.parse(m[9]!), m[10]!);
+        : m[8] != null
+        ? (m[8]!, int.parse(m[9]!), m[10]!)
+        : (m[13]!, _months.indexOf(m[11]!.toLowerCase()) + 1, m[12]!);
+    // 12/25/2026 can only be month first.
+    if (month > 12 && int.parse(d) <= 12) (month, d) = (int.parse(d), '$month');
     final year = y.length == 2 ? 2000 + int.parse(y) : int.parse(y);
     final day = int.parse(d);
     final date = DateTime(year, month, day);

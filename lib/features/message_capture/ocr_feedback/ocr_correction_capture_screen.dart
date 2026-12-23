@@ -4,10 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/widgets/app_surfaces.dart';
 import '../../../data/providers.dart';
-import '../../../data/tables.dart';
 import '../ocr_service.dart';
 import '../parser/bank_message.dart';
-import '../parser/screenshot_parser.dart';
+import '../screenshot_reader.dart';
 import '../../../core/widgets/nav_bar_inset.dart';
 
 const ocrCorrectionAppLabels = [
@@ -34,8 +33,6 @@ class OcrCorrectionCaptureScreen extends ConsumerStatefulWidget {
 
 class _OcrCorrectionCaptureScreenState
     extends ConsumerState<OcrCorrectionCaptureScreen> {
-  static const _screenshotParser = ScreenshotParser();
-
   bool _loading = false;
   String? _rawText;
   String _appLabel = ocrCorrectionAppLabels.first;
@@ -71,15 +68,9 @@ class _OcrCorrectionCaptureScreenState
     final String text;
     final ParseResult parsed;
     try {
-      text = await widget.ocr.recognizeText(path);
-      parsed = _screenshotParser.parse(
-        RawMessage(
-          body: text,
-          sender: 'Screenshot',
-          receivedAt: DateTime.now(),
-          source: MessageSourceKind.screenshot,
-        ),
-      );
+      final read = await readScreenshot(path, ocr: widget.ocr);
+      text = read.message.body;
+      parsed = read.result;
     } catch (_) {
       if (!mounted) return;
       setState(() => _loading = false);
@@ -156,7 +147,7 @@ class _OcrCorrectionCaptureScreenState
                 if (_rawText == null) ...[
                   Text(
                     "Pick a screenshot of a payment app's confirmation "
-                    'screen. It is read on-device, entirely offline.',
+                    'screen, or a photo of a bill. It is read on-device, entirely offline.',
                     style: theme.textTheme.bodyMedium,
                   ),
                   const SizedBox(height: 16),

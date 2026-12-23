@@ -22,8 +22,12 @@ class _FakePathProvider extends PathProviderPlatform
 /// implementation under `flutter test` — so the rest of [ShareIntakeService
 /// .ingestImage] can be exercised without a device.
 class _FakeOcr extends OcrService {
-  const _FakeOcr(this.text);
+  const _FakeOcr(this.text, {this.original = ''});
   final String text;
+  final String original;
+
+  @override
+  Future<String> recognizeOriginal(String imagePath) async => original;
 
   @override
   Future<String> recognizeText(String imagePath) async => text;
@@ -126,4 +130,17 @@ void main() {
       expect(await db.watchAllPendingTxns().first, hasLength(1));
     },
   );
+
+  test('the untouched image is read when the cleaned-up one gives nothing',
+      () async {
+    final shared = await fakeSharedImage('gpay.jpg');
+    final service = ShareIntakeService(
+      db: db,
+      ocr: const _FakeOcr('~~', original: 'Paid to Swiggy\n₹250'),
+    );
+
+    expect(await service.ingestImage(shared.path), isA<ShareIntakeIngested>());
+    final pending = await db.watchAllPendingTxns().first;
+    expect(pending.single.parsedMerchant, 'Swiggy');
+  });
 }

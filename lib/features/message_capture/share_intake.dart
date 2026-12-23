@@ -10,6 +10,7 @@ import 'ocr_service.dart';
 import 'parser/bank_message.dart';
 import 'parser/message_parser.dart';
 import 'parser/screenshot_parser.dart';
+import 'screenshot_reader.dart';
 
 /// What sharing one message into XPENC did.
 sealed class ShareIntakeResult {
@@ -128,7 +129,8 @@ class ShareIntakeService {
     return ShareIntakeIngested(id);
   }
 
-  /// Same idea as [ingest], for a shared payment-screenshot instead of text:
+  /// Same idea as [ingest], for a shared payment screenshot or a photo of
+  /// a bill instead of text:
   /// OCR it on-device, parse the recognised text as a payment confirmation,
   /// and queue it for review. See GitHub #25.
   ///
@@ -138,11 +140,16 @@ class ShareIntakeService {
   /// needs the file to still exist so it can become the transaction's
   /// receipt (see `AppDatabase.approvePending`).
   Future<ShareIntakeResult> ingestImage(String path) async {
-    final String text;
+    final RawMessage msg;
+    final ParseResult result;
     try {
       // The full-size original, still in the temp cache: the stored copy is
       // shrunk for keeping (GitHub #233), and small print reads better here.
-      text = await ocr.recognizeText(path);
+      (message: msg, :result) = await readScreenshot(
+        path,
+        ocr: ocr,
+        parser: screenshotParser,
+      );
     } catch (_) {
       // OCR itself failed (bad image, engine error) — treat it the same as
       // a screenshot that yielded no usable transaction, rather than
@@ -151,16 +158,9 @@ class ShareIntakeService {
     }
     final stored = await ReceiptStorage.storeExternalFile(File(path));
 
-    final msg = RawMessage(
-      body: text,
-      sender: 'Screenshot',
-      receivedAt: DateTime.now(),
-      source: MessageSourceKind.screenshot,
-    );
-    final result = screenshotParser.parse(msg);
     if (result is Rejected) {
       await _deleteBestEffort(stored);
-      return ShareIntakeRejected(result.reason, recognizedText: text);
+      return ShareIntakeRejected(result.reason, recognizedText: msg.body);
     }
 
     final parsed = result as ParsedMessage;

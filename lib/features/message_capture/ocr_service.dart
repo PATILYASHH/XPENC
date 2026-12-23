@@ -1,6 +1,10 @@
+import 'dart:io';
+
+import 'package:flutter/foundation.dart' show compute;
 import 'package:flutter_tesseract_ocr/flutter_tesseract_ocr.dart';
 
 import '../../core/platform/platform_features.dart';
+import 'ocr_image.dart';
 
 /// Recognises text in an image, entirely on-device.
 ///
@@ -18,16 +22,53 @@ class OcrService {
   /// Throws [UnsupportedError] where there's no OCR engine (iOS, see
   /// [PlatformFeatures.ocr]) — before the plugin copies its model into the
   /// app's documents folder for nothing.
+  ///
+  /// The image is cleaned up first ([prepareForOcr]) and read as one column
+  /// of rows: left to find its own layout, Tesseract reads a bill's labels
+  /// and its prices as two separate columns, or skips the prices.
   Future<String> recognizeText(String imagePath) async {
+    _checkSupported();
+    final prepared = await compute(
+      prepareForOcr,
+      await File(imagePath).readAsBytes(),
+    );
+    if (prepared == null) return _read(imagePath, _rows);
+
+    final folder = await Directory.systemTemp.createTemp('xpenc_ocr_');
+    try {
+      final page = File('${folder.path}/page.png');
+      await page.writeAsBytes(prepared.png);
+      final text = await _read(page.path, _rows);
+      return prepared.rupees
+          ? text.replaceAllMapped(RegExp(r'\$(?=\s?\d)'), (_) => '₹')
+          : text;
+    } finally {
+      await folder.delete(recursive: true);
+    }
+  }
+
+  /// The untouched image, with Tesseract finding the layout itself — a second
+  /// opinion for when [recognizeText] gave nothing usable.
+  Future<String> recognizeOriginal(String imagePath) {
+    _checkSupported();
+    return _read(imagePath, _automatic);
+  }
+
+  // Tesseract's page segmentation modes.
+  static const _rows = '4';
+  static const _automatic = '3';
+
+  void _checkSupported() {
     if (!PlatformFeatures.ocr) {
       throw UnsupportedError('On-device OCR is not available here.');
     }
+  }
+
+  Future<String> _read(String path, String layout) async {
     final text = await FlutterTesseractOcr.extractText(
-      imagePath,
+      path,
       language: 'eng',
-      args: {
-        'preserve_interword_spaces': '1',
-      },
+      args: {'preserve_interword_spaces': '1', 'psm': layout},
     );
     return text.trim();
   }

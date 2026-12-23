@@ -47,6 +47,17 @@ Release process: see [docs/RELEASING.md](docs/RELEASING.md).
   cards, lights and bells hang across the top, and Santa passes over. Glass
   stays as it always was: in the earlier 1.6.8 betas Ice had taken its place,
   and whoever had Glass has it back, with the same settings.
+- **Screenshots and bills read properly.** Share a payment screenshot or a
+  photo of a bill to XPENC and it now gets far more of them right, still
+  entirely on your phone.
+  - **Bills and till receipts**: the shop and the total to pay, not the
+    subtotal, tax, cash or change.
+  - **More payment apps**: layouts from PayPal, Cash App, Venmo, Zelle, Wise,
+    Revolut, GCash, M-Pesa, PIX and Bizum, next to PhonePe, Google Pay, Paytm,
+    BHIM and Amazon Pay, in any currency.
+  - **₹ is no longer read as a digit**, which turned ₹1,899 into 21,899.
+  - Dark mode, coloured headers, shadows and tilted photos are evened out
+    first. A failed payment isn't added.
 - **External import in About**: links to the themes, languages, logos and
   category templates you can download from xpenc.in and import. Below it,
   **More on xpenc.in** links to all features, XPENC in your browser, XPENC for
