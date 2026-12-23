@@ -1,6 +1,5 @@
 import 'dart:io';
 
-import 'package:drift/drift.dart' show Variable;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:xpenc/core/money.dart';
@@ -375,23 +374,35 @@ void main() {
     await reopened.close();
   });
 
-  /// Strips the `NOT NULL`/`DEFAULT` clause off one `settings` column's
-  /// stored `CREATE TABLE` text via SQLite's `writable_schema` trick — the
-  /// only way to reproduce, from a *current*-schema database, the shape an
-  /// early rolling-BETA build actually left on a real device: the column
-  /// already exists (so `_addColumnIfMissing` skips it forever), but
-  /// without the constraint the officially released migration added, so it
-  /// can hold a real `NULL`. Requires closing and reopening the connection
-  /// afterward — SQLite caches parsed schema per-connection.
-  Future<void> dropNotNull(AppDatabase db, String column, String ddlSuffix) =>
-      db.customUpdate(
-        "UPDATE sqlite_master SET sql = REPLACE(sql, ?, ?) "
-        "WHERE type = 'table' AND name = 'settings'",
-        variables: [
-          Variable.withString('"$column" $ddlSuffix'),
-          Variable.withString('"$column" ${ddlSuffix.split(' ').first}'),
-        ],
-      );
+  /// Rebuilds `settings` with each of [columns] (name → its exact DDL) as a
+  /// bare, nullable column — the shape an early rolling-BETA build left
+  /// behind. A real rebuild rather than an edit of `sqlite_master`, which
+  /// SQLite refuses in defensive mode (as on newer macOS).
+  Future<void> dropNotNull(AppDatabase db, Map<String, String> columns) async {
+    final created = await db
+        .customSelect(
+          "SELECT sql FROM sqlite_master WHERE type = 'table' "
+          "AND name = 'settings'",
+        )
+        .getSingle();
+    var sql = created.read<String>('sql');
+    void swap(String from, String to) {
+      expect(from.allMatches(sql), hasLength(1), reason: from);
+      sql = sql.replaceFirst(from, to);
+    }
+
+    swap('CREATE TABLE "settings"', 'CREATE TABLE "settings_loose"');
+    columns.forEach((name, ddl) {
+      swap('"$name" $ddl', '"$name" ${ddl.split(' ').first}');
+    });
+    await db.customStatement('PRAGMA foreign_keys = OFF');
+    await db.customStatement(sql);
+    await db.customStatement(
+      'INSERT INTO settings_loose SELECT * FROM settings',
+    );
+    await db.customStatement('DROP TABLE settings');
+    await db.customStatement('ALTER TABLE settings_loose RENAME TO settings');
+  }
 
   test(
     'GitHub #112 (take 2): unlock_method/pin_unlock_enabled/'
@@ -403,31 +414,16 @@ void main() {
     () async {
       final file = File('${tempDir.path}/null_unlock_columns.sqlite');
       var db = AppDatabase(NativeDatabase(file));
-      await db.customStatement('PRAGMA writable_schema = 1');
-      await dropNotNull(db, 'unlock_method', "TEXT NOT NULL DEFAULT 'pin'");
-      await dropNotNull(
-        db,
-        'pin_unlock_enabled',
-        'INTEGER NOT NULL DEFAULT 1 CHECK ("pin_unlock_enabled" IN (0, 1))',
-      );
-      await dropNotNull(
-        db,
-        'master_phrase_unlock_enabled',
-        'INTEGER NOT NULL DEFAULT 0 CHECK '
+      await dropNotNull(db, {
+        'unlock_method': "TEXT NOT NULL DEFAULT 'pin'",
+        'pin_unlock_enabled':
+            'INTEGER NOT NULL DEFAULT 1 CHECK ("pin_unlock_enabled" IN (0, 1))',
+        'master_phrase_unlock_enabled':
+            'INTEGER NOT NULL DEFAULT 0 CHECK '
             '("master_phrase_unlock_enabled" IN (0, 1))',
-      );
-      await dropNotNull(
-        db,
-        'totp_unlock_enabled',
-        'INTEGER NOT NULL DEFAULT 0 CHECK ("totp_unlock_enabled" IN (0, 1))',
-      );
-      await db.customStatement('PRAGMA writable_schema = 0');
-      await db.close();
-
-      // A fresh connection to actually pick up the rewritten schema, so the
-      // columns below are genuinely nullable rather than still cached as
-      // NOT NULL from the connection that just edited sqlite_master.
-      db = AppDatabase(NativeDatabase(file));
+        'totp_unlock_enabled':
+            'INTEGER NOT NULL DEFAULT 0 CHECK ("totp_unlock_enabled" IN (0, 1))',
+      });
       await db.customStatement(
         'UPDATE settings SET unlock_method = NULL, pin_unlock_enabled = '
         'NULL, master_phrase_unlock_enabled = NULL, totp_unlock_enabled = '
@@ -460,16 +456,10 @@ void main() {
     () async {
       final file = File('${tempDir.path}/null_rta_enabled.sqlite');
       var db = AppDatabase(NativeDatabase(file));
-      await db.customStatement('PRAGMA writable_schema = 1');
-      await dropNotNull(
-        db,
-        'rta_enabled',
-        'INTEGER NOT NULL DEFAULT 0 CHECK ("rta_enabled" IN (0, 1))',
-      );
-      await db.customStatement('PRAGMA writable_schema = 0');
-      await db.close();
-
-      db = AppDatabase(NativeDatabase(file));
+      await dropNotNull(db, {
+        'rta_enabled':
+            'INTEGER NOT NULL DEFAULT 0 CHECK ("rta_enabled" IN (0, 1))',
+      });
       await db.customStatement('UPDATE settings SET rta_enabled = NULL');
       await db.close();
 
