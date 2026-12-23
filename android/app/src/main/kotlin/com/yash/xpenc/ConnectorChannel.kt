@@ -34,6 +34,9 @@ private const val AUTHORITY = "com.yash.xpenc.conectr.friends"
  *   any of it (or the friends list) changes, while XPENC listens.
  * - `publishDues`: XPENC's upcoming dues (or null: stop sharing them), kept
  *   by Connector for PLANR's reminders — `core/connector/dues/dues_feed.dart`.
+ * - `publishAiSnapshot`, `aiRequests`, `aiAnswer`, `aiSync`: "Share with AI
+ *   through CONECTR" — the snapshot AI apps may read, and their suggestions
+ *   back — `core/connector/ai/`.
  * - `open`: opens Connector.
  *
  * App to app on the device — XPENC still has no INTERNET permission. Dart
@@ -55,6 +58,16 @@ class ConnectorChannel(private val context: Context) {
                 "sharedSync" -> result.success(callOk("sharedSync"))
                 "publishDues" -> result.success(callOk("dues", call.arguments as? String))
                 "inbox" -> result.success(inbox())
+                "publishAiSnapshot" -> result.success(callOk("aiSnapshot", call.arguments as? String))
+                "aiRequests" -> result.success(aiRequests())
+                "aiAnswer" -> result.success(
+                    aiAnswer(
+                        call.argument<String>("id"),
+                        call.argument<String>("status"),
+                        call.argument<String>("result"),
+                    ),
+                )
+                "aiSync" -> result.success(callOk("aiSync"))
                 "readPending" -> readPending(result)
                 "confirmImport" -> result.success(
                     confirmImport(
@@ -118,6 +131,31 @@ class ConnectorChannel(private val context: Context) {
         if (!installed() || !providerIsConnector()) return false
         return try {
             call(method, arg)?.getBoolean("ok") ?: false
+        } catch (e: RuntimeException) {
+            false
+        }
+    }
+
+    /** The AI apps' suggestions Connector holds for XPENC (`requests.json`). */
+    private fun aiRequests(): String? {
+        if (!installed() || !providerIsConnector()) return null
+        return try {
+            call("aiRequests")?.getString("json")
+        } catch (e: RuntimeException) {
+            null
+        }
+    }
+
+    /** Hands Connector what the user did with suggestion [id]. */
+    private fun aiAnswer(id: String?, status: String?, result: String?): Boolean {
+        if (id == null || status == null) return false
+        if (!installed() || !providerIsConnector()) return false
+        return try {
+            val extras = Bundle().apply {
+                putString("status", status)
+                if (result != null) putString("result", result)
+            }
+            call("aiAnswer", id, extras)?.getBoolean("ok") ?: false
         } catch (e: RuntimeException) {
             false
         }

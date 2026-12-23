@@ -1,0 +1,383 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:path_provider/path_provider.dart';
+
+import '../../../data/database.dart';
+import '../../../data/tables.dart';
+import '../../money.dart';
+import '../../platform/platform_features.dart';
+import '../dues/dues_feed.dart';
+
+/// "Share with AI through CONECTR": what XPENC hands the Connector app for
+/// AI apps — Claude, ChatGPT — to read, and the switch for it.
+///
+/// XPENC stays offline. Connector uploads this snapshot to the user's own
+/// CONECTR account, where only AI apps the user approved can read it, and
+/// brings their suggestions back (`ai_requests.dart`). Off by default.
+///
+/// The format, `xpenc-ai` v1, is CONECTR's
+/// (`docs/superpowers/specs/2026-12-23-ai-mcp-design.md` there). Money is in
+/// minor units, dates `YYYY-MM-DD`.
+const aiSnapshotFormat = 'xpenc-ai';
+const aiSnapshotVersion = 1;
+
+/// How far back transactions go.
+const aiSnapshotDays = 400;
+
+/// The snapshot travels to Connector in one Binder call, which tops out
+/// near 1 MB (UTF-16), so it stays under this many characters; the oldest
+/// transactions are left out first.
+const aiSnapshotMaxChars = 350000;
+
+String _iso(DateTime d) =>
+    '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
+/// A budget with what's been spent in its current period.
+typedef AiBudget = ({BudgetRow budget, int spent});
+
+/// Pure: the snapshot as of [now]. [transactions] newest first.
+Map<String, Object?> buildAiSnapshot({
+  required DateTime now,
+  required String currency,
+  required List<AccountRow> accounts,
+  required List<CategoryRow> categories,
+  required List<TransactionRow> transactions,
+  Map<int, List<String>> tags = const {},
+  List<AiBudget> budgets = const [],
+  List<RecurringRuleRow> rules = const [],
+  Map<int, LoanDetailRow> loans = const {},
+  Map<int, GoalDetailRow> goals = const {},
+  List<({PersonRow person, Money balance, DateTime? due})> people = const [],
+  List<Object?> dues = const [],
+}) {
+  final open = accounts.where((a) => !a.isArchived).toList();
+  Map<String, Object?> tx(TransactionRow t) => {
+    'id': t.id,
+    'date': _iso(t.date),
+    'type': t.type.name,
+    'amount': t.amount.paise,
+    'accountId': t.accountId,
+    if (t.toAccountId != null) 'toAccountId': t.toAccountId,
+    if (t.categoryId != null) 'categoryId': t.categoryId,
+    if (t.payee != null) 'payee': t.payee,
+    if (t.note != null && t.note!.trim().isNotEmpty) 'note': t.note,
+    if (tags[t.id]?.isNotEmpty ?? false) 'tags': tags[t.id],
+    if (t.currencyCode != null) 'currency': t.currencyCode,
+  };
+
+  final base = <String, Object?>{
+    'format': aiSnapshotFormat,
+    'version': aiSnapshotVersion,
+    'updatedAt': now.millisecondsSinceEpoch,
+    'currency': currency,
+    'accounts': [
+      for (final a in open)
+        {
+          'id': a.id,
+          'name': a.name,
+          'type': a.type.name,
+          'balance': a.currentBalance.paise,
+          if (a.currencyCode != null) 'currency': a.currencyCode,
+        },
+    ],
+    'categories': [
+      for (final c in categories)
+        if (!c.isArchived)
+          {
+            'id': c.id,
+            'name': c.name,
+            'kind': c.kind.name,
+            if (c.parentId != null) 'parent': c.parentId,
+          },
+    ],
+    'budgets': [
+      for (final b in budgets)
+        if (b.budget.isActive)
+          {
+            'categoryId': b.budget.categoryId,
+            'amount': b.budget.amount.paise,
+            'period': b.budget.period.name,
+            'spent': b.spent,
+          },
+    ],
+    'autoRules': [
+      for (final r in rules)
+        {
+          'id': r.id,
+          'name': r.name,
+          'kind': r.kind.name,
+          'amount': (r.promoAmount ?? r.amount).paise,
+          'frequency': r.frequency.name,
+          'nextDue': _iso(r.nextDueDate),
+          'accountId': r.accountId,
+          if (r.toAccountId != null) 'toAccountId': r.toAccountId,
+          'active': r.isActive,
+        },
+    ],
+    'loans': [
+      for (final a in open)
+        if (a.type == AccountType.loan)
+          {
+            'accountId': a.id,
+            'name': a.name,
+            'outstanding': -a.currentBalance.paise,
+            if (loans[a.id]?.emiAmount != null)
+              'emi': loans[a.id]!.emiAmount!.paise,
+            if (loans[a.id]?.interestRatePct != null)
+              'ratePct': loans[a.id]!.interestRatePct,
+            if (loans[a.id]?.tenureMonths != null)
+              'tenureMonths': loans[a.id]!.tenureMonths,
+            if (loans[a.id]?.startDate != null)
+              'startDate': _iso(loans[a.id]!.startDate!),
+          },
+    ],
+    'goals': [
+      for (final a in open)
+        if (a.type == AccountType.goal && goals[a.id] != null)
+          {
+            'accountId': a.id,
+            'name': a.name,
+            'saved': a.currentBalance.paise,
+            'target': goals[a.id]!.targetAmount.paise,
+            if (goals[a.id]!.targetDate != null)
+              'targetDate': _iso(goals[a.id]!.targetDate!),
+          },
+    ],
+    'people': [
+      for (final p in people)
+        {
+          'id': p.person.id,
+          'name': p.person.name,
+          'balance': p.balance.paise,
+          if (p.due != null) 'due': _iso(p.due!),
+        },
+    ],
+    'dues': dues,
+  };
+
+  // Newest first, as many as fit.
+  final since = DateTime(
+    now.year,
+    now.month,
+    now.day,
+  ).subtract(const Duration(days: aiSnapshotDays));
+  final recent = [
+    for (final t in transactions)
+      if (!t.date.isBefore(since)) tx(t),
+  ];
+  final room = aiSnapshotMaxChars - jsonEncode(base).length - 32;
+  var used = 0;
+  var keep = 0;
+  for (final t in recent) {
+    final size = jsonEncode(t).length + 1;
+    if (used + size > room) break;
+    used += size;
+    keep++;
+  }
+  return {...base, 'transactions': recent.sublist(0, keep)};
+}
+
+/// Pure: the start of [period]'s current window containing [now] — weeks
+/// start on Monday, months and years on their first day.
+DateTime budgetWindowStart(BudgetPeriod period, DateTime now) {
+  final today = DateTime(now.year, now.month, now.day);
+  return switch (period) {
+    BudgetPeriod.weekly => today.subtract(Duration(days: today.weekday - 1)),
+    BudgetPeriod.monthly => DateTime(now.year, now.month),
+    BudgetPeriod.yearly => DateTime(now.year),
+  };
+}
+
+/// Pure: what's been spent on [categoryId] and its sub-categories since
+/// [from]. Expenses only.
+int spentSince(
+  int categoryId,
+  DateTime from,
+  List<TransactionRow> transactions,
+  List<CategoryRow> categories,
+) {
+  final ids = {categoryId};
+  for (final c in categories) {
+    if (c.parentId == categoryId) ids.add(c.id);
+  }
+  var total = 0;
+  for (final t in transactions) {
+    if (t.type == TxType.expense &&
+        t.categoryId != null &&
+        ids.contains(t.categoryId) &&
+        !t.date.isBefore(from)) {
+      total += t.amount.paise;
+    }
+  }
+  return total;
+}
+
+/// The switch, kept on this phone only (a file beside the database, never
+/// in a backup): sharing is a choice per phone.
+abstract final class AiSharing {
+  static bool? _cached;
+
+  static Future<File> _file() async =>
+      File('${(await getApplicationSupportDirectory()).path}/ai_sharing.json');
+
+  static Future<bool> isOn() async {
+    if (_cached != null) return _cached!;
+    try {
+      final f = await _file();
+      _cached =
+          f.existsSync() &&
+          (jsonDecode(await f.readAsString()) as Map)['on'] == true;
+    } catch (_) {
+      _cached = false;
+    }
+    return _cached!;
+  }
+
+  static Future<void> set(bool on) async {
+    _cached = on;
+    final f = await _file();
+    await f.writeAsString(jsonEncode({'on': on}), flush: true);
+  }
+}
+
+/// Reads what AI apps may see from [db] and hands it to Connector, if the
+/// switch is on. Run on launch, resume and going to the background, like
+/// the dues. Never for the duress decoy (the caller checks). True when
+/// Connector took it.
+Future<bool> publishAiSnapshot(AppDatabase db) async {
+  if (!PlatformFeatures.connectorFriendsApp) return false;
+  try {
+    if (!await AiSharing.isOn()) return false;
+    final now = DateTime.now();
+    final settings = await db.getSettings();
+    final accounts = await db.watchAccounts().first;
+    final categories = await db.watchAllCategories().first;
+    final since = DateTime(
+      now.year,
+      now.month,
+      now.day,
+    ).subtract(const Duration(days: aiSnapshotDays));
+    final transactions = await db
+        .watchTransactionsBetween(since, now.add(const Duration(days: 366)))
+        .first;
+
+    final tagNames = {for (final t in await db.watchTags().first) t.id: t.name};
+    final tags = <int, List<String>>{};
+    for (final tt in await db.watchAllTransactionTags().first) {
+      final name = tagNames[tt.tagId];
+      if (name != null) tags.putIfAbsent(tt.transactionId, () => []).add(name);
+    }
+
+    final budgets = [
+      for (final b in await db.watchBudgets().first)
+        (
+          budget: b,
+          spent: spentSince(
+            b.categoryId,
+            budgetWindowStart(b.period, now),
+            transactions,
+            categories,
+          ),
+        ),
+    ];
+
+    final balances = await db.watchAllPersonBalances().first;
+    final entries = await db.watchAllPersonEntries().first;
+    final people = [
+      for (final p in await db.watchPersons().first)
+        if (balances[p.id] case final balance? when !balance.isZero)
+          (
+            person: p,
+            balance: balance,
+            due: personDueDate(balance, [
+              for (final e in entries)
+                if (e.personId == p.id) e,
+            ]),
+          ),
+    ];
+
+    final rules = await db.watchRecurringRules().first;
+    final feed = buildDuesFeed(
+      now: now,
+      reminders: await db.watchReminders().first,
+      rules: rules,
+      cards: const [],
+      people: const [],
+      money: MoneyFormat.symbol,
+    );
+
+    final snapshot = buildAiSnapshot(
+      now: now,
+      currency: settings.currencyCode,
+      accounts: accounts,
+      categories: categories,
+      transactions: transactions,
+      tags: tags,
+      budgets: budgets,
+      rules: rules,
+      loans: {
+        for (final l in await db.watchLoanDetails().first) l.accountId: l,
+      },
+      goals: {
+        for (final g in await db.watchGoalDetails().first) g.accountId: g,
+      },
+      people: people,
+      dues: feed['dues'] as List<Object?>,
+    );
+    return await AiBridge.sendSnapshot(jsonEncode(snapshot));
+  } catch (e) {
+    debugPrint('publishing the AI snapshot failed: $e');
+    return false;
+  }
+}
+
+/// `xpenc/connector`'s AI methods — see `ConnectorChannel.kt`.
+abstract final class AiBridge {
+  static const _channel = MethodChannel('xpenc/connector');
+
+  /// Hands [json] to Connector; null tells it XPENC stopped sharing, so the
+  /// server's copy is deleted. False without a Connector that knows AI.
+  static Future<bool> sendSnapshot(String? json) =>
+      _bool('publishAiSnapshot', json);
+
+  /// The suggestions waiting, as Connector last read them (`requests.json`).
+  static Future<String?> requests() async {
+    if (!PlatformFeatures.connectorFriendsApp) return null;
+    try {
+      return await _channel.invokeMethod<String>('aiRequests');
+    } on MissingPluginException {
+      return null;
+    } on PlatformException {
+      return null;
+    }
+  }
+
+  /// What the user did with suggestion [id]: `applied`, `rejected` or
+  /// `failed`, with an optional [result] for the AI app to read.
+  static Future<bool> answer(
+    String id,
+    String status, [
+    Map<String, Object?>? result,
+  ]) => _bool('aiAnswer', {
+    'id': id,
+    'status': status,
+    'result': result == null ? null : jsonEncode(result),
+  });
+
+  /// Asks Connector for a fresh round — XPENC opening, say.
+  static Future<bool> sync() => _bool('aiSync', null);
+
+  static Future<bool> _bool(String method, Object? args) async {
+    if (!PlatformFeatures.connectorFriendsApp) return false;
+    try {
+      return await _channel.invokeMethod<bool>(method, args) ?? false;
+    } on MissingPluginException {
+      return false;
+    } on PlatformException {
+      return false;
+    }
+  }
+}
