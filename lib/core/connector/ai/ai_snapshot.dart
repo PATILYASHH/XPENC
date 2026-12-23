@@ -370,6 +370,27 @@ abstract final class AiBridge {
   /// Asks Connector for a fresh round — XPENC opening, say.
   static Future<bool> sync() => _bool('aiSync', null);
 
+  /// Connector opened XPENC from an AI suggestion's notification: the
+  /// suggestion the user tapped Accept on (with Connector's one-time token),
+  /// or `accept: null` for the list. Null otherwise; taken once.
+  static Future<({String? accept, String? token})?> takeLaunch() async {
+    if (!PlatformFeatures.connectorFriendsApp) return null;
+    try {
+      final m = await _channel.invokeMapMethod<String, Object?>('aiLaunch');
+      if (m == null) return null;
+      return (accept: m['accept'] as String?, token: m['token'] as String?);
+    } on MissingPluginException {
+      return null;
+    } on PlatformException {
+      return null;
+    }
+  }
+
+  /// True when Connector issued [token] for accepting [id] (once, and only
+  /// for a few minutes): the Accept really was tapped on its notification.
+  static Future<bool> confirmAccept(String id, String token) =>
+      _bool('aiConfirmAccept', {'id': id, 'token': token});
+
   static Future<bool> _bool(String method, Object? args) async {
     if (!PlatformFeatures.connectorFriendsApp) return false;
     try {
