@@ -39,7 +39,10 @@ import 'package:xpenc/features/settings/general_settings_screen.dart';
 import 'package:xpenc/features/settings/mode_budgeting_settings_screen.dart';
 import 'package:xpenc/features/settings/more_screen_layout_sheet.dart';
 import 'package:xpenc/features/settings/persons_settings_screen.dart';
+import 'package:xpenc/features/security/key_file_setup_screen.dart';
+import 'package:xpenc/features/settings/duress_settings_screen.dart';
 import 'package:xpenc/features/settings/security_privacy_settings_screen.dart';
+import 'package:xpenc/features/settings/unlock_method_settings_screen.dart';
 import 'package:xpenc/features/settings/settings_screen.dart';
 import 'package:xpenc/features/settings/widgets_screen.dart';
 import 'package:xpenc/features/tags/tag_groups_screen.dart';
@@ -1248,8 +1251,8 @@ void main() {
   );
 
   testWidgets(
-    'Settings renders the master recovery phrase rows once a passcode and '
-    'phrase are set',
+    'Settings renders the recovery phrase row, and its own page, once a '
+    'passcode and phrase are set',
     (tester) async {
       await db.setPasscode('1234');
       await db.setMasterPhrase(const [
@@ -1258,16 +1261,55 @@ void main() {
       ]);
       await pump(tester, const SecurityPrivacySettingsScreen());
       expect(tester.takeException(), isNull);
-      await tester.scrollUntilVisible(
-        find.text('Master recovery phrase'),
-        240,
+      expect(find.text('Recovery phrase'), findsOneWidget);
+      await tester.scrollUntilVisible(find.text('Duress PIN'), 240);
+      expect(find.text('Duress PIN'), findsOneWidget);
+      await unmount(tester);
+
+      // GitHub #245: its details moved to a page of its own.
+      await pump(
+        tester,
+        const UnlockMethodSettingsScreen(method: UnlockMethod.masterPhrase),
       );
-      expect(find.text('Master recovery phrase'), findsOneWidget);
-      expect(find.text('Require after'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      expect(find.text('Ask for it after'), findsOneWidget);
       expect(find.text('Turn off recovery phrase'), findsOneWidget);
       await unmount(tester);
     },
   );
+
+  testWidgets('Key file setup renders, with and without a PIN', (
+    tester,
+  ) async {
+    await pump(tester, const KeyFileSetupScreen());
+    expect(tester.takeException(), isNull);
+    expect(find.text('Set up a PIN first'), findsOneWidget);
+    await unmount(tester);
+
+    await db.setPasscode('1234');
+    await pump(tester, const KeyFileSetupScreen());
+    expect(tester.takeException(), isNull);
+    expect(find.text('Create a new key file'), findsOneWidget);
+    expect(find.text('Use a file you already have'), findsOneWidget);
+    await unmount(tester);
+  });
+
+  testWidgets('Duress PIN settings render, with and without a PIN', (
+    tester,
+  ) async {
+    await pump(tester, const DuressSettingsScreen());
+    expect(tester.takeException(), isNull);
+    expect(find.text('Set up a PIN first'), findsOneWidget);
+    await unmount(tester);
+
+    await db.setPasscode('1234');
+    await pump(tester, const DuressSettingsScreen());
+    expect(tester.takeException(), isNull);
+    expect(find.text('Open a decoy'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Set duress PIN'), 240);
+    expect(find.text('Set duress PIN'), findsOneWidget);
+    await unmount(tester);
+  });
 
   testWidgets('Widgets renders without a platform channel', (tester) async {
     await pump(tester, const WidgetsScreen());

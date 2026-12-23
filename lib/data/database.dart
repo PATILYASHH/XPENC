@@ -295,8 +295,27 @@ class AppDatabase extends _$AppDatabase {
             ),
       );
 
+  /// The decoy ledger a duress PIN opens (GitHub #245): the same schema in
+  /// a database file of its own, so nothing done in it can reach the real
+  /// one. See `duress_db.dart`.
+  AppDatabase.decoy()
+    : super(
+        driftDatabase(
+          name: decoyDatabaseName,
+          native: const DriftNativeOptions(shareAcrossIsolates: true),
+          web: DriftWebOptions(
+            sqlite3Wasm: Uri.parse('sqlite3.wasm'),
+            driftWorker: Uri.parse('drift_worker.js'),
+          ),
+        ),
+      );
+
+  /// The decoy ledger's SQLite name — plain, like `money_manager`, so a
+  /// file listing doesn't announce what it is.
+  static const decoyDatabaseName = 'money_manager_2';
+
   @override
-  int get schemaVersion => 116;
+  int get schemaVersion => 119;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -1073,6 +1092,22 @@ class AppDatabase extends _$AppDatabase {
           "WHERE seen_hints = ''",
         );
       }
+      if (from < 117) {
+        // Duress PIN (GitHub #245).
+        await _addColumnIfMissing(m, settings, settings.duressPinHash);
+        await _addColumnIfMissing(m, settings, settings.duressPinSalt);
+        await _addColumnIfMissing(m, settings, settings.duressAction);
+      }
+      if (from < 118) {
+        // Receipt photos in backups (GitHub #233).
+        await _addColumnIfMissing(m, settings, settings.backupIncludesReceipts);
+      }
+      if (from < 119) {
+        // Key file unlock (GitHub #242).
+        await _addColumnIfMissing(m, settings, settings.keyFileHash);
+        await _addColumnIfMissing(m, settings, settings.keyFileSalt);
+        await _addColumnIfMissing(m, settings, settings.keyFileUnlockEnabled);
+      }
     },
     beforeOpen: (details) async {
       await customStatement('PRAGMA foreign_keys = ON');
@@ -1572,6 +1607,32 @@ class AppDatabase extends _$AppDatabase {
     await _deleteLedger();
     await _seedDefaultAccountsAndCategories();
   });
+
+  /// Erases everything this database holds — the ledger, settings, the
+  /// lock and every device-only table — and leaves it as a brand-new
+  /// install would be: default settings (not onboarded), Cash and the
+  /// default categories. The duress PIN's wipe (GitHub #245).
+  ///
+  /// Foreign keys are only checked at commit (`defer_foreign_keys`), by
+  /// which point every table is empty, so no delete order can trip them.
+  /// Then `VACUUM` rewrites the file, so deleted rows don't linger in free
+  /// pages where a file-level reader could still find them.
+  Future<void> factoryReset() async {
+    await transaction(() async {
+      await customStatement('PRAGMA defer_foreign_keys = ON');
+      for (final table in allTables) {
+        await delete(table).go();
+      }
+      await _seed();
+      await _seedSenderRules();
+    });
+    try {
+      await customStatement('VACUUM');
+      await customStatement('PRAGMA wal_checkpoint(TRUNCATE)');
+    } catch (_) {
+      // The rows are gone either way; this only tidies the file.
+    }
+  }
 
   /// Every row of the ledger, children before parents so no foreign key
   /// rejects a delete partway through. Shared by [clearAllData] and
@@ -7977,14 +8038,29 @@ class AppDatabase extends _$AppDatabase {
   /// an already-set passcode leaves both untouched — that's the "manage
   /// this credential independently of which methods are active" case the
   /// design doc calls out.
-  Future<void> setPasscode(String pin) async {
-    final isFreshSetup = (await getSettings()).passcodeHash == null;
+  ///
+  /// A duress PIN (GitHub #245) must stay the real PIN's length, so a new
+  /// length turns it off; the lock screen would otherwise give it away by
+  /// taking a different number of digits. Returns false, changing nothing,
+  /// when [pin] is the duress PIN itself.
+  Future<bool> setPasscode(String pin) async {
+    final row = await getSettings();
+    if (await verifyDuressPin(pin)) return false;
+    final isFreshSetup = row.passcodeHash == null;
     final salt = Passcode.generateSalt();
+    final lengthChanged =
+        row.passcodeLength != null && row.passcodeLength != pin.length;
     await update(settings).write(
       SettingsCompanion(
         passcodeHash: Value(Passcode.hash(pin, salt)),
         passcodeSalt: Value(salt),
         passcodeLength: Value(pin.length),
+        duressPinHash: lengthChanged
+            ? const Value(null)
+            : const Value.absent(),
+        duressPinSalt: lengthChanged
+            ? const Value(null)
+            : const Value.absent(),
         pinUnlockEnabled: isFreshSetup
             ? const Value(true)
             : const Value.absent(),
@@ -7993,6 +8069,7 @@ class AppDatabase extends _$AppDatabase {
             : const Value.absent(),
       ),
     );
+    return true;
   }
 
   /// Clears the passcode and, since they're meaningless without one, both
@@ -8007,6 +8084,9 @@ class AppDatabase extends _$AppDatabase {
         passcodeHash: const Value(null),
         passcodeSalt: const Value(null),
         passcodeLength: const Value(null),
+        // A duress PIN is typed where the PIN is: without one, it's gone too.
+        duressPinHash: const Value(null),
+        duressPinSalt: const Value(null),
         biometricEnabled: const Value(false),
         pinUnlockEnabled: const Value(false),
         unlockMethod: row.unlockMethod == UnlockMethod.pin
@@ -8024,6 +8104,45 @@ class AppDatabase extends _$AppDatabase {
     return Passcode.verify(pin, salt, hash);
   }
 
+  // ── Duress PIN (GitHub #245) ─────────────────────────────────────────────
+
+  /// Sets (or changes) the duress PIN. Refused — false, nothing changed —
+  /// with no real PIN, at a different length from it, or equal to it.
+  Future<bool> setDuressPin(String pin) async {
+    final row = await getSettings();
+    if (row.passcodeHash == null || row.passcodeLength != pin.length) {
+      return false;
+    }
+    if (await verifyPasscode(pin)) return false;
+    final salt = Passcode.generateSalt();
+    await update(settings).write(
+      SettingsCompanion(
+        duressPinHash: Value(Passcode.hash(pin, salt)),
+        duressPinSalt: Value(salt),
+      ),
+    );
+    return true;
+  }
+
+  Future<void> clearDuressPin() => update(settings).write(
+    const SettingsCompanion(
+      duressPinHash: Value(null),
+      duressPinSalt: Value(null),
+    ),
+  );
+
+  Future<bool> verifyDuressPin(String pin) async {
+    final row = await getSettings();
+    final hash = row.duressPinHash;
+    final salt = row.duressPinSalt;
+    if (hash == null || salt == null) return false;
+    return Passcode.verify(pin, salt, hash);
+  }
+
+  Future<void> setDuressAction(DuressAction action) => update(
+    settings,
+  ).write(SettingsCompanion(duressAction: Value(action)));
+
   /// A no-op when no passcode is set — see the doc on [Settings.biometricEnabled].
   Future<void> setBiometricEnabled(bool value) async {
     if (value && (await getSettings()).passcodeHash == null) return;
@@ -8031,6 +8150,11 @@ class AppDatabase extends _$AppDatabase {
       settings,
     ).write(SettingsCompanion(biometricEnabled: Value(value)));
   }
+
+  /// See [Settings.backupIncludesReceipts] (GitHub #233).
+  Future<void> setBackupIncludesReceipts(bool value) => update(
+    settings,
+  ).write(SettingsCompanion(backupIncludesReceipts: Value(value)));
 
   Future<void> setPreventScreenshots(bool value) => update(
     settings,
@@ -8143,6 +8267,9 @@ class AppDatabase extends _$AppDatabase {
         masterPhraseUnlockEnabled: Value(enabled),
       ),
       UnlockMethod.totp => SettingsCompanion(totpUnlockEnabled: Value(enabled)),
+      UnlockMethod.keyFile => SettingsCompanion(
+        keyFileUnlockEnabled: Value(enabled),
+      ),
     });
     if (!enabled && row.unlockMethod == method) {
       await update(settings).write(
@@ -8184,6 +8311,48 @@ class AppDatabase extends _$AppDatabase {
         totpUnlockEnabled: const Value(false),
         unlockMethod: row.unlockMethod == UnlockMethod.totp
             ? Value(_nextShownMethod(row, excluding: UnlockMethod.totp))
+            : const Value.absent(),
+      ),
+    );
+  }
+
+  // ── Key file (GitHub #242) ──────────────────────────────────────────────
+
+  /// Whether a key file may be set up: only beside another way in that is
+  /// already ready, so a lost file never locks anyone out of their data.
+  Future<bool> canSetUpKeyFile() async => readyUnlockMethods(
+    await getSettings(),
+  ).any((m) => m != UnlockMethod.keyFile);
+
+  /// Saves [verifier] (`KeyFile.verifier`, with [salt]) as the key file and
+  /// turns key-file unlock on. Refused — false — while no other method is
+  /// ready; see [canSetUpKeyFile].
+  Future<bool> setupKeyFile({
+    required String verifier,
+    required String salt,
+  }) async {
+    if (!await canSetUpKeyFile()) return false;
+    await update(settings).write(
+      SettingsCompanion(
+        keyFileHash: Value(verifier),
+        keyFileSalt: Value(salt),
+        keyFileUnlockEnabled: const Value(true),
+      ),
+    );
+    return true;
+  }
+
+  /// Forgets the key file, and repoints the lock screen if it was showing
+  /// it — the same rule [clearTotp] follows.
+  Future<void> clearKeyFile() async {
+    final row = await getSettings();
+    await update(settings).write(
+      SettingsCompanion(
+        keyFileHash: const Value(null),
+        keyFileSalt: const Value(null),
+        keyFileUnlockEnabled: const Value(false),
+        unlockMethod: row.unlockMethod == UnlockMethod.keyFile
+            ? Value(_nextShownMethod(row, excluding: UnlockMethod.keyFile))
             : const Value.absent(),
       ),
     );
@@ -10184,6 +10353,10 @@ class AppDatabase extends _$AppDatabase {
     'master_phrase_hash',
     'master_phrase_salt',
     'totp_secret',
+    'duress_pin_hash',
+    'duress_pin_salt',
+    'key_file_hash',
+    'key_file_salt',
   ];
 
   static Map<String, dynamic> _withoutDeviceLock(Map<String, dynamic> row) => {
@@ -10222,6 +10395,10 @@ class AppDatabase extends _$AppDatabase {
     // importing a null hash over it.
     final localSettings = await select(settings).getSingleOrNull();
     final localTheme = localSettings?.themeName;
+    // Whether this phone's backups carry receipt photos (GitHub #233) is a
+    // choice about this phone's backups, not part of the ledger.
+    final localBackupIncludesReceipts =
+        localSettings?.backupIncludesReceipts ?? false;
     final localGlassStyle = localSettings?.glassStyle;
     final localPasscodeHash = localSettings?.passcodeHash;
     final localPasscodeSalt = localSettings?.passcodeSalt;
@@ -10251,6 +10428,16 @@ class AppDatabase extends _$AppDatabase {
     final localMasterPhraseUnlockEnabled =
         localSettings?.masterPhraseUnlockEnabled ?? false;
     final localTotpUnlockEnabled = localSettings?.totpUnlockEnabled ?? false;
+    // The duress PIN (GitHub #245) is this phone's too — a restore must
+    // neither drop it nor bring in another phone's.
+    final localDuressPinHash = localSettings?.duressPinHash;
+    final localDuressPinSalt = localSettings?.duressPinSalt;
+    final localDuressAction = localSettings?.duressAction ?? DuressAction.decoy;
+    // So is the key file (GitHub #242).
+    final localKeyFileHash = localSettings?.keyFileHash;
+    final localKeyFileSalt = localSettings?.keyFileSalt;
+    final localKeyFileUnlockEnabled =
+        localSettings?.keyFileUnlockEnabled ?? false;
 
     // Foreign keys stay ON throughout (SQLite ignores the `foreign_keys` pragma
     // inside a transaction anyway). That is deliberate: a backup pointing at a
@@ -10406,6 +10593,13 @@ class AppDatabase extends _$AppDatabase {
             pinUnlockEnabled: Value(localPinUnlockEnabled),
             masterPhraseUnlockEnabled: Value(localMasterPhraseUnlockEnabled),
             totpUnlockEnabled: Value(localTotpUnlockEnabled),
+            duressPinHash: Value(localDuressPinHash),
+            duressPinSalt: Value(localDuressPinSalt),
+            duressAction: Value(localDuressAction),
+            backupIncludesReceipts: Value(localBackupIncludesReceipts),
+            keyFileHash: Value(localKeyFileHash),
+            keyFileSalt: Value(localKeyFileSalt),
+            keyFileUnlockEnabled: Value(localKeyFileUnlockEnabled),
           ),
         );
       }
@@ -10419,6 +10613,91 @@ class AppDatabase extends _$AppDatabase {
     if ((await select(settings).get()).isEmpty) {
       await into(settings).insert(const SettingsCompanion());
     }
+
+    // A backup made with "Include receipt photos" (GitHub #233) brings
+    // them back here — after the ledger, which is what they belong to.
+    final receipts = data[receiptsBackupKey];
+    if (receipts is Map) await restoreReceiptImages(receipts);
+  }
+
+  // ── Receipt photos in backups (GitHub #233) ─────────────────────────────
+
+  /// Where a backup keeps its receipt photos: file name → base64 bytes.
+  /// Only in a backup made with [Settings.backupIncludesReceipts] on; a
+  /// backup without it restores exactly as before.
+  static const receiptsBackupKey = 'receipts';
+
+  /// The last part of a receipt reference — a phone's file path or XPENC
+  /// web's image reference — which is what a backup files the photo under.
+  /// Each one is a microsecond timestamp, so they don't collide.
+  static String receiptFileName(String ref) {
+    final slash = ref.lastIndexOf(RegExp(r'[/\\:]'));
+    return slash == -1 ? ref : ref.substring(slash + 1);
+  }
+
+  /// Every receipt photo the ledger points at and this device still has,
+  /// for a backup: file name → base64.
+  Future<Map<String, String>> receiptImagesForBackup() async {
+    final refs = await _receiptRefs();
+    final out = <String, String>{};
+    for (final ref in refs) {
+      final bytes = await StoredImages.read(ref);
+      if (bytes == null) continue;
+      out[receiptFileName(ref)] = base64Encode(bytes);
+    }
+    return out;
+  }
+
+  /// How many receipt photos the ledger points at, and how many bytes they
+  /// take — what "Include receipt photos" would add to a backup.
+  Future<({int count, int bytes})> receiptImagesSize() async {
+    var count = 0, bytes = 0;
+    for (final ref in await _receiptRefs()) {
+      final data = await StoredImages.read(ref);
+      if (data == null) continue;
+      count++;
+      bytes += data.length;
+    }
+    return (count: count, bytes: bytes);
+  }
+
+  Future<Set<String>> _receiptRefs() async {
+    final rows =
+        await (selectOnly(transactions, distinct: true)
+              ..addColumns([transactions.imagePath])
+              ..where(transactions.imagePath.isNotNull()))
+            .get();
+    return {for (final r in rows) ?r.read(transactions.imagePath)};
+  }
+
+  /// Puts a backup's receipt photos ([receipts], file name → base64) back
+  /// on this device and points each transaction at its photo. One already
+  /// here — restoring onto the same phone — is left alone. Returns how many
+  /// were written. A photo that can't be read is skipped, never fatal: the
+  /// ledger is already in.
+  Future<int> restoreReceiptImages(Map<dynamic, dynamic> receipts) async {
+    var written = 0;
+    for (final ref in await _receiptRefs()) {
+      final name = receiptFileName(ref);
+      final encoded = receipts[name];
+      if (encoded is! String) continue;
+      // (A read, not `existsSync`: on the web that only checks the
+      // reference's shape.)
+      if (await StoredImages.read(ref) != null) continue;
+      try {
+        final stored = await StoredImages.store(
+          'receipts',
+          base64Decode(encoded),
+          extension: StoredImages.extensionOf(name),
+        );
+        await (update(transactions)..where((t) => t.imagePath.equals(ref)))
+            .write(TransactionsCompanion(imagePath: Value(stored)));
+        written++;
+      } catch (_) {
+        // That one photo stays missing; the rest go on.
+      }
+    }
+    return written;
   }
 
   /// Accountant / Tally friendly. Amounts as plain decimal rupees.

@@ -138,17 +138,18 @@ class ShareIntakeService {
   /// needs the file to still exist so it can become the transaction's
   /// receipt (see `AppDatabase.approvePending`).
   Future<ShareIntakeResult> ingestImage(String path) async {
-    final stored = await ReceiptStorage.storeExternalFile(File(path));
     final String text;
     try {
-      text = await ocr.recognizeText(stored);
+      // The full-size original, still in the temp cache: the stored copy is
+      // shrunk for keeping (GitHub #233), and small print reads better here.
+      text = await ocr.recognizeText(path);
     } catch (_) {
       // OCR itself failed (bad image, engine error) — treat it the same as
       // a screenshot that yielded no usable transaction, rather than
       // crashing the whole share flow.
-      await _deleteBestEffort(stored);
       return const ShareIntakeRejected(RejectReason.notATransaction);
     }
+    final stored = await ReceiptStorage.storeExternalFile(File(path));
 
     final msg = RawMessage(
       body: text,

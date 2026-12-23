@@ -541,6 +541,8 @@ void main() {
 
     final toggle = find.byKey(const Key('backup-encrypt'));
     await tester.scrollUntilVisible(toggle, 200);
+    await tester.ensureVisible(toggle);
+    await tester.pump();
     expect(
       tester
           .widget<SwitchListTile>(
@@ -637,6 +639,8 @@ void main() {
     await settle(() => false);
     final toggle = find.byKey(const Key('backup-encrypt'));
     await tester.scrollUntilVisible(toggle, 200);
+    await tester.ensureVisible(toggle);
+    await tester.pump();
     await tester.tap(toggle);
     await settle(
       () => find.byKey(const Key('backup-phrase')).evaluate().isNotEmpty,

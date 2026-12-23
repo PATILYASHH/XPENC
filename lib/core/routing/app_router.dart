@@ -91,7 +91,10 @@ import '../../features/settings/notifications_settings_screen.dart';
 import '../../features/settings/permissions_settings_screen.dart';
 import '../../features/settings/persons_settings_screen.dart';
 import '../../features/settings/quick_actions_settings_screen.dart';
+import '../../features/security/key_file_setup_screen.dart';
+import '../../features/settings/duress_settings_screen.dart';
 import '../../features/settings/security_privacy_settings_screen.dart';
+import '../../features/settings/unlock_method_settings_screen.dart';
 import '../../features/settings/settings_screen.dart';
 import '../../features/settings/widgets_screen.dart';
 import '../../features/shopping/shopping_list_screen.dart';
@@ -314,7 +317,38 @@ final appRouter = GoRouter(
                       builder: (_, state) => SetPasscodeScreen(
                         isRemoving:
                             state.uri.queryParameters['remove'] == 'true',
+                        flow: state.uri.queryParameters['duress'] == 'true'
+                            ? PasscodeFlow.duress
+                            : PasscodeFlow.pin,
+                        thenEnableBiometric:
+                            state.uri.queryParameters['biometric'] == 'true',
                       ),
+                    ),
+                    GoRoute(
+                      path: 'unlock/:method',
+                      parentNavigatorKey: _rootKey,
+                      redirect: (_, state) =>
+                          UnlockMethodSettingsScreen.fromPath(
+                                state.pathParameters['method'],
+                              ) ==
+                              null
+                          ? '/more/settings/security'
+                          : null,
+                      builder: (_, state) => UnlockMethodSettingsScreen(
+                        method: UnlockMethodSettingsScreen.fromPath(
+                          state.pathParameters['method'],
+                        )!,
+                      ),
+                    ),
+                    GoRoute(
+                      path: 'key-file/setup',
+                      parentNavigatorKey: _rootKey,
+                      builder: (_, _) => const KeyFileSetupScreen(),
+                    ),
+                    GoRoute(
+                      path: 'duress',
+                      parentNavigatorKey: _rootKey,
+                      builder: (_, _) => const DuressSettingsScreen(),
                     ),
                     GoRoute(
                       path: 'master-phrase/setup',

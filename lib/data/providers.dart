@@ -36,11 +36,40 @@ import 'multi_budgets_db.dart';
 import 'modes_db.dart';
 import 'tables.dart';
 
-final dbProvider = Provider<AppDatabase>((ref) {
+/// The database every screen reads: the real ledger — or, while a duress
+/// PIN's decoy is open (GitHub #245), the decoy one. Everything built on it
+/// follows along, so the decoy is the whole app, not a screen.
+final dbProvider = Provider<AppDatabase>(
+  (ref) => ref.watch(decoyActiveProvider)
+      ? ref.watch(decoyDbProvider)
+      : ref.watch(realDbProvider),
+);
+
+/// The real ledger, always — whatever [dbProvider] shows. Read it through
+/// [realDb], which also works where a test overrides [dbProvider].
+final realDbProvider = Provider<AppDatabase>((ref) {
   final db = AppDatabase();
   ref.onDispose(db.close);
   return db;
 });
+
+/// The decoy ledger (GitHub #245) — only ever opened by a duress PIN, or by
+/// Settings resetting it.
+final decoyDbProvider = Provider<AppDatabase>((ref) {
+  final db = AppDatabase.decoy();
+  ref.onDispose(db.close);
+  return db;
+});
+
+/// Whether the duress PIN's decoy is what's open (GitHub #245). Only ever
+/// in memory: a restart always comes back to the real lock screen, and
+/// nothing written anywhere says a decoy was ever shown.
+final decoyActiveProvider = StateProvider<bool>((ref) => false);
+
+/// The real ledger — [dbProvider] itself unless the decoy is open.
+AppDatabase realDb(WidgetRef ref) => ref.read(decoyActiveProvider)
+    ? ref.read(realDbProvider)
+    : ref.read(dbProvider);
 
 /// Opens the database once at startup and surfaces the failure loudly.
 ///
@@ -1578,6 +1607,45 @@ final ussdPayEnabledProvider = Provider<bool>((ref) {
   return ref.watch(settingsProvider).valueOrNull?.ussdPayEnabled ?? false;
 });
 
+/// Whether a key file is set up (GitHub #242), on or off.
+final hasKeyFileProvider = Provider<bool>(
+  (ref) => ref.watch(settingsProvider).valueOrNull?.keyFileHash != null,
+);
+
+/// Same as [pinUnlockEnabledProvider], for the key file.
+final keyFileUnlockEnabledProvider = Provider<bool>(
+  (ref) =>
+      ref.watch(settingsProvider).valueOrNull?.keyFileUnlockEnabled ?? false,
+);
+
+/// Whether backups carry the receipt photos (GitHub #233).
+final backupIncludesReceiptsProvider = Provider<bool>(
+  (ref) =>
+      ref.watch(settingsProvider).valueOrNull?.backupIncludesReceipts ?? false,
+);
+
+/// How many receipt photos there are and their total size — what turning
+/// "Include receipt photos" on adds to each backup.
+final receiptImagesSizeProvider =
+    FutureProvider.autoDispose<({int count, int bytes})>((ref) {
+      // Again whenever the ledger changes.
+      ref.watch(allTransactionsProvider);
+      return ref.watch(dbProvider).receiptImagesSize();
+    });
+
+/// Whether a duress PIN is set (GitHub #245). Always false inside the
+/// decoy, whose settings never carry one.
+final hasDuressPinProvider = Provider<bool>(
+  (ref) => ref.watch(settingsProvider).valueOrNull?.duressPinHash != null,
+);
+
+/// What the duress PIN does — see [DuressAction].
+final duressActionProvider = Provider<DuressAction>(
+  (ref) =>
+      ref.watch(settingsProvider).valueOrNull?.duressAction ??
+      DuressAction.decoy,
+);
+
 /// Whether a passcode is set at all — the switch the app-lock gate checks on
 /// every launch and resume.
 final hasPasscodeProvider = Provider<bool>((ref) {
@@ -2728,6 +2796,9 @@ final plainPayeeNamesProvider = Provider<List<String>>((ref) {
 final backupServiceProvider = Provider<BackupService>(
   (ref) => BackupService(
     ref.watch(dbProvider),
+    // The decoy's backups (GitHub #245) touch no file and know no key: they
+    // must never overwrite, delete or open a real one.
+    decoy: ref.watch(decoyActiveProvider),
     // An encrypted backup this phone has no key for (GitHub #41).
     askPassword: askBackupPassword,
   ),

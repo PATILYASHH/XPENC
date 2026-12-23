@@ -14,6 +14,8 @@ bool isUnlockMethodReady(SettingRow settings, UnlockMethod method) =>
         settings.masterPhraseUnlockEnabled && settings.masterPhraseHash != null,
       UnlockMethod.totp =>
         settings.totpUnlockEnabled && settings.totpSecret != null,
+      UnlockMethod.keyFile =>
+        settings.keyFileUnlockEnabled && settings.keyFileHash != null,
     };
 
 /// Every method that's ready right now, in [UnlockMethod.values] order —

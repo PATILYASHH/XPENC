@@ -62,6 +62,11 @@ dependencies:
   # goes through file_picker above. Camera is the one runtime permission this
   # dependency brings along (CAMERA, see AndroidManifest.xml).
   image_picker: ^1.1.2
+  # Shrinks a receipt photo as it's attached (GitHub #233): at most 1600 px
+  # on its long side, JPEG — readable, and a few hundred KB instead of a
+  # phone camera's 5-10 MB, so backups that carry receipts stay small.
+  # Pure Dart; already in the tree through other packages.
+  image: ^4.8.0
   # Opens the developer's GitHub / LinkedIn from the About screen.
   url_launcher: ^6.3.2
   # Builds account/budget statement PDFs, entirely on-device — no network font

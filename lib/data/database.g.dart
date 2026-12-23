@@ -12778,6 +12778,42 @@ class $SettingsTable extends Settings
     ),
     defaultValue: const Constant(false),
   );
+  static const VerificationMeta _keyFileHashMeta = const VerificationMeta(
+    'keyFileHash',
+  );
+  @override
+  late final GeneratedColumn<String> keyFileHash = GeneratedColumn<String>(
+    'key_file_hash',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _keyFileSaltMeta = const VerificationMeta(
+    'keyFileSalt',
+  );
+  @override
+  late final GeneratedColumn<String> keyFileSalt = GeneratedColumn<String>(
+    'key_file_salt',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _keyFileUnlockEnabledMeta =
+      const VerificationMeta('keyFileUnlockEnabled');
+  @override
+  late final GeneratedColumn<bool> keyFileUnlockEnabled = GeneratedColumn<bool>(
+    'key_file_unlock_enabled',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("key_file_unlock_enabled" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
   static const VerificationMeta _failedPasscodeAttemptsMeta =
       const VerificationMeta('failedPasscodeAttempts');
   @override
@@ -12789,6 +12825,38 @@ class $SettingsTable extends Settings
     requiredDuringInsert: false,
     defaultValue: const Constant(0),
   );
+  static const VerificationMeta _duressPinHashMeta = const VerificationMeta(
+    'duressPinHash',
+  );
+  @override
+  late final GeneratedColumn<String> duressPinHash = GeneratedColumn<String>(
+    'duress_pin_hash',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _duressPinSaltMeta = const VerificationMeta(
+    'duressPinSalt',
+  );
+  @override
+  late final GeneratedColumn<String> duressPinSalt = GeneratedColumn<String>(
+    'duress_pin_salt',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<DuressAction, String>
+  duressAction = GeneratedColumn<String>(
+    'duress_action',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('decoy'),
+  ).withConverter<DuressAction>($SettingsTable.$converterduressAction);
   static const VerificationMeta _expenseReminderEnabledMeta =
       const VerificationMeta('expenseReminderEnabled');
   @override
@@ -12907,6 +12975,21 @@ class $SettingsTable extends Settings
       'REFERENCES accounts (id)',
     ),
   );
+  static const VerificationMeta _backupIncludesReceiptsMeta =
+      const VerificationMeta('backupIncludesReceipts');
+  @override
+  late final GeneratedColumn<bool> backupIncludesReceipts =
+      GeneratedColumn<bool>(
+        'backup_includes_receipts',
+        aliasedName,
+        false,
+        type: DriftSqlType.bool,
+        requiredDuringInsert: false,
+        defaultConstraints: GeneratedColumn.constraintIsAlways(
+          'CHECK ("backup_includes_receipts" IN (0, 1))',
+        ),
+        defaultValue: const Constant(false),
+      );
   static const VerificationMeta _autoBackupEnabledMeta = const VerificationMeta(
     'autoBackupEnabled',
   );
@@ -13531,7 +13614,13 @@ class $SettingsTable extends Settings
     pinUnlockEnabled,
     masterPhraseUnlockEnabled,
     totpUnlockEnabled,
+    keyFileHash,
+    keyFileSalt,
+    keyFileUnlockEnabled,
     failedPasscodeAttempts,
+    duressPinHash,
+    duressPinSalt,
+    duressAction,
     expenseReminderEnabled,
     expenseReminderHour,
     expenseReminderMinute,
@@ -13541,6 +13630,7 @@ class $SettingsTable extends Settings
     seenHints,
     calendarHeatmap,
     quickAddAccountId,
+    backupIncludesReceipts,
     autoBackupEnabled,
     autoBackupFrequency,
     autoBackupCustomDays,
@@ -13886,12 +13976,57 @@ class $SettingsTable extends Settings
         ),
       );
     }
+    if (data.containsKey('key_file_hash')) {
+      context.handle(
+        _keyFileHashMeta,
+        keyFileHash.isAcceptableOrUnknown(
+          data['key_file_hash']!,
+          _keyFileHashMeta,
+        ),
+      );
+    }
+    if (data.containsKey('key_file_salt')) {
+      context.handle(
+        _keyFileSaltMeta,
+        keyFileSalt.isAcceptableOrUnknown(
+          data['key_file_salt']!,
+          _keyFileSaltMeta,
+        ),
+      );
+    }
+    if (data.containsKey('key_file_unlock_enabled')) {
+      context.handle(
+        _keyFileUnlockEnabledMeta,
+        keyFileUnlockEnabled.isAcceptableOrUnknown(
+          data['key_file_unlock_enabled']!,
+          _keyFileUnlockEnabledMeta,
+        ),
+      );
+    }
     if (data.containsKey('failed_passcode_attempts')) {
       context.handle(
         _failedPasscodeAttemptsMeta,
         failedPasscodeAttempts.isAcceptableOrUnknown(
           data['failed_passcode_attempts']!,
           _failedPasscodeAttemptsMeta,
+        ),
+      );
+    }
+    if (data.containsKey('duress_pin_hash')) {
+      context.handle(
+        _duressPinHashMeta,
+        duressPinHash.isAcceptableOrUnknown(
+          data['duress_pin_hash']!,
+          _duressPinHashMeta,
+        ),
+      );
+    }
+    if (data.containsKey('duress_pin_salt')) {
+      context.handle(
+        _duressPinSaltMeta,
+        duressPinSalt.isAcceptableOrUnknown(
+          data['duress_pin_salt']!,
+          _duressPinSaltMeta,
         ),
       );
     }
@@ -13961,6 +14096,15 @@ class $SettingsTable extends Settings
         quickAddAccountId.isAcceptableOrUnknown(
           data['quick_add_account_id']!,
           _quickAddAccountIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('backup_includes_receipts')) {
+      context.handle(
+        _backupIncludesReceiptsMeta,
+        backupIncludesReceipts.isAcceptableOrUnknown(
+          data['backup_includes_receipts']!,
+          _backupIncludesReceiptsMeta,
         ),
       );
     }
@@ -14510,10 +14654,36 @@ class $SettingsTable extends Settings
         DriftSqlType.bool,
         data['${effectivePrefix}totp_unlock_enabled'],
       )!,
+      keyFileHash: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}key_file_hash'],
+      ),
+      keyFileSalt: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}key_file_salt'],
+      ),
+      keyFileUnlockEnabled: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}key_file_unlock_enabled'],
+      )!,
       failedPasscodeAttempts: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}failed_passcode_attempts'],
       )!,
+      duressPinHash: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}duress_pin_hash'],
+      ),
+      duressPinSalt: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}duress_pin_salt'],
+      ),
+      duressAction: $SettingsTable.$converterduressAction.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}duress_action'],
+        )!,
+      ),
       expenseReminderEnabled: attachedDatabase.typeMapping.read(
         DriftSqlType.bool,
         data['${effectivePrefix}expense_reminder_enabled'],
@@ -14552,6 +14722,10 @@ class $SettingsTable extends Settings
         DriftSqlType.int,
         data['${effectivePrefix}quick_add_account_id'],
       ),
+      backupIncludesReceipts: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}backup_includes_receipts'],
+      )!,
       autoBackupEnabled: attachedDatabase.typeMapping.read(
         DriftSqlType.bool,
         data['${effectivePrefix}auto_backup_enabled'],
@@ -14779,6 +14953,10 @@ class $SettingsTable extends Settings
   $converterunlockMethod = const EnumNameConverter<UnlockMethod>(
     UnlockMethod.values,
   );
+  static JsonTypeConverter2<DuressAction, String, String>
+  $converterduressAction = const EnumNameConverter<DuressAction>(
+    DuressAction.values,
+  );
   static JsonTypeConverter2<ModesViewMode, String, String>
   $convertermodesViewMode = const EnumNameConverter<ModesViewMode>(
     ModesViewMode.values,
@@ -14989,10 +15167,30 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
   /// Same as [pinUnlockEnabled], for the authenticator app (TOTP).
   final bool totpUnlockEnabled;
 
+  /// The key file (GitHub #242): a versioned, salted, slow hash of the
+  /// file's SHA-256 (`KeyFile.verifier`) — never the file. Null means no
+  /// key file is set up. This phone's lock: never in a backup.
+  final String? keyFileHash;
+  final String? keyFileSalt;
+
+  /// Same as [pinUnlockEnabled], for the key file.
+  final bool keyFileUnlockEnabled;
+
   /// Consecutive wrong-PIN count on the lock screen — persisted, not reset
   /// by an app restart or by time passing (GitHub #74 asks for "no time
   /// decay"). Reset to 0 by a correct PIN or a correct master phrase.
   final int failedPasscodeAttempts;
+
+  /// The duress PIN (GitHub #245), hashed like [passcodeHash] — never the
+  /// digits. Always [passcodeLength] digits long and never equal to the
+  /// real PIN, so the lock screen can't tell the two apart by length. Null
+  /// means no duress PIN. This phone's lock, not the ledger: never in a
+  /// backup, never copied into the decoy ledger.
+  final String? duressPinHash;
+  final String? duressPinSalt;
+
+  /// What the duress PIN does — see [DuressAction].
+  final DuressAction duressAction;
 
   /// A daily nudge — "log today's spending" — distinct from [Reminders],
   /// which are always for one specific planned payment.
@@ -15031,6 +15229,12 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
   /// to the first balance-holding account (by sort order) — see
   /// `AppDatabase.resolveQuickAddAccountId`.
   final int? quickAddAccountId;
+
+  /// Whether backups — "Back up now" and automatic ones — also carry the
+  /// receipt photos (GitHub #233), inside the same JSON file. Off by
+  /// default: photos can make a backup many times bigger. Without them a
+  /// receipt stays on this phone only and doesn't come back on another.
+  final bool backupIncludesReceipts;
 
   /// Whether XPENC creates a backup on its own schedule, with no "Back up
   /// now" tap needed. Off by default.
@@ -15316,7 +15520,13 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
     required this.pinUnlockEnabled,
     required this.masterPhraseUnlockEnabled,
     required this.totpUnlockEnabled,
+    this.keyFileHash,
+    this.keyFileSalt,
+    required this.keyFileUnlockEnabled,
     required this.failedPasscodeAttempts,
+    this.duressPinHash,
+    this.duressPinSalt,
+    required this.duressAction,
     required this.expenseReminderEnabled,
     required this.expenseReminderHour,
     required this.expenseReminderMinute,
@@ -15326,6 +15536,7 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
     required this.seenHints,
     required this.calendarHeatmap,
     this.quickAddAccountId,
+    required this.backupIncludesReceipts,
     required this.autoBackupEnabled,
     required this.autoBackupFrequency,
     required this.autoBackupCustomDays,
@@ -15468,7 +15679,25 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
       masterPhraseUnlockEnabled,
     );
     map['totp_unlock_enabled'] = Variable<bool>(totpUnlockEnabled);
+    if (!nullToAbsent || keyFileHash != null) {
+      map['key_file_hash'] = Variable<String>(keyFileHash);
+    }
+    if (!nullToAbsent || keyFileSalt != null) {
+      map['key_file_salt'] = Variable<String>(keyFileSalt);
+    }
+    map['key_file_unlock_enabled'] = Variable<bool>(keyFileUnlockEnabled);
     map['failed_passcode_attempts'] = Variable<int>(failedPasscodeAttempts);
+    if (!nullToAbsent || duressPinHash != null) {
+      map['duress_pin_hash'] = Variable<String>(duressPinHash);
+    }
+    if (!nullToAbsent || duressPinSalt != null) {
+      map['duress_pin_salt'] = Variable<String>(duressPinSalt);
+    }
+    {
+      map['duress_action'] = Variable<String>(
+        $SettingsTable.$converterduressAction.toSql(duressAction),
+      );
+    }
     map['expense_reminder_enabled'] = Variable<bool>(expenseReminderEnabled);
     map['expense_reminder_hour'] = Variable<int>(expenseReminderHour);
     map['expense_reminder_minute'] = Variable<int>(expenseReminderMinute);
@@ -15488,6 +15717,7 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
     if (!nullToAbsent || quickAddAccountId != null) {
       map['quick_add_account_id'] = Variable<int>(quickAddAccountId);
     }
+    map['backup_includes_receipts'] = Variable<bool>(backupIncludesReceipts);
     map['auto_backup_enabled'] = Variable<bool>(autoBackupEnabled);
     {
       map['auto_backup_frequency'] = Variable<String>(
@@ -15667,7 +15897,21 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
       pinUnlockEnabled: Value(pinUnlockEnabled),
       masterPhraseUnlockEnabled: Value(masterPhraseUnlockEnabled),
       totpUnlockEnabled: Value(totpUnlockEnabled),
+      keyFileHash: keyFileHash == null && nullToAbsent
+          ? const Value.absent()
+          : Value(keyFileHash),
+      keyFileSalt: keyFileSalt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(keyFileSalt),
+      keyFileUnlockEnabled: Value(keyFileUnlockEnabled),
       failedPasscodeAttempts: Value(failedPasscodeAttempts),
+      duressPinHash: duressPinHash == null && nullToAbsent
+          ? const Value.absent()
+          : Value(duressPinHash),
+      duressPinSalt: duressPinSalt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(duressPinSalt),
+      duressAction: Value(duressAction),
       expenseReminderEnabled: Value(expenseReminderEnabled),
       expenseReminderHour: Value(expenseReminderHour),
       expenseReminderMinute: Value(expenseReminderMinute),
@@ -15679,6 +15923,7 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
       quickAddAccountId: quickAddAccountId == null && nullToAbsent
           ? const Value.absent()
           : Value(quickAddAccountId),
+      backupIncludesReceipts: Value(backupIncludesReceipts),
       autoBackupEnabled: Value(autoBackupEnabled),
       autoBackupFrequency: Value(autoBackupFrequency),
       autoBackupCustomDays: Value(autoBackupCustomDays),
@@ -15826,8 +16071,18 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
         json['masterPhraseUnlockEnabled'],
       ),
       totpUnlockEnabled: serializer.fromJson<bool>(json['totpUnlockEnabled']),
+      keyFileHash: serializer.fromJson<String?>(json['keyFileHash']),
+      keyFileSalt: serializer.fromJson<String?>(json['keyFileSalt']),
+      keyFileUnlockEnabled: serializer.fromJson<bool>(
+        json['keyFileUnlockEnabled'],
+      ),
       failedPasscodeAttempts: serializer.fromJson<int>(
         json['failedPasscodeAttempts'],
+      ),
+      duressPinHash: serializer.fromJson<String?>(json['duressPinHash']),
+      duressPinSalt: serializer.fromJson<String?>(json['duressPinSalt']),
+      duressAction: $SettingsTable.$converterduressAction.fromJson(
+        serializer.fromJson<String>(json['duressAction']),
       ),
       expenseReminderEnabled: serializer.fromJson<bool>(
         json['expenseReminderEnabled'],
@@ -15850,6 +16105,9 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
       seenHints: serializer.fromJson<String>(json['seenHints']),
       calendarHeatmap: serializer.fromJson<bool>(json['calendarHeatmap']),
       quickAddAccountId: serializer.fromJson<int?>(json['quickAddAccountId']),
+      backupIncludesReceipts: serializer.fromJson<bool>(
+        json['backupIncludesReceipts'],
+      ),
       autoBackupEnabled: serializer.fromJson<bool>(json['autoBackupEnabled']),
       autoBackupFrequency: $SettingsTable.$converterautoBackupFrequency
           .fromJson(serializer.fromJson<String>(json['autoBackupFrequency'])),
@@ -15997,7 +16255,15 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
         masterPhraseUnlockEnabled,
       ),
       'totpUnlockEnabled': serializer.toJson<bool>(totpUnlockEnabled),
+      'keyFileHash': serializer.toJson<String?>(keyFileHash),
+      'keyFileSalt': serializer.toJson<String?>(keyFileSalt),
+      'keyFileUnlockEnabled': serializer.toJson<bool>(keyFileUnlockEnabled),
       'failedPasscodeAttempts': serializer.toJson<int>(failedPasscodeAttempts),
+      'duressPinHash': serializer.toJson<String?>(duressPinHash),
+      'duressPinSalt': serializer.toJson<String?>(duressPinSalt),
+      'duressAction': serializer.toJson<String>(
+        $SettingsTable.$converterduressAction.toJson(duressAction),
+      ),
       'expenseReminderEnabled': serializer.toJson<bool>(expenseReminderEnabled),
       'expenseReminderHour': serializer.toJson<int>(expenseReminderHour),
       'expenseReminderMinute': serializer.toJson<int>(expenseReminderMinute),
@@ -16013,6 +16279,7 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
       'seenHints': serializer.toJson<String>(seenHints),
       'calendarHeatmap': serializer.toJson<bool>(calendarHeatmap),
       'quickAddAccountId': serializer.toJson<int?>(quickAddAccountId),
+      'backupIncludesReceipts': serializer.toJson<bool>(backupIncludesReceipts),
       'autoBackupEnabled': serializer.toJson<bool>(autoBackupEnabled),
       'autoBackupFrequency': serializer.toJson<String>(
         $SettingsTable.$converterautoBackupFrequency.toJson(
@@ -16133,7 +16400,13 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
     bool? pinUnlockEnabled,
     bool? masterPhraseUnlockEnabled,
     bool? totpUnlockEnabled,
+    Value<String?> keyFileHash = const Value.absent(),
+    Value<String?> keyFileSalt = const Value.absent(),
+    bool? keyFileUnlockEnabled,
     int? failedPasscodeAttempts,
+    Value<String?> duressPinHash = const Value.absent(),
+    Value<String?> duressPinSalt = const Value.absent(),
+    DuressAction? duressAction,
     bool? expenseReminderEnabled,
     int? expenseReminderHour,
     int? expenseReminderMinute,
@@ -16143,6 +16416,7 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
     String? seenHints,
     bool? calendarHeatmap,
     Value<int?> quickAddAccountId = const Value.absent(),
+    bool? backupIncludesReceipts,
     bool? autoBackupEnabled,
     AutoBackupFrequency? autoBackupFrequency,
     int? autoBackupCustomDays,
@@ -16243,8 +16517,18 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
     masterPhraseUnlockEnabled:
         masterPhraseUnlockEnabled ?? this.masterPhraseUnlockEnabled,
     totpUnlockEnabled: totpUnlockEnabled ?? this.totpUnlockEnabled,
+    keyFileHash: keyFileHash.present ? keyFileHash.value : this.keyFileHash,
+    keyFileSalt: keyFileSalt.present ? keyFileSalt.value : this.keyFileSalt,
+    keyFileUnlockEnabled: keyFileUnlockEnabled ?? this.keyFileUnlockEnabled,
     failedPasscodeAttempts:
         failedPasscodeAttempts ?? this.failedPasscodeAttempts,
+    duressPinHash: duressPinHash.present
+        ? duressPinHash.value
+        : this.duressPinHash,
+    duressPinSalt: duressPinSalt.present
+        ? duressPinSalt.value
+        : this.duressPinSalt,
+    duressAction: duressAction ?? this.duressAction,
     expenseReminderEnabled:
         expenseReminderEnabled ?? this.expenseReminderEnabled,
     expenseReminderHour: expenseReminderHour ?? this.expenseReminderHour,
@@ -16259,6 +16543,8 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
     quickAddAccountId: quickAddAccountId.present
         ? quickAddAccountId.value
         : this.quickAddAccountId,
+    backupIncludesReceipts:
+        backupIncludesReceipts ?? this.backupIncludesReceipts,
     autoBackupEnabled: autoBackupEnabled ?? this.autoBackupEnabled,
     autoBackupFrequency: autoBackupFrequency ?? this.autoBackupFrequency,
     autoBackupCustomDays: autoBackupCustomDays ?? this.autoBackupCustomDays,
@@ -16428,9 +16714,27 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
       totpUnlockEnabled: data.totpUnlockEnabled.present
           ? data.totpUnlockEnabled.value
           : this.totpUnlockEnabled,
+      keyFileHash: data.keyFileHash.present
+          ? data.keyFileHash.value
+          : this.keyFileHash,
+      keyFileSalt: data.keyFileSalt.present
+          ? data.keyFileSalt.value
+          : this.keyFileSalt,
+      keyFileUnlockEnabled: data.keyFileUnlockEnabled.present
+          ? data.keyFileUnlockEnabled.value
+          : this.keyFileUnlockEnabled,
       failedPasscodeAttempts: data.failedPasscodeAttempts.present
           ? data.failedPasscodeAttempts.value
           : this.failedPasscodeAttempts,
+      duressPinHash: data.duressPinHash.present
+          ? data.duressPinHash.value
+          : this.duressPinHash,
+      duressPinSalt: data.duressPinSalt.present
+          ? data.duressPinSalt.value
+          : this.duressPinSalt,
+      duressAction: data.duressAction.present
+          ? data.duressAction.value
+          : this.duressAction,
       expenseReminderEnabled: data.expenseReminderEnabled.present
           ? data.expenseReminderEnabled.value
           : this.expenseReminderEnabled,
@@ -16456,6 +16760,9 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
       quickAddAccountId: data.quickAddAccountId.present
           ? data.quickAddAccountId.value
           : this.quickAddAccountId,
+      backupIncludesReceipts: data.backupIncludesReceipts.present
+          ? data.backupIncludesReceipts.value
+          : this.backupIncludesReceipts,
       autoBackupEnabled: data.autoBackupEnabled.present
           ? data.autoBackupEnabled.value
           : this.autoBackupEnabled,
@@ -16644,7 +16951,13 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
           ..write('pinUnlockEnabled: $pinUnlockEnabled, ')
           ..write('masterPhraseUnlockEnabled: $masterPhraseUnlockEnabled, ')
           ..write('totpUnlockEnabled: $totpUnlockEnabled, ')
+          ..write('keyFileHash: $keyFileHash, ')
+          ..write('keyFileSalt: $keyFileSalt, ')
+          ..write('keyFileUnlockEnabled: $keyFileUnlockEnabled, ')
           ..write('failedPasscodeAttempts: $failedPasscodeAttempts, ')
+          ..write('duressPinHash: $duressPinHash, ')
+          ..write('duressPinSalt: $duressPinSalt, ')
+          ..write('duressAction: $duressAction, ')
           ..write('expenseReminderEnabled: $expenseReminderEnabled, ')
           ..write('expenseReminderHour: $expenseReminderHour, ')
           ..write('expenseReminderMinute: $expenseReminderMinute, ')
@@ -16654,6 +16967,7 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
           ..write('seenHints: $seenHints, ')
           ..write('calendarHeatmap: $calendarHeatmap, ')
           ..write('quickAddAccountId: $quickAddAccountId, ')
+          ..write('backupIncludesReceipts: $backupIncludesReceipts, ')
           ..write('autoBackupEnabled: $autoBackupEnabled, ')
           ..write('autoBackupFrequency: $autoBackupFrequency, ')
           ..write('autoBackupCustomDays: $autoBackupCustomDays, ')
@@ -16750,7 +17064,13 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
     pinUnlockEnabled,
     masterPhraseUnlockEnabled,
     totpUnlockEnabled,
+    keyFileHash,
+    keyFileSalt,
+    keyFileUnlockEnabled,
     failedPasscodeAttempts,
+    duressPinHash,
+    duressPinSalt,
+    duressAction,
     expenseReminderEnabled,
     expenseReminderHour,
     expenseReminderMinute,
@@ -16760,6 +17080,7 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
     seenHints,
     calendarHeatmap,
     quickAddAccountId,
+    backupIncludesReceipts,
     autoBackupEnabled,
     autoBackupFrequency,
     autoBackupCustomDays,
@@ -16854,7 +17175,13 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
           other.pinUnlockEnabled == this.pinUnlockEnabled &&
           other.masterPhraseUnlockEnabled == this.masterPhraseUnlockEnabled &&
           other.totpUnlockEnabled == this.totpUnlockEnabled &&
+          other.keyFileHash == this.keyFileHash &&
+          other.keyFileSalt == this.keyFileSalt &&
+          other.keyFileUnlockEnabled == this.keyFileUnlockEnabled &&
           other.failedPasscodeAttempts == this.failedPasscodeAttempts &&
+          other.duressPinHash == this.duressPinHash &&
+          other.duressPinSalt == this.duressPinSalt &&
+          other.duressAction == this.duressAction &&
           other.expenseReminderEnabled == this.expenseReminderEnabled &&
           other.expenseReminderHour == this.expenseReminderHour &&
           other.expenseReminderMinute == this.expenseReminderMinute &&
@@ -16865,6 +17192,7 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
           other.seenHints == this.seenHints &&
           other.calendarHeatmap == this.calendarHeatmap &&
           other.quickAddAccountId == this.quickAddAccountId &&
+          other.backupIncludesReceipts == this.backupIncludesReceipts &&
           other.autoBackupEnabled == this.autoBackupEnabled &&
           other.autoBackupFrequency == this.autoBackupFrequency &&
           other.autoBackupCustomDays == this.autoBackupCustomDays &&
@@ -16957,7 +17285,13 @@ class SettingsCompanion extends UpdateCompanion<SettingRow> {
   final Value<bool> pinUnlockEnabled;
   final Value<bool> masterPhraseUnlockEnabled;
   final Value<bool> totpUnlockEnabled;
+  final Value<String?> keyFileHash;
+  final Value<String?> keyFileSalt;
+  final Value<bool> keyFileUnlockEnabled;
   final Value<int> failedPasscodeAttempts;
+  final Value<String?> duressPinHash;
+  final Value<String?> duressPinSalt;
+  final Value<DuressAction> duressAction;
   final Value<bool> expenseReminderEnabled;
   final Value<int> expenseReminderHour;
   final Value<int> expenseReminderMinute;
@@ -16967,6 +17301,7 @@ class SettingsCompanion extends UpdateCompanion<SettingRow> {
   final Value<String> seenHints;
   final Value<bool> calendarHeatmap;
   final Value<int?> quickAddAccountId;
+  final Value<bool> backupIncludesReceipts;
   final Value<bool> autoBackupEnabled;
   final Value<AutoBackupFrequency> autoBackupFrequency;
   final Value<int> autoBackupCustomDays;
@@ -17056,7 +17391,13 @@ class SettingsCompanion extends UpdateCompanion<SettingRow> {
     this.pinUnlockEnabled = const Value.absent(),
     this.masterPhraseUnlockEnabled = const Value.absent(),
     this.totpUnlockEnabled = const Value.absent(),
+    this.keyFileHash = const Value.absent(),
+    this.keyFileSalt = const Value.absent(),
+    this.keyFileUnlockEnabled = const Value.absent(),
     this.failedPasscodeAttempts = const Value.absent(),
+    this.duressPinHash = const Value.absent(),
+    this.duressPinSalt = const Value.absent(),
+    this.duressAction = const Value.absent(),
     this.expenseReminderEnabled = const Value.absent(),
     this.expenseReminderHour = const Value.absent(),
     this.expenseReminderMinute = const Value.absent(),
@@ -17066,6 +17407,7 @@ class SettingsCompanion extends UpdateCompanion<SettingRow> {
     this.seenHints = const Value.absent(),
     this.calendarHeatmap = const Value.absent(),
     this.quickAddAccountId = const Value.absent(),
+    this.backupIncludesReceipts = const Value.absent(),
     this.autoBackupEnabled = const Value.absent(),
     this.autoBackupFrequency = const Value.absent(),
     this.autoBackupCustomDays = const Value.absent(),
@@ -17156,7 +17498,13 @@ class SettingsCompanion extends UpdateCompanion<SettingRow> {
     this.pinUnlockEnabled = const Value.absent(),
     this.masterPhraseUnlockEnabled = const Value.absent(),
     this.totpUnlockEnabled = const Value.absent(),
+    this.keyFileHash = const Value.absent(),
+    this.keyFileSalt = const Value.absent(),
+    this.keyFileUnlockEnabled = const Value.absent(),
     this.failedPasscodeAttempts = const Value.absent(),
+    this.duressPinHash = const Value.absent(),
+    this.duressPinSalt = const Value.absent(),
+    this.duressAction = const Value.absent(),
     this.expenseReminderEnabled = const Value.absent(),
     this.expenseReminderHour = const Value.absent(),
     this.expenseReminderMinute = const Value.absent(),
@@ -17166,6 +17514,7 @@ class SettingsCompanion extends UpdateCompanion<SettingRow> {
     this.seenHints = const Value.absent(),
     this.calendarHeatmap = const Value.absent(),
     this.quickAddAccountId = const Value.absent(),
+    this.backupIncludesReceipts = const Value.absent(),
     this.autoBackupEnabled = const Value.absent(),
     this.autoBackupFrequency = const Value.absent(),
     this.autoBackupCustomDays = const Value.absent(),
@@ -17256,7 +17605,13 @@ class SettingsCompanion extends UpdateCompanion<SettingRow> {
     Expression<bool>? pinUnlockEnabled,
     Expression<bool>? masterPhraseUnlockEnabled,
     Expression<bool>? totpUnlockEnabled,
+    Expression<String>? keyFileHash,
+    Expression<String>? keyFileSalt,
+    Expression<bool>? keyFileUnlockEnabled,
     Expression<int>? failedPasscodeAttempts,
+    Expression<String>? duressPinHash,
+    Expression<String>? duressPinSalt,
+    Expression<String>? duressAction,
     Expression<bool>? expenseReminderEnabled,
     Expression<int>? expenseReminderHour,
     Expression<int>? expenseReminderMinute,
@@ -17266,6 +17621,7 @@ class SettingsCompanion extends UpdateCompanion<SettingRow> {
     Expression<String>? seenHints,
     Expression<bool>? calendarHeatmap,
     Expression<int>? quickAddAccountId,
+    Expression<bool>? backupIncludesReceipts,
     Expression<bool>? autoBackupEnabled,
     Expression<String>? autoBackupFrequency,
     Expression<int>? autoBackupCustomDays,
@@ -17363,8 +17719,15 @@ class SettingsCompanion extends UpdateCompanion<SettingRow> {
       if (masterPhraseUnlockEnabled != null)
         'master_phrase_unlock_enabled': masterPhraseUnlockEnabled,
       if (totpUnlockEnabled != null) 'totp_unlock_enabled': totpUnlockEnabled,
+      if (keyFileHash != null) 'key_file_hash': keyFileHash,
+      if (keyFileSalt != null) 'key_file_salt': keyFileSalt,
+      if (keyFileUnlockEnabled != null)
+        'key_file_unlock_enabled': keyFileUnlockEnabled,
       if (failedPasscodeAttempts != null)
         'failed_passcode_attempts': failedPasscodeAttempts,
+      if (duressPinHash != null) 'duress_pin_hash': duressPinHash,
+      if (duressPinSalt != null) 'duress_pin_salt': duressPinSalt,
+      if (duressAction != null) 'duress_action': duressAction,
       if (expenseReminderEnabled != null)
         'expense_reminder_enabled': expenseReminderEnabled,
       if (expenseReminderHour != null)
@@ -17379,6 +17742,8 @@ class SettingsCompanion extends UpdateCompanion<SettingRow> {
       if (seenHints != null) 'seen_hints': seenHints,
       if (calendarHeatmap != null) 'calendar_heatmap': calendarHeatmap,
       if (quickAddAccountId != null) 'quick_add_account_id': quickAddAccountId,
+      if (backupIncludesReceipts != null)
+        'backup_includes_receipts': backupIncludesReceipts,
       if (autoBackupEnabled != null) 'auto_backup_enabled': autoBackupEnabled,
       if (autoBackupFrequency != null)
         'auto_backup_frequency': autoBackupFrequency,
@@ -17488,7 +17853,13 @@ class SettingsCompanion extends UpdateCompanion<SettingRow> {
     Value<bool>? pinUnlockEnabled,
     Value<bool>? masterPhraseUnlockEnabled,
     Value<bool>? totpUnlockEnabled,
+    Value<String?>? keyFileHash,
+    Value<String?>? keyFileSalt,
+    Value<bool>? keyFileUnlockEnabled,
     Value<int>? failedPasscodeAttempts,
+    Value<String?>? duressPinHash,
+    Value<String?>? duressPinSalt,
+    Value<DuressAction>? duressAction,
     Value<bool>? expenseReminderEnabled,
     Value<int>? expenseReminderHour,
     Value<int>? expenseReminderMinute,
@@ -17498,6 +17869,7 @@ class SettingsCompanion extends UpdateCompanion<SettingRow> {
     Value<String>? seenHints,
     Value<bool>? calendarHeatmap,
     Value<int?>? quickAddAccountId,
+    Value<bool>? backupIncludesReceipts,
     Value<bool>? autoBackupEnabled,
     Value<AutoBackupFrequency>? autoBackupFrequency,
     Value<int>? autoBackupCustomDays,
@@ -17592,8 +17964,14 @@ class SettingsCompanion extends UpdateCompanion<SettingRow> {
       masterPhraseUnlockEnabled:
           masterPhraseUnlockEnabled ?? this.masterPhraseUnlockEnabled,
       totpUnlockEnabled: totpUnlockEnabled ?? this.totpUnlockEnabled,
+      keyFileHash: keyFileHash ?? this.keyFileHash,
+      keyFileSalt: keyFileSalt ?? this.keyFileSalt,
+      keyFileUnlockEnabled: keyFileUnlockEnabled ?? this.keyFileUnlockEnabled,
       failedPasscodeAttempts:
           failedPasscodeAttempts ?? this.failedPasscodeAttempts,
+      duressPinHash: duressPinHash ?? this.duressPinHash,
+      duressPinSalt: duressPinSalt ?? this.duressPinSalt,
+      duressAction: duressAction ?? this.duressAction,
       expenseReminderEnabled:
           expenseReminderEnabled ?? this.expenseReminderEnabled,
       expenseReminderHour: expenseReminderHour ?? this.expenseReminderHour,
@@ -17607,6 +17985,8 @@ class SettingsCompanion extends UpdateCompanion<SettingRow> {
       seenHints: seenHints ?? this.seenHints,
       calendarHeatmap: calendarHeatmap ?? this.calendarHeatmap,
       quickAddAccountId: quickAddAccountId ?? this.quickAddAccountId,
+      backupIncludesReceipts:
+          backupIncludesReceipts ?? this.backupIncludesReceipts,
       autoBackupEnabled: autoBackupEnabled ?? this.autoBackupEnabled,
       autoBackupFrequency: autoBackupFrequency ?? this.autoBackupFrequency,
       autoBackupCustomDays: autoBackupCustomDays ?? this.autoBackupCustomDays,
@@ -17811,9 +18191,31 @@ class SettingsCompanion extends UpdateCompanion<SettingRow> {
     if (totpUnlockEnabled.present) {
       map['totp_unlock_enabled'] = Variable<bool>(totpUnlockEnabled.value);
     }
+    if (keyFileHash.present) {
+      map['key_file_hash'] = Variable<String>(keyFileHash.value);
+    }
+    if (keyFileSalt.present) {
+      map['key_file_salt'] = Variable<String>(keyFileSalt.value);
+    }
+    if (keyFileUnlockEnabled.present) {
+      map['key_file_unlock_enabled'] = Variable<bool>(
+        keyFileUnlockEnabled.value,
+      );
+    }
     if (failedPasscodeAttempts.present) {
       map['failed_passcode_attempts'] = Variable<int>(
         failedPasscodeAttempts.value,
+      );
+    }
+    if (duressPinHash.present) {
+      map['duress_pin_hash'] = Variable<String>(duressPinHash.value);
+    }
+    if (duressPinSalt.present) {
+      map['duress_pin_salt'] = Variable<String>(duressPinSalt.value);
+    }
+    if (duressAction.present) {
+      map['duress_action'] = Variable<String>(
+        $SettingsTable.$converterduressAction.toSql(duressAction.value),
       );
     }
     if (expenseReminderEnabled.present) {
@@ -17852,6 +18254,11 @@ class SettingsCompanion extends UpdateCompanion<SettingRow> {
     }
     if (quickAddAccountId.present) {
       map['quick_add_account_id'] = Variable<int>(quickAddAccountId.value);
+    }
+    if (backupIncludesReceipts.present) {
+      map['backup_includes_receipts'] = Variable<bool>(
+        backupIncludesReceipts.value,
+      );
     }
     if (autoBackupEnabled.present) {
       map['auto_backup_enabled'] = Variable<bool>(autoBackupEnabled.value);
@@ -18079,7 +18486,13 @@ class SettingsCompanion extends UpdateCompanion<SettingRow> {
           ..write('pinUnlockEnabled: $pinUnlockEnabled, ')
           ..write('masterPhraseUnlockEnabled: $masterPhraseUnlockEnabled, ')
           ..write('totpUnlockEnabled: $totpUnlockEnabled, ')
+          ..write('keyFileHash: $keyFileHash, ')
+          ..write('keyFileSalt: $keyFileSalt, ')
+          ..write('keyFileUnlockEnabled: $keyFileUnlockEnabled, ')
           ..write('failedPasscodeAttempts: $failedPasscodeAttempts, ')
+          ..write('duressPinHash: $duressPinHash, ')
+          ..write('duressPinSalt: $duressPinSalt, ')
+          ..write('duressAction: $duressAction, ')
           ..write('expenseReminderEnabled: $expenseReminderEnabled, ')
           ..write('expenseReminderHour: $expenseReminderHour, ')
           ..write('expenseReminderMinute: $expenseReminderMinute, ')
@@ -18089,6 +18502,7 @@ class SettingsCompanion extends UpdateCompanion<SettingRow> {
           ..write('seenHints: $seenHints, ')
           ..write('calendarHeatmap: $calendarHeatmap, ')
           ..write('quickAddAccountId: $quickAddAccountId, ')
+          ..write('backupIncludesReceipts: $backupIncludesReceipts, ')
           ..write('autoBackupEnabled: $autoBackupEnabled, ')
           ..write('autoBackupFrequency: $autoBackupFrequency, ')
           ..write('autoBackupCustomDays: $autoBackupCustomDays, ')
@@ -47497,7 +47911,13 @@ typedef $$SettingsTableCreateCompanionBuilder =
       Value<bool> pinUnlockEnabled,
       Value<bool> masterPhraseUnlockEnabled,
       Value<bool> totpUnlockEnabled,
+      Value<String?> keyFileHash,
+      Value<String?> keyFileSalt,
+      Value<bool> keyFileUnlockEnabled,
       Value<int> failedPasscodeAttempts,
+      Value<String?> duressPinHash,
+      Value<String?> duressPinSalt,
+      Value<DuressAction> duressAction,
       Value<bool> expenseReminderEnabled,
       Value<int> expenseReminderHour,
       Value<int> expenseReminderMinute,
@@ -47507,6 +47927,7 @@ typedef $$SettingsTableCreateCompanionBuilder =
       Value<String> seenHints,
       Value<bool> calendarHeatmap,
       Value<int?> quickAddAccountId,
+      Value<bool> backupIncludesReceipts,
       Value<bool> autoBackupEnabled,
       Value<AutoBackupFrequency> autoBackupFrequency,
       Value<int> autoBackupCustomDays,
@@ -47598,7 +48019,13 @@ typedef $$SettingsTableUpdateCompanionBuilder =
       Value<bool> pinUnlockEnabled,
       Value<bool> masterPhraseUnlockEnabled,
       Value<bool> totpUnlockEnabled,
+      Value<String?> keyFileHash,
+      Value<String?> keyFileSalt,
+      Value<bool> keyFileUnlockEnabled,
       Value<int> failedPasscodeAttempts,
+      Value<String?> duressPinHash,
+      Value<String?> duressPinSalt,
+      Value<DuressAction> duressAction,
       Value<bool> expenseReminderEnabled,
       Value<int> expenseReminderHour,
       Value<int> expenseReminderMinute,
@@ -47608,6 +48035,7 @@ typedef $$SettingsTableUpdateCompanionBuilder =
       Value<String> seenHints,
       Value<bool> calendarHeatmap,
       Value<int?> quickAddAccountId,
+      Value<bool> backupIncludesReceipts,
       Value<bool> autoBackupEnabled,
       Value<AutoBackupFrequency> autoBackupFrequency,
       Value<int> autoBackupCustomDays,
@@ -47900,9 +48328,40 @@ class $$SettingsTableFilterComposer
     builder: (column) => ColumnFilters(column),
   );
 
+  ColumnFilters<String> get keyFileHash => $composableBuilder(
+    column: $table.keyFileHash,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get keyFileSalt => $composableBuilder(
+    column: $table.keyFileSalt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get keyFileUnlockEnabled => $composableBuilder(
+    column: $table.keyFileUnlockEnabled,
+    builder: (column) => ColumnFilters(column),
+  );
+
   ColumnFilters<int> get failedPasscodeAttempts => $composableBuilder(
     column: $table.failedPasscodeAttempts,
     builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get duressPinHash => $composableBuilder(
+    column: $table.duressPinHash,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get duressPinSalt => $composableBuilder(
+    column: $table.duressPinSalt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<DuressAction, DuressAction, String>
+  get duressAction => $composableBuilder(
+    column: $table.duressAction,
+    builder: (column) => ColumnWithTypeConverterFilters(column),
   );
 
   ColumnFilters<bool> get expenseReminderEnabled => $composableBuilder(
@@ -47943,6 +48402,11 @@ class $$SettingsTableFilterComposer
 
   ColumnFilters<bool> get calendarHeatmap => $composableBuilder(
     column: $table.calendarHeatmap,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get backupIncludesReceipts => $composableBuilder(
+    column: $table.backupIncludesReceipts,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -48437,8 +48901,38 @@ class $$SettingsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get keyFileHash => $composableBuilder(
+    column: $table.keyFileHash,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get keyFileSalt => $composableBuilder(
+    column: $table.keyFileSalt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get keyFileUnlockEnabled => $composableBuilder(
+    column: $table.keyFileUnlockEnabled,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<int> get failedPasscodeAttempts => $composableBuilder(
     column: $table.failedPasscodeAttempts,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get duressPinHash => $composableBuilder(
+    column: $table.duressPinHash,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get duressPinSalt => $composableBuilder(
+    column: $table.duressPinSalt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get duressAction => $composableBuilder(
+    column: $table.duressAction,
     builder: (column) => ColumnOrderings(column),
   );
 
@@ -48479,6 +48973,11 @@ class $$SettingsTableOrderingComposer
 
   ColumnOrderings<bool> get calendarHeatmap => $composableBuilder(
     column: $table.calendarHeatmap,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get backupIncludesReceipts => $composableBuilder(
+    column: $table.backupIncludesReceipts,
     builder: (column) => ColumnOrderings(column),
   );
 
@@ -48939,10 +49438,41 @@ class $$SettingsTableAnnotationComposer
     builder: (column) => column,
   );
 
+  GeneratedColumn<String> get keyFileHash => $composableBuilder(
+    column: $table.keyFileHash,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get keyFileSalt => $composableBuilder(
+    column: $table.keyFileSalt,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get keyFileUnlockEnabled => $composableBuilder(
+    column: $table.keyFileUnlockEnabled,
+    builder: (column) => column,
+  );
+
   GeneratedColumn<int> get failedPasscodeAttempts => $composableBuilder(
     column: $table.failedPasscodeAttempts,
     builder: (column) => column,
   );
+
+  GeneratedColumn<String> get duressPinHash => $composableBuilder(
+    column: $table.duressPinHash,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get duressPinSalt => $composableBuilder(
+    column: $table.duressPinSalt,
+    builder: (column) => column,
+  );
+
+  GeneratedColumnWithTypeConverter<DuressAction, String> get duressAction =>
+      $composableBuilder(
+        column: $table.duressAction,
+        builder: (column) => column,
+      );
 
   GeneratedColumn<bool> get expenseReminderEnabled => $composableBuilder(
     column: $table.expenseReminderEnabled,
@@ -48980,6 +49510,11 @@ class $$SettingsTableAnnotationComposer
 
   GeneratedColumn<bool> get calendarHeatmap => $composableBuilder(
     column: $table.calendarHeatmap,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get backupIncludesReceipts => $composableBuilder(
+    column: $table.backupIncludesReceipts,
     builder: (column) => column,
   );
 
@@ -49315,7 +49850,13 @@ class $$SettingsTableTableManager
                 Value<bool> pinUnlockEnabled = const Value.absent(),
                 Value<bool> masterPhraseUnlockEnabled = const Value.absent(),
                 Value<bool> totpUnlockEnabled = const Value.absent(),
+                Value<String?> keyFileHash = const Value.absent(),
+                Value<String?> keyFileSalt = const Value.absent(),
+                Value<bool> keyFileUnlockEnabled = const Value.absent(),
                 Value<int> failedPasscodeAttempts = const Value.absent(),
+                Value<String?> duressPinHash = const Value.absent(),
+                Value<String?> duressPinSalt = const Value.absent(),
+                Value<DuressAction> duressAction = const Value.absent(),
                 Value<bool> expenseReminderEnabled = const Value.absent(),
                 Value<int> expenseReminderHour = const Value.absent(),
                 Value<int> expenseReminderMinute = const Value.absent(),
@@ -49325,6 +49866,7 @@ class $$SettingsTableTableManager
                 Value<String> seenHints = const Value.absent(),
                 Value<bool> calendarHeatmap = const Value.absent(),
                 Value<int?> quickAddAccountId = const Value.absent(),
+                Value<bool> backupIncludesReceipts = const Value.absent(),
                 Value<bool> autoBackupEnabled = const Value.absent(),
                 Value<AutoBackupFrequency> autoBackupFrequency =
                     const Value.absent(),
@@ -49417,7 +49959,13 @@ class $$SettingsTableTableManager
                 pinUnlockEnabled: pinUnlockEnabled,
                 masterPhraseUnlockEnabled: masterPhraseUnlockEnabled,
                 totpUnlockEnabled: totpUnlockEnabled,
+                keyFileHash: keyFileHash,
+                keyFileSalt: keyFileSalt,
+                keyFileUnlockEnabled: keyFileUnlockEnabled,
                 failedPasscodeAttempts: failedPasscodeAttempts,
+                duressPinHash: duressPinHash,
+                duressPinSalt: duressPinSalt,
+                duressAction: duressAction,
                 expenseReminderEnabled: expenseReminderEnabled,
                 expenseReminderHour: expenseReminderHour,
                 expenseReminderMinute: expenseReminderMinute,
@@ -49427,6 +49975,7 @@ class $$SettingsTableTableManager
                 seenHints: seenHints,
                 calendarHeatmap: calendarHeatmap,
                 quickAddAccountId: quickAddAccountId,
+                backupIncludesReceipts: backupIncludesReceipts,
                 autoBackupEnabled: autoBackupEnabled,
                 autoBackupFrequency: autoBackupFrequency,
                 autoBackupCustomDays: autoBackupCustomDays,
@@ -49519,7 +50068,13 @@ class $$SettingsTableTableManager
                 Value<bool> pinUnlockEnabled = const Value.absent(),
                 Value<bool> masterPhraseUnlockEnabled = const Value.absent(),
                 Value<bool> totpUnlockEnabled = const Value.absent(),
+                Value<String?> keyFileHash = const Value.absent(),
+                Value<String?> keyFileSalt = const Value.absent(),
+                Value<bool> keyFileUnlockEnabled = const Value.absent(),
                 Value<int> failedPasscodeAttempts = const Value.absent(),
+                Value<String?> duressPinHash = const Value.absent(),
+                Value<String?> duressPinSalt = const Value.absent(),
+                Value<DuressAction> duressAction = const Value.absent(),
                 Value<bool> expenseReminderEnabled = const Value.absent(),
                 Value<int> expenseReminderHour = const Value.absent(),
                 Value<int> expenseReminderMinute = const Value.absent(),
@@ -49529,6 +50084,7 @@ class $$SettingsTableTableManager
                 Value<String> seenHints = const Value.absent(),
                 Value<bool> calendarHeatmap = const Value.absent(),
                 Value<int?> quickAddAccountId = const Value.absent(),
+                Value<bool> backupIncludesReceipts = const Value.absent(),
                 Value<bool> autoBackupEnabled = const Value.absent(),
                 Value<AutoBackupFrequency> autoBackupFrequency =
                     const Value.absent(),
@@ -49621,7 +50177,13 @@ class $$SettingsTableTableManager
                 pinUnlockEnabled: pinUnlockEnabled,
                 masterPhraseUnlockEnabled: masterPhraseUnlockEnabled,
                 totpUnlockEnabled: totpUnlockEnabled,
+                keyFileHash: keyFileHash,
+                keyFileSalt: keyFileSalt,
+                keyFileUnlockEnabled: keyFileUnlockEnabled,
                 failedPasscodeAttempts: failedPasscodeAttempts,
+                duressPinHash: duressPinHash,
+                duressPinSalt: duressPinSalt,
+                duressAction: duressAction,
                 expenseReminderEnabled: expenseReminderEnabled,
                 expenseReminderHour: expenseReminderHour,
                 expenseReminderMinute: expenseReminderMinute,
@@ -49631,6 +50193,7 @@ class $$SettingsTableTableManager
                 seenHints: seenHints,
                 calendarHeatmap: calendarHeatmap,
                 quickAddAccountId: quickAddAccountId,
+                backupIncludesReceipts: backupIncludesReceipts,
                 autoBackupEnabled: autoBackupEnabled,
                 autoBackupFrequency: autoBackupFrequency,
                 autoBackupCustomDays: autoBackupCustomDays,

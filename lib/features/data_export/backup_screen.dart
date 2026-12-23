@@ -604,6 +604,31 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
               ),
             ),
           ),
+          // Receipt photos in backups (GitHub #233).
+          const SizedBox(height: 12),
+          AppCard(
+            child: AppSwitchListTile(
+              key: const Key('backup-receipts'),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 16,
+                vertical: 4,
+              ),
+              secondary: const AppIcon(Icons.receipt_long_outlined),
+              title: const Tr('Include receipt photos'),
+              subtitle: Text(
+                _receiptsSummary(
+                  ref.watch(receiptImagesSizeProvider).valueOrNull,
+                  on: ref.watch(backupIncludesReceiptsProvider),
+                ),
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: cs.onSurfaceVariant,
+                ),
+              ),
+              value: ref.watch(backupIncludesReceiptsProvider),
+              onChanged: (v) =>
+                  ref.read(dbProvider).setBackupIncludesReceipts(v),
+            ),
+          ),
           if (!web) ...[
             const SizedBox(height: 24),
             Tr(
@@ -817,6 +842,24 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
       ),
     );
   }
+
+  /// "Include receipt photos"' subtitle: what it means, and what it costs.
+  String _receiptsSummary(({int count, int bytes})? size, {required bool on}) {
+    final what = size == null || size.count == 0
+        ? ''
+        : ' ${tr('{0} photos, {1}.', [size.count, _megabytes(size.bytes)])}';
+    return on
+        ? tr('On — backups carry your receipt photos and bring them back on '
+                  'restore. They make backups bigger.') +
+              what
+        : tr('Off — receipt photos stay on this device only and are not '
+                  'restored on a new phone.') +
+              what;
+  }
+
+  static String _megabytes(int bytes) => bytes < 1024 * 1024
+      ? '${(bytes / 1024).ceil()} KB'
+      : '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
 
   String _autoBackupSummary(AutoBackupSettings s) {
     if (!s.enabled) return tr('Off');

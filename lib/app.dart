@@ -130,7 +130,7 @@ class _XpencAppState extends ConsumerState<XpencApp>
     if (!mounted) return;
     // After the inbox: a backup taken in may have brought shared entries
     // the merge should see. Quiet when there's no Connector.
-    if (PlatformFeatures.connectorFriendsApp) {
+    if (PlatformFeatures.connectorFriendsApp && !ref.read(decoyActiveProvider)) {
       ref
           .read(sharedEntriesProvider.notifier)
           .onResume()
@@ -212,7 +212,9 @@ class _XpencAppState extends ConsumerState<XpencApp>
     // date, not whatever was true at cold start (GitHub #91).
     await notifications.syncCreditCardReminders();
     if (posted > 0) await notifications.notifyAutoPosted(posted);
-    // After the rules moved on, so PLANR sees each bill's next date.
+    // After the rules moved on, so PLANR sees each bill's next date. The
+    // duress decoy's made-up bills (GitHub #245) never reach PLANR.
+    if (ref.read(decoyActiveProvider)) return;
     await publishDues(ref.read(dbProvider));
   }
 
@@ -249,7 +251,9 @@ class _XpencAppState extends ConsumerState<XpencApp>
       });
       // Entries friends shared (and answers to this phone's), through
       // Connector — read again, and Connector asked for a fresh round.
-      if (PlatformFeatures.connectorFriendsApp) {
+      // Never into the duress decoy (GitHub #245).
+      if (PlatformFeatures.connectorFriendsApp &&
+          !ref.read(decoyActiveProvider)) {
         ref
             .read(sharedEntriesProvider.notifier)
             .onResume()
@@ -262,7 +266,9 @@ class _XpencAppState extends ConsumerState<XpencApp>
     }
     // A reminder added a moment ago reaches PLANR when the user switches over.
     if (state == AppLifecycleState.paused) {
-      publishDues(ref.read(dbProvider)).ignore();
+      if (!ref.read(decoyActiveProvider)) {
+        publishDues(ref.read(dbProvider)).ignore();
+      }
     }
     // `_passcodeKnown` guards a launch race: if the very first backgrounding
     // somehow lands before the initial settings read, there is nothing yet
@@ -310,6 +316,9 @@ class _XpencAppState extends ConsumerState<XpencApp>
   /// `ConnectorInboxRunner`). Android only; quiet when there's nothing.
   Future<void> _checkConnectorInbox() async {
     if (!PlatformFeatures.connectorHandoff) return;
+    // Another device's real backup must never land in the duress decoy
+    // (GitHub #245) — nor be asked about there.
+    if (ref.read(decoyActiveProvider)) return;
     try {
       final settings = await ref.read(dbProvider).getSettings();
       if (!settings.onboarded) return;
@@ -348,7 +357,9 @@ class _XpencAppState extends ConsumerState<XpencApp>
     setState(() => _locked = false);
     final waiting = _askWhenUnlocked;
     _askWhenUnlocked = null;
-    if (waiting != null) _answerInbox(waiting);
+    if (waiting != null && !ref.read(decoyActiveProvider)) {
+      _answerInbox(waiting);
+    }
   }
 
   /// One-time move of pre-existing backups into the new durable folder, then
@@ -375,6 +386,8 @@ class _XpencAppState extends ConsumerState<XpencApp>
   }
 
   Future<void> _scanMessages() async {
+    // The real bank messages never go into the duress decoy (GitHub #245).
+    if (ref.read(decoyActiveProvider)) return;
     final result = await ref.read(captureServiceProvider).scan();
     if (!result.didRun) return;
 

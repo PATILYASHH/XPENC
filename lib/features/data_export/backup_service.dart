@@ -92,16 +92,24 @@ class BackupService {
     AppFolderBackups? appFolder,
     BackupKeys? keys,
     BackupPasswordPrompt? askPassword,
-  }) : _browser = appFolder == null && PlatformFeatures.isWeb,
+    bool decoy = false,
+  }) : _decoy = decoy,
+       _browser = appFolder == null && PlatformFeatures.isWeb,
        _appFolder =
            appFolder ??
            (PlatformFeatures.durableBackupFolder || PlatformFeatures.isWeb
                ? null
                : AppFolderBackups()),
-       _keys = keys ?? BackupKeys.device,
+       _keys = keys ?? (decoy ? BackupKeys.inMemory() : BackupKeys.device),
        _askPassword = askPassword;
 
   final AppDatabase _db;
+
+  /// Working on the duress PIN's decoy ledger (GitHub #245): a backup is
+  /// recorded but no file is written, and no file is ever read, listed or
+  /// deleted — the backup folder holds the *real* backups, which the decoy
+  /// must neither overwrite (they share names by date) nor let anyone open.
+  final bool _decoy;
 
   /// Encrypted backups (GitHub #41): this phone's key, if encryption is on,
   /// and the keys of encrypted backups it has opened before.
@@ -228,7 +236,7 @@ class BackupService {
   /// Cheap and idempotent (see `_mediaStoreReady`), so callable on every
   /// startup without worrying about repeating the work.
   Future<void> ensureBackupFolderReady() async {
-    if (_browser) return;
+    if (_browser || _decoy) return;
     final folder = _appFolder;
     if (folder != null) {
       await folder.directory();
@@ -253,6 +261,7 @@ class BackupService {
   /// backwards from today rather than needing a directory listing. Returns
   /// the most recent date found, or `null`.
   Future<DateTime?> detectExistingBackup({int lookbackDays = 60}) async {
+    if (_decoy) return null;
     if (_browser) return null;
     final folder = _appFolder;
     if (folder == null) await _ensureMediaStoreReady();
@@ -278,9 +287,20 @@ class BackupService {
   /// Writes a full JSON snapshot to `Download/BACKUP XPENC` (on the web:
   /// downloads it) and records it.
   Future<BackupRecordRow> createBackup() async {
+    if (_decoy) {
+      final json = await _fileContent(await _db.exportAll());
+      final fileName = backupFileName(DateTime.now());
+      await _db.upsertBackupRecord(
+        fileName: fileName,
+        uri: '',
+        sizeBytes: utf8.encode(json).length,
+        createdAt: DateTime.now(),
+      );
+      return (await _db.backupRecordByName(fileName))!;
+    }
     final folder = _appFolder;
     if (folder == null && !_browser) await _ensureMediaStoreReady();
-    final dump = await _db.exportAll();
+    final dump = await backupDump();
     final json = await _fileContent(dump);
     final now = DateTime.now();
     final fileName = backupFileName(now);
@@ -339,6 +359,17 @@ class BackupService {
     return (await _db.backupRecordByName(saved.name))!;
   }
 
+  /// What a backup holds: the ledger, plus its receipt photos when
+  /// "Include receipt photos" is on (GitHub #233) — in the same JSON, so
+  /// encryption, Import from file and Connector carry them unchanged.
+  Future<Map<String, dynamic>> backupDump() async {
+    final dump = await _db.exportAll();
+    if ((await _db.getSettings()).backupIncludesReceipts) {
+      dump[AppDatabase.receiptsBackupKey] = await _db.receiptImagesForBackup();
+    }
+    return dump;
+  }
+
   /// A backup file's text for [dump]: the JSON itself, or — while
   /// encryption is on — that JSON sealed with this phone's key, off the UI
   /// thread (a big ledger takes a moment to encrypt).
@@ -350,6 +381,40 @@ class BackupService {
 
   static String _seal((String, BackupKey) args) =>
       BackupCrypto.seal(args.$1, args.$2);
+
+  /// The duress PIN's "encrypted backup, then wipe" (GitHub #245): makes an
+  /// encrypted backup, reads it back from the folder and opens it with this
+  /// phone's key, and checks it holds every transaction. True only when all
+  /// of that worked. Never makes a plain backup: with encryption off it
+  /// returns false at once — an unencrypted file left behind would hand
+  /// over exactly what the wipe is there to hide.
+  Future<bool> backupAndVerify() async {
+    if (_browser || _decoy) return false;
+    final key = await _keys.active();
+    if (key == null) return false;
+    try {
+      final expected = (await _db.exportAll())['transactions'];
+      final record = await createBackup();
+      final temp = await _readToTemp(record);
+      try {
+        final sealed = EncryptedBackup.tryParse(
+          jsonDecode(await temp.readAsString()),
+        );
+        if (sealed == null) return false;
+        final dump = jsonDecode(
+          await compute(_openWith, (sealed, key)),
+        );
+        return dump is Map &&
+            dump['transactions'] is List &&
+            expected is List &&
+            (dump['transactions'] as List).length == expected.length;
+      } finally {
+        await temp.delete().catchError((_) => temp);
+      }
+    } catch (_) {
+      return false;
+    }
+  }
 
   // ── Encryption (GitHub #41) ───────────────────────────────────────────────
 
@@ -513,6 +578,9 @@ class BackupService {
   /// filesystem path.
   Future<File> _readToTemp(BackupRecordRow record) async {
     if (_browser) throw ArgumentError(tr(browserRestoreHint));
+    if (_decoy) {
+      throw ArgumentError(tr('That backup no longer exists on this device.'));
+    }
     final folder = _appFolder;
     if (folder != null) {
       // A copy, not the file itself — callers delete what this returns.
@@ -678,6 +746,7 @@ class BackupService {
   /// first — a backup made before the folder was changed (GitHub #200)
   /// still sits in the old one — else by name in today's folder.
   Future<void> _deleteRecordFile(BackupRecordRow record) async {
+    if (_decoy) return;
     if (!_browser && _appFolder == null && record.uri.isNotEmpty) {
       await _ensureMediaStoreReady();
       final gone = await MediaStore()
@@ -690,7 +759,7 @@ class BackupService {
 
   Future<void> _deleteFile(String fileName) async {
     // A download isn't the app's to delete.
-    if (_browser) return;
+    if (_browser || _decoy) return;
     final folder = _appFolder;
     if (folder != null) return folder.delete(fileName);
     await _ensureMediaStoreReady();
@@ -715,7 +784,7 @@ class BackupService {
   /// With an [AppFolderBackups] (iOS) there's no picker: the app may list
   /// its own folder, so this never returns `null` there.
   Future<int?> resyncFromDevice() async {
-    if (_browser) return 0;
+    if (_browser || _decoy) return 0;
     final folder = _appFolder;
     if (folder != null) {
       var found = 0;
@@ -764,7 +833,7 @@ class BackupService {
   /// once that old folder is empty.
   Future<int> migrateLegacyBackups() async {
     // The old documents-folder scheme only ever shipped on Android.
-    if (_appFolder != null || _browser) return 0;
+    if (_appFolder != null || _browser || _decoy) return 0;
     final docs = await getApplicationDocumentsDirectory();
     final legacyDir = Directory('${docs.path}/backups');
     if (!legacyDir.existsSync()) return 0;

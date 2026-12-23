@@ -176,6 +176,9 @@ class ConnectorController extends Notifier<ConnectorView> {
   /// One round of sync. [quiet] is the automatic kind: no message unless a
   /// backup from another device is waiting.
   Future<void> syncNow({bool quiet = false}) async {
+    // The duress decoy (GitHub #245) must never reach GitHub: its made-up
+    // ledger would replace the real one there.
+    if (ref.read(decoyActiveProvider)) return;
     final engine = _engine;
     if (engine == null || state.busy || !engine.store.load().connected) {
       return;

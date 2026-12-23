@@ -156,7 +156,22 @@ enum LockScreenStyle { classic, bigNumpad, scrambled }
 /// `core/security/unlock_method.dart` are the single place that decides
 /// which methods actually work right now — enabled *and* configured, not
 /// just one or the other.
-enum UnlockMethod { pin, masterPhrase, totp }
+///
+/// [keyFile] (GitHub #242) unlocks with a file chosen from the device —
+/// nothing typed. Last, so the stored names of the others never move.
+enum UnlockMethod { pin, masterPhrase, totp, keyFile }
+
+/// What typing the duress PIN on the lock screen does (GitHub #245) — for
+/// when someone forces the owner to unlock XPENC. Every one of them looks,
+/// to whoever is watching, like an ordinary unlock.
+///
+/// - [decoy]: opens a separate, fully usable decoy ledger (its own database
+///   file, filled with believable made-up entries) instead of the real one.
+/// - [wipe]: erases this phone's XPENC data and backup encryption keys, and
+///   opens as a fresh install.
+/// - [backupWipe]: first saves an encrypted backup to the backup folder and
+///   reads it back to check it, then erases as [wipe] does.
+enum DuressAction { decoy, wipe, backupWipe }
 
 /// How the More hub (`MoreScreen`) lays out its items. `list` is the
 /// original one-column row layout. `cards` shows two square-ish cards per
@@ -1384,11 +1399,33 @@ class Settings extends Table {
   BoolColumn get totpUnlockEnabled =>
       boolean().withDefault(const Constant(false))();
 
+  /// The key file (GitHub #242): a versioned, salted, slow hash of the
+  /// file's SHA-256 (`KeyFile.verifier`) — never the file. Null means no
+  /// key file is set up. This phone's lock: never in a backup.
+  TextColumn get keyFileHash => text().nullable()();
+  TextColumn get keyFileSalt => text().nullable()();
+
+  /// Same as [pinUnlockEnabled], for the key file.
+  BoolColumn get keyFileUnlockEnabled =>
+      boolean().withDefault(const Constant(false))();
+
   /// Consecutive wrong-PIN count on the lock screen — persisted, not reset
   /// by an app restart or by time passing (GitHub #74 asks for "no time
   /// decay"). Reset to 0 by a correct PIN or a correct master phrase.
   IntColumn get failedPasscodeAttempts =>
       integer().withDefault(const Constant(0))();
+
+  /// The duress PIN (GitHub #245), hashed like [passcodeHash] — never the
+  /// digits. Always [passcodeLength] digits long and never equal to the
+  /// real PIN, so the lock screen can't tell the two apart by length. Null
+  /// means no duress PIN. This phone's lock, not the ledger: never in a
+  /// backup, never copied into the decoy ledger.
+  TextColumn get duressPinHash => text().nullable()();
+  TextColumn get duressPinSalt => text().nullable()();
+
+  /// What the duress PIN does — see [DuressAction].
+  TextColumn get duressAction =>
+      textEnum<DuressAction>().withDefault(const Constant('decoy'))();
 
   /// A daily nudge — "log today's spending" — distinct from [Reminders],
   /// which are always for one specific planned payment.
@@ -1435,6 +1472,13 @@ class Settings extends Table {
   /// `AppDatabase.resolveQuickAddAccountId`.
   IntColumn get quickAddAccountId =>
       integer().nullable().references(Accounts, #id)();
+
+  /// Whether backups — "Back up now" and automatic ones — also carry the
+  /// receipt photos (GitHub #233), inside the same JSON file. Off by
+  /// default: photos can make a backup many times bigger. Without them a
+  /// receipt stays on this phone only and doesn't come back on another.
+  BoolColumn get backupIncludesReceipts =>
+      boolean().withDefault(const Constant(false))();
 
   /// Whether XPENC creates a backup on its own schedule, with no "Back up
   /// now" tap needed. Off by default.

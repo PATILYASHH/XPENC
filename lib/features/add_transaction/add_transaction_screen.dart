@@ -1484,6 +1484,20 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
               onTap: () =>
                   Navigator.of(sheetContext).pop(_ReceiptSource.gallery),
             ),
+            // GitHub #233: where a receipt photo goes, and that a backup
+            // leaves it out unless asked to.
+            if (!ref.read(backupIncludesReceiptsProvider))
+              Padding(
+                padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
+                child: Tr(
+                  'Receipt photos are kept inside XPENC on this device. '
+                  'Backups leave them out unless "Include receipt photos" '
+                  'is on in Backup & Restore.',
+                  style: Theme.of(sheetContext).textTheme.bodySmall?.copyWith(
+                    color: Theme.of(sheetContext).colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
             const SizedBox(height: 8),
           ],
         ),

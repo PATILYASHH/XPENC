@@ -23,10 +23,15 @@ class BackupKeys {
   BackupKeys({Future<Directory> Function()? root})
     : _root = root ?? getApplicationSupportDirectory;
 
+  /// Remembers nothing beyond this run and starts with nothing: the duress
+  /// decoy's (GitHub #245), which must never open a real backup without its
+  /// password.
+  BackupKeys.inMemory() : _root = null;
+
   /// The one the app uses.
   static final device = BackupKeys();
 
-  final Future<Directory> Function() _root;
+  final Future<Directory> Function()? _root;
 
   /// Plenty: one per password a backup was ever opened with here.
   static const _keepKnown = 12;
@@ -34,12 +39,13 @@ class BackupKeys {
   Future<_Saved>? _loading;
 
   Future<File> _file() async => File(
-    '${(await _root()).path}${Platform.pathSeparator}backup_encryption.json',
+    '${(await _root!()).path}${Platform.pathSeparator}backup_encryption.json',
   );
 
   Future<_Saved> _load() => _loading ??= _read();
 
   Future<_Saved> _read() async {
+    if (_root == null) return _Saved(null, const []);
     try {
       final file = await _file();
       if (!await file.exists()) return _Saved(null, const []);
@@ -58,6 +64,10 @@ class BackupKeys {
   }
 
   Future<void> _write(_Saved saved) async {
+    if (_root == null) {
+      _loading = Future.value(saved);
+      return;
+    }
     final file = await _file();
     await file.parent.create(recursive: true);
     // All of it or none: a write cut short must not leave a half key.
@@ -93,6 +103,16 @@ class BackupKeys {
         active == null ? saved.known : _withKnown(saved.known, active),
       ),
     );
+  }
+
+  /// Forgets every key — the active one and every remembered one — and
+  /// deletes the file they were kept in: the duress PIN's wipe (GitHub
+  /// #245). Encrypted backups then open with their password only.
+  Future<void> forgetAll() async {
+    _loading = Future.value(_Saved(null, const []));
+    if (_root == null) return;
+    final file = await _file();
+    if (await file.exists()) await file.delete();
   }
 
   /// A remembered key that opens [backup], if any.

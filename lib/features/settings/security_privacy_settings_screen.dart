@@ -5,17 +5,22 @@ import 'package:go_router/go_router.dart';
 import '../../core/platform/platform_features.dart';
 import '../../core/widgets/app_surfaces.dart';
 import '../../data/providers.dart';
-import '../../data/tables.dart' show UnlockMethod;
+import '../../data/tables.dart' show DuressAction, UnlockMethod;
 import 'lock_screen_style_sheet.dart';
-import 'master_phrase_attempts_sheet.dart';
 import 'pin_timeout_sheet.dart';
 import 'settings_common.dart';
 import '../../core/l10n/l10n.dart';
 
-/// Security & Privacy — the app's unlock methods (PIN, master recovery
-/// phrase, authenticator app) plus screenshot handling. Two sections:
-/// "Security" (getting into the app) and "Privacy" (what's visible once
-/// you're in it).
+/// Security & Privacy (GitHub #245): one short list, in the order people
+/// think about it —
+///
+/// - **App lock**: one row per way in. A method not set up yet opens its
+///   setup; one that is opens its own page (on/off, change, remove), so the
+///   top level never grows with each method's details. Fingerprint/face is
+///   here from the start, and sets up a PIN first when there isn't one.
+/// - **When locked**: how soon it locks, and how the pad looks.
+/// - **Under pressure**: the duress PIN.
+/// - **Privacy**: what's visible once you're in.
 class SecurityPrivacySettingsScreen extends ConsumerWidget {
   const SecurityPrivacySettingsScreen({super.key});
 
@@ -24,25 +29,46 @@ class SecurityPrivacySettingsScreen extends ConsumerWidget {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
     final trailingStyle = settingsTrailingStyle(context);
+    final subtitleStyle = theme.textTheme.bodySmall?.copyWith(
+      color: cs.onSurfaceVariant,
+    );
 
     final hasPasscode = ref.watch(hasPasscodeProvider);
-    final pinUnlockEnabled = ref.watch(pinUnlockEnabledProvider);
-    final masterPhraseUnlockEnabled = ref.watch(
-      masterPhraseUnlockEnabledProvider,
-    );
-    final totpUnlockEnabled = ref.watch(totpUnlockEnabledProvider);
+    final pinOn = ref.watch(pinUnlockEnabledProvider);
+    final pinLength = ref.watch(passcodeLengthProvider);
+    final hasMasterPhrase = ref.watch(hasMasterPhraseProvider);
+    final phraseOn = ref.watch(masterPhraseUnlockEnabledProvider);
     final hasTotp = ref.watch(hasTotpProvider);
+    final totpOn = ref.watch(totpUnlockEnabledProvider);
+    final hasKeyFile = ref.watch(hasKeyFileProvider);
+    final keyFileOn = ref.watch(keyFileUnlockEnabledProvider);
     final hasUnlockCredential = ref.watch(hasUnlockCredentialProvider);
     final biometricEnabled = ref.watch(biometricEnabledProvider);
     final pinTimeoutMinutes = ref.watch(pinTimeoutMinutesProvider);
     final lockScreenStyle = ref.watch(lockScreenStyleProvider);
-    final hasMasterPhrase = ref.watch(hasMasterPhraseProvider);
-    final masterPhraseAttemptThreshold = ref.watch(
-      masterPhraseAttemptThresholdProvider,
-    );
+    final hasDuressPin = ref.watch(hasDuressPinProvider);
+    final duressAction = ref.watch(duressActionProvider);
     final preventScreenshots = ref.watch(preventScreenshotsProvider);
     final screenshotReminderEnabled = ref.watch(
       screenshotReminderEnabledProvider,
+    );
+
+    String status(bool configured, bool on) => !configured
+        ? tr('Not set up')
+        : on
+        ? tr('On')
+        : tr('Off');
+
+    Widget chevron() =>
+        AppIcon(Icons.chevron_right_rounded, color: cs.onSurfaceVariant);
+
+    Widget trailing(String text) => Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(text, style: trailingStyle),
+        const SizedBox(width: 4),
+        chevron(),
+      ],
     );
 
     return Scaffold(
@@ -56,335 +82,176 @@ class SecurityPrivacySettingsScreen extends ConsumerWidget {
           32 + MediaQuery.of(context).padding.bottom,
         ),
         children: [
-          settingsSectionLabel(context, tr('Security')),
+          settingsSectionLabel(context, tr('App lock')),
           AppCard(
             child: Column(
               children: [
-                // ── Unlock methods — independent on/off toggles. Turn on
-                // more than one and any of them unlocks the app (OR, not
-                // AND) — "try another method" on the lock screen switches
-                // between whichever are ready. Each method's own credential
-                // still manages independently below, toggled on or not.
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-                  child: Tr(
-                    'Turn on more than one and any of them unlocks the app — '
-                    'switch between them from "Try another method" on the '
-                    'lock screen.',
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: cs.onSurfaceVariant,
-                    ),
+                  child: Text(
+                    hasUnlockCredential
+                        ? tr(
+                            'XPENC asks for one of these when it opens. Any '
+                            'one that is on unlocks it.',
+                          )
+                        : tr(
+                            'XPENC opens without asking. Set up a way to lock '
+                            'it — a PIN is the quickest.',
+                          ),
+                    style: subtitleStyle,
                   ),
                 ),
-                AppSwitchListTile(
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 16),
-                  secondary: const AppIcon(Icons.pin_outlined),
-                  title: const Text('PIN'),
-                  subtitle: Text(
-                    !hasPasscode
-                        ? tr('Tap to set up a PIN')
-                        : pinUnlockEnabled
-                        ? tr('A PIN can unlock the app')
-                        : tr('Set up, but turned off'),
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: cs.onSurfaceVariant,
-                    ),
-                  ),
-                  value: hasPasscode && pinUnlockEnabled,
-                  onChanged: (v) => _toggleUnlockMethod(
-                    context,
-                    ref,
-                    UnlockMethod.pin,
-                    v,
-                    configured: hasPasscode,
-                  ),
-                ),
-                Divider(height: 1, indent: 60),
-                AppSwitchListTile(
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 16),
-                  secondary: const AppIcon(Icons.key_outlined),
-                  title: const Tr('Master password'),
-                  subtitle: Text(
-                    !hasMasterPhrase
-                        ? tr('Tap to set up a recovery phrase')
-                        : masterPhraseUnlockEnabled
-                        ? tr('Your recovery phrase can unlock the app')
-                        : tr('Set up, but turned off'),
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: cs.onSurfaceVariant,
-                    ),
-                  ),
-                  value: hasMasterPhrase && masterPhraseUnlockEnabled,
-                  onChanged: (v) => _toggleUnlockMethod(
-                    context,
-                    ref,
-                    UnlockMethod.masterPhrase,
-                    v,
-                    configured: hasMasterPhrase,
-                  ),
-                ),
-                Divider(height: 1, indent: 60),
-                AppSwitchListTile(
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 16),
-                  secondary: const AppIcon(Icons.qr_code_2_rounded),
-                  title: const Tr('Authenticator app'),
-                  subtitle: Text(
-                    !hasTotp
-                        ? tr('Tap to set up an authenticator app')
-                        : totpUnlockEnabled
-                        ? tr('A 6-digit code can unlock the app')
-                        : tr('Set up, but turned off'),
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: cs.onSurfaceVariant,
-                    ),
-                  ),
-                  value: hasTotp && totpUnlockEnabled,
-                  onChanged: (v) => _toggleUnlockMethod(
-                    context,
-                    ref,
-                    UnlockMethod.totp,
-                    v,
-                    configured: hasTotp,
-                  ),
-                ),
-                Divider(height: 1, indent: 60),
-
-                // ── PIN management — visible whether or not PIN is active ──
                 AppListTile(
                   contentPadding: const EdgeInsets.symmetric(horizontal: 16),
-                  leading: const AppIcon(Icons.lock_outline_rounded),
-                  title: Text(hasPasscode ? tr('Change passcode') : tr('Set passcode')),
-                  subtitle: Text(
+                  leading: const AppIcon(Icons.pin_outlined),
+                  title: const Text('PIN'),
+                  subtitle: hasPasscode
+                      ? Text(
+                          tr('{0} digits', [pinLength]),
+                          style: subtitleStyle,
+                        )
+                      : null,
+                  trailing: trailing(status(hasPasscode, pinOn)),
+                  onTap: () => context.push(
                     hasPasscode
-                        ? tr('A PIN is required to open the app')
-                        : tr('Require a PIN to open the app'),
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: cs.onSurfaceVariant,
-                    ),
+                        ? '/more/settings/unlock/pin'
+                        : '/more/settings/passcode',
                   ),
-                  trailing: AppIcon(
-                    Icons.chevron_right_rounded,
-                    color: cs.onSurfaceVariant,
-                  ),
-                  onTap: () => context.push('/more/settings/passcode'),
                 ),
-                if (hasPasscode) ...[
-                  if (PlatformFeatures.biometrics) ...[
-                    Divider(height: 1, indent: 60),
-                    AppSwitchListTile(
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                      ),
-                      secondary: const AppIcon(Icons.fingerprint_rounded),
-                      title: const Tr('Biometric unlock'),
-                      subtitle: Tr(
-                        'Use your fingerprint or face instead of the PIN — the '
-                        'PIN always still works. Only applies while PIN unlock '
-                        'is turned on.',
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: cs.onSurfaceVariant,
-                        ),
-                      ),
-                      value: biometricEnabled,
-                      onChanged: (v) =>
-                          ref.read(dbProvider).setBiometricEnabled(v),
-                    ),
-                  ],
-                  Divider(height: 1, indent: 60),
-                  AppListTile(
+                if (PlatformFeatures.biometrics) ...[
+                  const Divider(height: 1, indent: 60),
+                  AppSwitchListTile(
                     contentPadding: const EdgeInsets.symmetric(horizontal: 16),
-                    leading: AppIcon(Icons.lock_open_outlined, color: cs.error),
-                    title: Tr(
-                      'Remove passcode',
-                      style: TextStyle(color: cs.error),
+                    secondary: const AppIcon(Icons.fingerprint_rounded),
+                    title: const Tr('Fingerprint or face'),
+                    subtitle: Text(
+                      !hasPasscode
+                          ? tr(
+                              "Sets up a PIN first — it's what you type when "
+                              "a fingerprint or face isn't read",
+                            )
+                          : pinOn
+                          ? tr('Instead of typing your PIN')
+                          : tr('Works only while PIN unlock is on'),
+                      style: subtitleStyle,
                     ),
-                    onTap: () =>
-                        context.push('/more/settings/passcode?remove=true'),
+                    value: hasPasscode && biometricEnabled,
+                    onChanged: (v) {
+                      if (v && !hasPasscode) {
+                        context.push('/more/settings/passcode?biometric=true');
+                        return;
+                      }
+                      ref.read(dbProvider).setBiometricEnabled(v);
+                    },
                   ),
                 ],
-                Divider(height: 1, indent: 60),
-
-                // ── Master recovery phrase management — visible whether or
-                // not it's active ──────────────────────────────────────────
-                if (hasMasterPhrase) ...[
-                  AppListTile(
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 16),
-                    leading: const AppIcon(Icons.key_outlined),
-                    title: const Tr('Master recovery phrase'),
-                    subtitle: Tr(
-                      'Set — also used as a fallback after too many wrong '
-                      'attempts at whichever method is active',
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: cs.onSurfaceVariant,
-                      ),
-                    ),
-                  ),
-                  Divider(height: 1, indent: 60),
-                  AppListTile(
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 16),
-                    leading: const AppIcon(Icons.pin_outlined),
-                    title: const Tr('Require after'),
-                    subtitle: Tr(
-                      'How many wrong attempts before the recovery phrase is '
-                      'asked for instead',
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: cs.onSurfaceVariant,
-                      ),
-                    ),
-                    trailing: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          MasterPhraseAttemptsSheet.label(
-                            masterPhraseAttemptThreshold,
-                          ),
-                          style: trailingStyle,
+                const Divider(height: 1, indent: 60),
+                AppListTile(
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+                  leading: const AppIcon(Icons.qr_code_2_rounded),
+                  title: const Tr('Authenticator app'),
+                  subtitle: hasTotp
+                      ? null
+                      : Tr(
+                          'A 6-digit code from Google Authenticator, Authy '
+                          'or similar',
+                          style: subtitleStyle,
                         ),
-                        const SizedBox(width: 4),
-                        AppIcon(
-                          Icons.chevron_right_rounded,
-                          color: cs.onSurfaceVariant,
+                  trailing: trailing(status(hasTotp, totpOn)),
+                  onTap: () => context.push(
+                    hasTotp
+                        ? '/more/settings/unlock/totp'
+                        : '/more/settings/totp/setup',
+                  ),
+                ),
+                const Divider(height: 1, indent: 60),
+                AppListTile(
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+                  leading: const AppIcon(Icons.vpn_key_outlined),
+                  title: const Tr('Key file'),
+                  subtitle: hasKeyFile
+                      ? null
+                      : Tr(
+                          'Unlock by choosing a file — nothing to type',
+                          style: subtitleStyle,
                         ),
-                      ],
-                    ),
-                    onTap: () => MasterPhraseAttemptsSheet.show(context),
+                  trailing: trailing(status(hasKeyFile, keyFileOn)),
+                  onTap: () => context.push(
+                    hasKeyFile
+                        ? '/more/settings/unlock/key-file'
+                        : '/more/settings/key-file/setup',
                   ),
-                  Divider(height: 1, indent: 60),
-                  AppListTile(
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 16),
-                    leading: AppIcon(Icons.key_off_outlined, color: cs.error),
-                    title: Tr(
-                      'Turn off recovery phrase',
-                      style: TextStyle(color: cs.error),
-                    ),
-                    onTap: () =>
-                        context.push('/more/settings/master-phrase/disable'),
+                ),
+                const Divider(height: 1, indent: 60),
+                AppListTile(
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+                  leading: const AppIcon(Icons.key_outlined),
+                  title: const Tr('Recovery phrase'),
+                  subtitle: hasMasterPhrase
+                      ? null
+                      : Tr(
+                          '10 words that get you in if you forget the rest',
+                          style: subtitleStyle,
+                        ),
+                  trailing: trailing(status(hasMasterPhrase, phraseOn)),
+                  onTap: () => context.push(
+                    hasMasterPhrase
+                        ? '/more/settings/unlock/phrase'
+                        : '/more/settings/master-phrase/setup',
                   ),
-                ] else
-                  AppListTile(
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 16),
-                    leading: const AppIcon(Icons.key_outlined),
-                    title: const Tr('Set up master recovery phrase'),
-                    subtitle: Tr(
-                      'A 10-word backup that can unlock XPENC if the active '
-                      'method is entered wrong too many times',
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: cs.onSurfaceVariant,
-                      ),
-                    ),
-                    trailing: AppIcon(
-                      Icons.chevron_right_rounded,
-                      color: cs.onSurfaceVariant,
-                    ),
-                    onTap: () =>
-                        context.push('/more/settings/master-phrase/setup'),
-                  ),
-                Divider(height: 1, indent: 60),
+                ),
+              ],
+            ),
+          ),
 
-                // ── Authenticator app (TOTP) management — visible whether
-                // or not it's active ──────────────────────────────────────
-                if (hasTotp) ...[
-                  AppListTile(
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 16),
-                    leading: const AppIcon(Icons.qr_code_2_rounded),
-                    title: const Tr('Authenticator app'),
-                    subtitle: Tr(
-                      'Set up',
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: cs.onSurfaceVariant,
-                      ),
-                    ),
-                  ),
-                  Divider(height: 1, indent: 60),
-                  AppListTile(
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 16),
-                    leading: AppIcon(Icons.qr_code_2_rounded, color: cs.error),
-                    title: Tr(
-                      'Turn off authenticator app',
-                      style: TextStyle(color: cs.error),
-                    ),
-                    onTap: () => context.push('/more/settings/totp/disable'),
-                  ),
-                ] else
-                  AppListTile(
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 16),
-                    leading: const AppIcon(Icons.qr_code_2_rounded),
-                    title: const Tr('Set up authenticator app'),
-                    subtitle: Tr(
-                      'Use Google Authenticator, Authy or similar to unlock '
-                      'XPENC with a 6-digit code',
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: cs.onSurfaceVariant,
-                      ),
-                    ),
-                    trailing: AppIcon(
-                      Icons.chevron_right_rounded,
-                      color: cs.onSurfaceVariant,
-                    ),
-                    onTap: () => context.push('/more/settings/totp/setup'),
-                  ),
-
-                // ── Shared lock behavior — applies regardless of which
-                // method is active, so it's keyed on any credential existing
-                // at all, not on PIN specifically ────────────────────────
-                if (hasUnlockCredential) ...[
-                  Divider(height: 1, indent: 60),
+          if (hasUnlockCredential) ...[
+            settingsSectionLabel(context, tr('When locked')),
+            AppCard(
+              child: Column(
+                children: [
                   AppListTile(
                     contentPadding: const EdgeInsets.symmetric(horizontal: 16),
                     leading: const AppIcon(Icons.timer_outlined),
                     title: const Tr('Lock after'),
-                    subtitle: Tr(
-                      'How long XPENC may sit in the background before it '
-                      'locks again',
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: cs.onSurfaceVariant,
-                      ),
-                    ),
-                    trailing: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          PinTimeoutSheet.label(pinTimeoutMinutes),
-                          style: trailingStyle,
-                        ),
-                        const SizedBox(width: 4),
-                        AppIcon(
-                          Icons.chevron_right_rounded,
-                          color: cs.onSurfaceVariant,
-                        ),
-                      ],
+                    trailing: trailing(
+                      PinTimeoutSheet.label(pinTimeoutMinutes),
                     ),
                     onTap: () => PinTimeoutSheet.show(context),
                   ),
-                  Divider(height: 1, indent: 60),
+                  const Divider(height: 1, indent: 60),
                   AppListTile(
                     contentPadding: const EdgeInsets.symmetric(horizontal: 16),
                     leading: const AppIcon(Icons.dialpad_outlined),
                     title: const Tr('Lock screen style'),
-                    subtitle: Tr(
-                      'How the PIN/code pad looks',
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: cs.onSurfaceVariant,
-                      ),
-                    ),
-                    trailing: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          LockScreenStyleSheet.label(lockScreenStyle),
-                          style: trailingStyle,
-                        ),
-                        const SizedBox(width: 4),
-                        AppIcon(
-                          Icons.chevron_right_rounded,
-                          color: cs.onSurfaceVariant,
-                        ),
-                      ],
+                    trailing: trailing(
+                      LockScreenStyleSheet.label(lockScreenStyle),
                     ),
                     onTap: () => LockScreenStyleSheet.show(context),
                   ),
                 ],
-              ],
+              ),
+            ),
+          ],
+
+          settingsSectionLabel(context, tr('Under pressure')),
+          AppCard(
+            child: AppListTile(
+              contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+              leading: const AppIcon(Icons.shield_outlined),
+              title: const Tr('Duress PIN'),
+              subtitle: Text(
+                !hasPasscode
+                    ? tr('Needs a PIN first')
+                    : hasDuressPin
+                    ? duressActionLabel(duressAction)
+                    : tr(
+                        'A second PIN to type if someone forces you to '
+                        'unlock XPENC',
+                      ),
+                style: subtitleStyle,
+              ),
+              trailing: trailing(hasDuressPin ? tr('On') : tr('Off')),
+              onTap: () => context.push('/more/settings/duress'),
             ),
           ),
 
@@ -400,15 +267,13 @@ class SecurityPrivacySettingsScreen extends ConsumerWidget {
                     subtitle: Tr(
                       'Hides XPENC from screenshots, screen recording and the '
                       'recent-apps thumbnail',
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: cs.onSurfaceVariant,
-                      ),
+                      style: subtitleStyle,
                     ),
                     value: preventScreenshots,
                     onChanged: (v) =>
                         ref.read(dbProvider).setPreventScreenshots(v),
                   ),
-                  Divider(height: 1, indent: 60),
+                  const Divider(height: 1, indent: 60),
                   AppSwitchListTile(
                     contentPadding: const EdgeInsets.symmetric(horizontal: 16),
                     secondary: const AppIcon(Icons.visibility_outlined),
@@ -417,9 +282,7 @@ class SecurityPrivacySettingsScreen extends ConsumerWidget {
                       'A small tag in the corner whenever "Block screenshots" '
                       "is off — easy to forget it's still off. Off by default, "
                       "so leaving it off on purpose isn't disturbed.",
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: cs.onSurfaceVariant,
-                      ),
+                      style: subtitleStyle,
                     ),
                     value: screenshotReminderEnabled,
                     onChanged: (v) =>
@@ -433,42 +296,32 @@ class SecurityPrivacySettingsScreen extends ConsumerWidget {
       ),
     );
   }
+}
 
-  /// Handles a tap on one of the "Unlock methods" switches — independent
-  /// on/off toggles, OR semantics: any turned-on-and-configured method
-  /// unlocks the app. Turning on a method with no credential yet routes to
-  /// its setup flow instead; that flow's own save both stores the
-  /// credential and turns the toggle on (see [AppDatabase.setupTotp]/
-  /// [AppDatabase.setMasterPhrase]/[AppDatabase.setPasscode]), so there's
-  /// nothing left to do here in that case. Turning off the last remaining
-  /// ready method is refused by [AppDatabase.setUnlockMethodEnabled] — the
-  /// toggles alone must never leave the app with no way back in.
-  Future<void> _toggleUnlockMethod(
-    BuildContext context,
-    WidgetRef ref,
-    UnlockMethod method,
-    bool turnOn, {
-    required bool configured,
-  }) async {
-    if (turnOn && !configured) {
-      context.push(switch (method) {
-        UnlockMethod.pin => '/more/settings/passcode',
-        UnlockMethod.masterPhrase => '/more/settings/master-phrase/setup',
-        UnlockMethod.totp => '/more/settings/totp/setup',
-      });
-      return;
-    }
-    final ok = await ref
-        .read(dbProvider)
-        .setUnlockMethodEnabled(method, turnOn);
-    if (!ok && context.mounted) {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          const SnackBar(
-            content: Tr('At least one unlock method must stay on'),
-          ),
-        );
-    }
+/// What the duress PIN does, in a few words — Security & Privacy's row.
+String duressActionLabel(DuressAction action) => switch (action) {
+  DuressAction.decoy => tr('Opens a decoy'),
+  DuressAction.wipe => tr('Erases XPENC'),
+  DuressAction.backupWipe => tr('Backs up, then erases XPENC'),
+};
+
+/// Handles an unlock method's on/off switch — independent toggles, OR
+/// semantics: any turned-on-and-configured method unlocks the app. Turning
+/// off the last remaining ready method is refused by
+/// [AppDatabase.setUnlockMethodEnabled] — the toggles alone must never leave
+/// the app with no way back in.
+Future<void> toggleUnlockMethod(
+  BuildContext context,
+  WidgetRef ref,
+  UnlockMethod method,
+  bool turnOn,
+) async {
+  final ok = await ref.read(dbProvider).setUnlockMethodEnabled(method, turnOn);
+  if (!ok && context.mounted) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        const SnackBar(content: Tr('At least one unlock method must stay on')),
+      );
   }
 }

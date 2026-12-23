@@ -11,12 +11,34 @@ const _pinLengthOptions = [4, 5, 6];
 
 enum _Step { verifyCurrent, enterNew, confirmNew }
 
-/// Set, change, or remove the passcode. [isRemoving] skips straight to
-/// clearing it once the current PIN verifies — there's no "new PIN" step.
+/// What [SetPasscodeScreen] is setting.
+enum PasscodeFlow {
+  /// The PIN: set, or changed after the current one.
+  pin,
+
+  /// The duress PIN (GitHub #245): after the real PIN, a new one exactly as
+  /// long as it and different from it.
+  duress,
+}
+
+/// Set, change, or remove the passcode — or the duress PIN, with [flow].
+/// [isRemoving] skips straight to clearing it once the current PIN
+/// verifies — there's no "new PIN" step.
 class SetPasscodeScreen extends ConsumerStatefulWidget {
-  const SetPasscodeScreen({this.isRemoving = false, super.key});
+  const SetPasscodeScreen({
+    this.isRemoving = false,
+    this.flow = PasscodeFlow.pin,
+    this.thenEnableBiometric = false,
+    super.key,
+  });
 
   final bool isRemoving;
+  final PasscodeFlow flow;
+
+  /// Turn on fingerprint/face unlock once the PIN is saved — when that
+  /// switch was what sent the user here (GitHub #245: it's shown before a
+  /// PIN exists, and sets one up first).
+  final bool thenEnableBiometric;
 
   @override
   ConsumerState<SetPasscodeScreen> createState() => _SetPasscodeScreenState();
@@ -28,6 +50,11 @@ class _SetPasscodeScreenState extends ConsumerState<SetPasscodeScreen> {
   String _newPinPending = '';
   bool _error = false;
   bool _checking = false;
+
+  /// Why [_error] is up, when it's not the step's usual message.
+  String? _errorText;
+
+  bool get _duress => widget.flow == PasscodeFlow.duress;
 
   /// Bumped every time [_pin] resets for a fresh attempt, so a `scrambled`
   /// [LockScreenKeypad] reshuffles — see its `attempt` doc.
@@ -48,9 +75,10 @@ class _SetPasscodeScreenState extends ConsumerState<SetPasscodeScreen> {
   }
 
   String get _title => switch (_step) {
-    _Step.verifyCurrent => tr('Enter current PIN'),
-    _Step.enterNew => tr('Set a new PIN'),
-    _Step.confirmNew => tr('Confirm PIN'),
+    _Step.verifyCurrent =>
+      _duress ? tr('Enter your PIN') : tr('Enter current PIN'),
+    _Step.enterNew => _duress ? tr('Choose a duress PIN') : tr('Set a new PIN'),
+    _Step.confirmNew => _duress ? tr('Confirm duress PIN') : tr('Confirm PIN'),
   };
 
   int get _pinLength => _step == _Step.verifyCurrent
@@ -70,6 +98,7 @@ class _SetPasscodeScreenState extends ConsumerState<SetPasscodeScreen> {
     if (_checking || _pin.length >= _pinLength) return;
     setState(() {
       _error = false;
+      _errorText = null;
       _pin += d;
     });
     if (_pin.length == _pinLength) _submitStep();
@@ -96,12 +125,22 @@ class _SetPasscodeScreenState extends ConsumerState<SetPasscodeScreen> {
           return;
         }
         if (widget.isRemoving) {
-          await ref.read(dbProvider).clearPasscode();
+          if (_duress) {
+            await ref.read(dbProvider).clearDuressPin();
+          } else {
+            await ref.read(dbProvider).clearPasscode();
+          }
           if (!mounted) return;
           Navigator.of(context).pop();
           ScaffoldMessenger.of(context)
             ..hideCurrentSnackBar()
-            ..showSnackBar(const SnackBar(content: Tr('Passcode removed')));
+            ..showSnackBar(
+              SnackBar(
+                content: _duress
+                    ? const Tr('Duress PIN turned off')
+                    : const Tr('Passcode removed'),
+              ),
+            );
           return;
         }
         setState(() {
@@ -131,13 +170,39 @@ class _SetPasscodeScreenState extends ConsumerState<SetPasscodeScreen> {
           return;
         }
         setState(() => _checking = true);
-        await ref.read(dbProvider).setPasscode(_pin);
+        final db = ref.read(dbProvider);
+        final saved = _duress
+            ? await db.setDuressPin(_pin)
+            : await db.setPasscode(_pin);
+        if (!mounted) return;
+        if (!saved) {
+          // The one way either can be refused here: the two PINs the same.
+          setState(() {
+            _error = true;
+            _errorText = _duress
+                ? tr("That's your PIN — the duress PIN must be different")
+                : tr("That's your duress PIN — choose a different PIN");
+            _checking = false;
+            _pin = '';
+            _step = _Step.enterNew;
+            _newPinPending = '';
+            _attempt++;
+          });
+          return;
+        }
+        if (widget.thenEnableBiometric) await db.setBiometricEnabled(true);
         if (!mounted) return;
 
         Navigator.of(context).pop();
         ScaffoldMessenger.of(context)
           ..hideCurrentSnackBar()
-          ..showSnackBar(const SnackBar(content: Tr('Passcode set')));
+          ..showSnackBar(
+            SnackBar(
+              content: _duress
+                  ? const Tr('Duress PIN set')
+                  : const Tr('Passcode set'),
+            ),
+          );
     }
   }
 
@@ -146,7 +211,9 @@ class _SetPasscodeScreenState extends ConsumerState<SetPasscodeScreen> {
     final theme = Theme.of(context);
 
     return Scaffold(
-      appBar: AppTopBar(title: const Tr('Passcode')),
+      appBar: AppTopBar(
+        title: _duress ? const Tr('Duress PIN') : const Tr('Passcode'),
+      ),
       body: SafeArea(
         child: Column(
           children: [
@@ -160,29 +227,68 @@ class _SetPasscodeScreenState extends ConsumerState<SetPasscodeScreen> {
             const SizedBox(height: 6),
             if (_error)
               Text(
-                _step == _Step.enterNew
-                    ? tr("PINs didn't match — try again")
-                    : tr('Wrong PIN'),
+                _errorText ??
+                    (_step == _Step.enterNew
+                        ? tr("PINs didn't match — try again")
+                        : tr('Wrong PIN')),
+                textAlign: TextAlign.center,
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: theme.colorScheme.error,
                 ),
               ),
             const SizedBox(height: 18),
             PinDots(entered: _pin.length, length: _pinLength, error: _error),
-            if (_step == _Step.enterNew) ...[
+            // A duress PIN is always the real PIN's length — see
+            // [AppDatabase.setDuressPin] — so there's nothing to choose.
+            if (_step == _Step.enterNew && _duress) ...[
+              const SizedBox(height: 16),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 32),
+                child: Text(
+                  tr(
+                    'Same length as your PIN ({0} digits), and different '
+                    'from it.',
+                    [_newPinLength],
+                  ),
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+            ],
+            if (_step == _Step.enterNew && !_duress) ...[
               const SizedBox(height: 24),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 24),
                 child: SegmentedButton<int>(
                   segments: [
                     for (final n in _pinLengthOptions)
-                      ButtonSegment(value: n, label: Text(tr('{0} digits', [n]))),
+                      ButtonSegment(
+                        value: n,
+                        label: Text(tr('{0} digits', [n])),
+                      ),
                   ],
                   selected: {_newPinLength},
                   showSelectedIcon: false,
                   onSelectionChanged: (s) => _onLengthChanged(s.first),
                 ),
               ),
+              if (ref.watch(hasDuressPinProvider) &&
+                  _newPinLength != ref.read(passcodeLengthProvider)) ...[
+                const SizedBox(height: 10),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 32),
+                  child: Tr(
+                    'A new length turns your duress PIN off — set it again '
+                    'afterwards.',
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.error,
+                    ),
+                  ),
+                ),
+              ],
             ],
             const Spacer(flex: 3),
             Padding(

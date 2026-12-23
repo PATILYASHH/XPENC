@@ -1,8 +1,10 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart' show compute, visibleForTesting;
+import 'package:image/image.dart' as img;
 import 'package:image_picker/image_picker.dart';
-import 'package:path_provider/path_provider.dart';
 
 import '../../core/platform/platform_features.dart';
 import '../../core/platform/stored_images.dart';
@@ -35,11 +37,7 @@ class ReceiptStorage {
     if (PlatformFeatures.isWeb) {
       final bytes = picked.bytes;
       if (bytes == null) return null;
-      return StoredImages.store(
-        _folder,
-        bytes,
-        extension: StoredImages.extensionOf(picked.name),
-      );
+      return _storeShrunk(bytes, StoredImages.extensionOf(picked.name));
     }
     final pickedPath = picked.path;
     if (pickedPath == null) return null;
@@ -52,19 +50,20 @@ class ReceiptStorage {
   /// shows the user why nothing happened rather than this silently
   /// swallowing it.
   static Future<String?> pickFromCamera() async {
+    // The camera's own encoder does the shrinking here (GitHub #233) —
+    // the same size cap as [shrinkReceipt], without a second JPEG pass.
     final picked = await ImagePicker().pickImage(
       source: ImageSource.camera,
-      imageQuality: 85,
+      maxWidth: maxReceiptSide.toDouble(),
+      maxHeight: maxReceiptSide.toDouble(),
+      imageQuality: receiptJpegQuality,
     );
     if (picked == null) return null;
-    if (PlatformFeatures.isWeb) {
-      return StoredImages.store(
-        _folder,
-        await picked.readAsBytes(),
-        extension: StoredImages.extensionOf(picked.name),
-      );
-    }
-    return _copyIntoAppStorage(File(picked.path));
+    return StoredImages.store(
+      _folder,
+      await picked.readAsBytes(),
+      extension: StoredImages.extensionOf(picked.name),
+    );
   }
 
   /// Same copy-into-app-storage step as [pickAndStore], for a file that
@@ -77,15 +76,45 @@ class ReceiptStorage {
 
   static const _folder = 'receipts';
 
-  static Future<String> _copyIntoAppStorage(File source) async {
-    final docs = await getApplicationDocumentsDirectory();
-    final dir = Directory('${docs.path}/$_folder');
-    if (!await dir.exists()) await dir.create(recursive: true);
+  /// The longest side a stored receipt keeps, in pixels (GitHub #233) —
+  /// small print still reads, and the file is a few hundred KB.
+  static const maxReceiptSide = 1600;
+  static const receiptJpegQuality = 80;
 
-    final dot = source.path.lastIndexOf('.');
-    final ext = dot == -1 ? '' : source.path.substring(dot);
-    final destPath = '${dir.path}/${DateTime.now().microsecondsSinceEpoch}$ext';
-    final copy = await source.copy(destPath);
-    return copy.path;
+  static Future<String> _copyIntoAppStorage(File source) async => _storeShrunk(
+    await source.readAsBytes(),
+    StoredImages.extensionOf(source.path),
+  );
+
+  static Future<String> _storeShrunk(Uint8List bytes, String extension) async {
+    final shrunk = await compute(shrinkReceipt, bytes);
+    return StoredImages.store(
+      _folder,
+      shrunk ?? bytes,
+      extension: shrunk == null ? extension : '.jpg',
+    );
+  }
+
+  /// [bytes] as a JPEG at most [maxReceiptSide] px on its long side, the
+  /// right way up (a phone photo's EXIF rotation baked in) — or null when
+  /// that wouldn't help: it isn't an image `package:image` reads, or the
+  /// original is already smaller. Runs in an isolate (see [_storeShrunk]).
+  @visibleForTesting
+  static Uint8List? shrinkReceipt(Uint8List bytes) {
+    try {
+      final decoded = img.decodeImage(bytes);
+      if (decoded == null) return null;
+      var image = img.bakeOrientation(decoded);
+      final longest = image.width > image.height ? image.width : image.height;
+      if (longest > maxReceiptSide) {
+        image = image.width >= image.height
+            ? img.copyResize(image, width: maxReceiptSide)
+            : img.copyResize(image, height: maxReceiptSide);
+      }
+      final jpeg = img.encodeJpg(image, quality: receiptJpegQuality);
+      return jpeg.length < bytes.length ? jpeg : null;
+    } catch (_) {
+      return null;
+    }
   }
 }

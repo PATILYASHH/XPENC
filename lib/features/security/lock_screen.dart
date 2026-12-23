@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:local_auth/local_auth.dart';
@@ -10,6 +12,9 @@ import '../../core/security/pin_pad.dart';
 import '../../core/widgets/app_surfaces.dart';
 import '../../data/providers.dart';
 import '../../data/tables.dart' show UnlockMethod;
+import '../../core/security/key_file.dart';
+import 'duress.dart';
+import 'key_file_io.dart';
 import 'lock_screen_keypad.dart';
 import '../../core/l10n/l10n.dart';
 
@@ -48,6 +53,10 @@ class _LockScreenState extends ConsumerState<LockScreen> {
 
   /// Same purpose as [_attempt], for the TOTP keypad.
   int _totpAttempt = 0;
+
+  // ── Key file (GitHub #242) ───────────────────────────────────────────────
+  bool _keyFileChecking = false;
+  String? _keyFileError;
 
   /// Which method this lock session is currently asking for. Independent
   /// on/off toggles per method mean OR semantics (any ready method
@@ -138,6 +147,8 @@ class _LockScreenState extends ConsumerState<LockScreen> {
     _totpChecking = false;
     _phraseError = null;
     _phraseChecking = false;
+    _keyFileChecking = false;
+    _keyFileError = null;
   }
 
   void _onDigit(String d) {
@@ -157,16 +168,39 @@ class _LockScreenState extends ConsumerState<LockScreen> {
 
   Future<void> _submit() async {
     setState(() => _checking = true);
-    final db = ref.read(dbProvider);
-    final ok = await db.verifyPasscode(_pin);
-    if (!mounted) return;
-    if (ok) {
-      await db.resetFailedPasscodeAttempts();
-      await db.setPreferredUnlockMethod(UnlockMethod.pin);
+    // Always checked against the real ledger's lock, even inside the
+    // decoy: the real PIN takes you back to your data from anywhere.
+    final real = realDb(ref);
+    if (await real.verifyPasscode(_pin)) {
+      await real.resetFailedPasscodeAttempts();
+      await real.setPreferredUnlockMethod(UnlockMethod.pin);
+      if (!mounted) return;
+      leaveDecoy(ref);
+      await _unlock();
+      return;
+    }
+    // The duress PIN (GitHub #245) unlocks like any correct PIN would —
+    // the same dots, the same opening — into whatever it was set to do.
+    if (await real.verifyDuressPin(_pin)) {
+      await real.resetFailedPasscodeAttempts();
+      final action = (await real.getSettings()).duressAction;
+      if (!mounted) return;
+      await runDuress(ref, action);
       if (!mounted) return;
       await _unlock();
       return;
     }
+    if (!mounted) return;
+    final db = ref.read(dbProvider);
+    // Inside the decoy, a PIN (or duress PIN) set there opens it again.
+    if (ref.read(decoyActiveProvider) &&
+        (await db.verifyPasscode(_pin) || await db.verifyDuressPin(_pin))) {
+      await db.resetFailedPasscodeAttempts();
+      if (!mounted) return;
+      await _unlock();
+      return;
+    }
+    if (!mounted) return;
     await db.recordFailedPasscodeAttempt();
     if (!mounted) return;
     setState(() {
@@ -182,13 +216,14 @@ class _LockScreenState extends ConsumerState<LockScreen> {
       _phraseChecking = true;
       _phraseError = null;
     });
-    final db = ref.read(dbProvider);
-    final ok = await db.verifyMasterPhrase(words);
+    final real = realDb(ref);
+    final ok = await real.verifyMasterPhrase(words);
     if (!mounted) return;
     if (ok) {
-      await db.resetFailedPasscodeAttempts();
-      await db.setPreferredUnlockMethod(UnlockMethod.masterPhrase);
+      await real.resetFailedPasscodeAttempts();
+      await real.setPreferredUnlockMethod(UnlockMethod.masterPhrase);
       if (!mounted) return;
+      leaveDecoy(ref);
       await _unlock();
       return;
     }
@@ -214,16 +249,18 @@ class _LockScreenState extends ConsumerState<LockScreen> {
 
   Future<void> _submitTotp() async {
     setState(() => _totpChecking = true);
-    final db = ref.read(dbProvider);
-    final ok = await db.verifyTotp(_totp);
+    final real = realDb(ref);
+    final ok = await real.verifyTotp(_totp);
     if (!mounted) return;
     if (ok) {
-      await db.resetFailedPasscodeAttempts();
-      await db.setPreferredUnlockMethod(UnlockMethod.totp);
+      await real.resetFailedPasscodeAttempts();
+      await real.setPreferredUnlockMethod(UnlockMethod.totp);
       if (!mounted) return;
+      leaveDecoy(ref);
       await _unlock();
       return;
     }
+    final db = ref.read(dbProvider);
     // Same counter a wrong PIN increments — the "too many wrong attempts"
     // fallback to the master phrase is generalized across whichever method
     // is showing (GitHub #104), not PIN-specific.
@@ -234,6 +271,47 @@ class _LockScreenState extends ConsumerState<LockScreen> {
       _totpChecking = false;
       _totp = '';
       _totpAttempt++;
+    });
+  }
+
+  /// Opens the picker, and unlocks if the chosen file is the key file.
+  /// Checked against the real ledger's lock, like every other method — the
+  /// key file always leads back to the real data.
+  Future<void> _submitKeyFile() async {
+    if (_keyFileChecking) return;
+    final Uint8List? bytes;
+    try {
+      bytes = await KeyFileIo.pick();
+    } catch (_) {
+      if (mounted) {
+        setState(() => _keyFileError = tr("Couldn't open the file picker"));
+      }
+      return;
+    }
+    if (bytes == null || !mounted) return;
+    setState(() {
+      _keyFileChecking = true;
+      _keyFileError = null;
+    });
+    final real = realDb(ref);
+    final result = await KeyFileIo.check(await real.getSettings(), bytes);
+    if (!mounted) return;
+    if (result == KeyFileCheck.valid) {
+      await real.resetFailedPasscodeAttempts();
+      await real.setPreferredUnlockMethod(UnlockMethod.keyFile);
+      if (!mounted) return;
+      leaveDecoy(ref);
+      await _unlock();
+      return;
+    }
+    // A file that can't be a key file at all isn't a guess.
+    if (result != KeyFileCheck.unusable) {
+      await ref.read(dbProvider).recordFailedPasscodeAttempt();
+    }
+    if (!mounted) return;
+    setState(() {
+      _keyFileChecking = false;
+      _keyFileError = keyFileCheckMessage(result);
     });
   }
 
@@ -295,12 +373,14 @@ class _LockScreenState extends ConsumerState<LockScreen> {
     UnlockMethod.pin => Icons.pin_outlined,
     UnlockMethod.masterPhrase => Icons.key_outlined,
     UnlockMethod.totp => Icons.qr_code_2_rounded,
+    UnlockMethod.keyFile => Icons.vpn_key_outlined,
   };
 
   static String _methodLabel(UnlockMethod method) => switch (method) {
     UnlockMethod.pin => 'PIN',
     UnlockMethod.masterPhrase => tr('Master password'),
     UnlockMethod.totp => tr('Authenticator app'),
+    UnlockMethod.keyFile => tr('Key file'),
   };
 
   @override
@@ -377,6 +457,9 @@ class _LockScreenState extends ConsumerState<LockScreen> {
                                         isFallback: false,
                                       ),
                                     UnlockMethod.totp => _buildTotpBody(
+                                      context,
+                                    ),
+                                    UnlockMethod.keyFile => _buildKeyFileBody(
                                       context,
                                     ),
                                     null => const SizedBox.shrink(),
@@ -469,6 +552,7 @@ class _LockScreenState extends ConsumerState<LockScreen> {
     final fallbackHeading = switch (shownMethod) {
       UnlockMethod.pin => tr('Too many wrong PINs'),
       UnlockMethod.totp => tr('Too many wrong codes'),
+      UnlockMethod.keyFile => tr('Too many wrong key files'),
       UnlockMethod.masterPhrase ||
       null => tr('Too many wrong attempts'), // masterPhrase case unreachable
     };
@@ -501,6 +585,41 @@ class _LockScreenState extends ConsumerState<LockScreen> {
             error: _phraseError,
             busy: _phraseChecking,
             onSubmit: _submitPhrase,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildKeyFileBody(BuildContext context) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final error = _keyFileError;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 32),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          AppIcon(Icons.vpn_key_outlined, size: 32, color: cs.primary),
+          const SizedBox(height: 12),
+          Text(
+            error ?? tr('Choose your key file to unlock XPENC.'),
+            textAlign: TextAlign.center,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: error != null ? cs.error : cs.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 24),
+          FilledButton.icon(
+            onPressed: _keyFileChecking ? null : _submitKeyFile,
+            icon: _keyFileChecking
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const AppIcon(Icons.file_open_outlined),
+            label: const Tr('Choose key file'),
           ),
         ],
       ),
@@ -587,3 +706,16 @@ class _ScreenshotShortcut extends StatelessWidget {
     );
   }
 }
+
+/// What a key file check says, for the lock screen and Verify (GitHub #242).
+String? keyFileCheckMessage(KeyFileCheck result) => switch (result) {
+  KeyFileCheck.valid => null,
+  KeyFileCheck.formattingDrift => tr(
+    'Almost: this is your key, but the file was changed. A text editor '
+    'added a byte-order mark, a newline or spaces. Save it again exactly '
+    'as it was.',
+  ),
+  KeyFileCheck.wrong => tr("That's not your key file"),
+  KeyFileCheck.unusable => tr("That file is empty, unreadable or too big to "
+      "be a key file"),
+};
