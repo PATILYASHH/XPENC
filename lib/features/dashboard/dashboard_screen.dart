@@ -1193,7 +1193,11 @@ class _ThisMonthCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final month = ref.watch(selectedMonthProvider);
-    final totals = ref.watch(monthTotalsProvider);
+    // "All time" in the top bar (GitHub #260): every entry ever.
+    final allTime = ref.watch(dashboardAllTimeProvider);
+    final totals = ref.watch(
+      allTime ? allTimeTotalsProvider : monthTotalsProvider,
+    );
     final startDay = ref.watch(budgetStartDayProvider);
     const me = DashboardWidget.thisMonth;
     final compact = ref.dashOption(me, 'style') == 'compact';
@@ -1224,7 +1228,7 @@ class _ThisMonthCard extends ConsumerWidget {
                 // Only shown once someone's opted into a payday-anchored
                 // cycle: the top bar's "Sep 2026" alone would otherwise
                 // misleadingly suggest the 1st.
-                if (startDay != 1) ...[
+                if (startDay != 1 && !allTime) ...[
                   Text(
                     budgetPeriodRangeLabel(month, startDay),
                     style: theme.textTheme.bodySmall?.copyWith(
@@ -2348,10 +2352,16 @@ class _SpendByCategorySection extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
-    final spendAsync = ref.watch(spendByCategoryProvider);
+    // "All time" in the top bar (GitHub #260): every expense ever.
+    final allTime = ref.watch(dashboardAllTimeProvider);
+    final spendAsync = ref.watch(
+      allTime ? allTimeSpendByCategoryProvider : spendByCategoryProvider,
+    );
     final cats = ref.watch(categoryMapProvider);
     final modes = ref.watch(modeMapProvider);
-    final modeSpend = ref.watch(modeSpendForPeriodProvider);
+    final modeSpend = ref.watch(
+      allTime ? allTimeModeSpendProvider : modeSpendForPeriodProvider,
+    );
 
     return spendAsync.when(
       data: (rawMap) {
@@ -2402,7 +2412,10 @@ class _SpendByCategorySection extends ConsumerWidget {
                     child: Padding(
                       padding: const EdgeInsets.all(20),
                       child: Text(
-                        past
+                        allTime
+                            ? tr('Nothing spent yet. It fills in as you add '
+                                  'expenses.')
+                            : past
                             ? tr('Nothing was spent this month.')
                             : tr(
                                 'Nothing spent yet this month. It fills in as '
@@ -2466,6 +2479,7 @@ class _SpendByCategorySection extends ConsumerWidget {
                                   : categoryRoute(
                                       id,
                                       month: ref.read(selectedMonthProvider),
+                                      allTime: allTime,
                                     ),
                             ),
                           ),
@@ -2486,6 +2500,7 @@ class _SpendByCategorySection extends ConsumerWidget {
                                 : categoryRoute(
                                     r.id,
                                     month: ref.read(selectedMonthProvider),
+                                    allTime: allTime,
                                   ),
                           ),
                         ),

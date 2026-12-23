@@ -25,7 +25,10 @@ import '../transactions/bulk_move.dart';
 /// transaction behind the figure. Open it by tapping a category.
 /// A category page's route, opened at the budget period anchored at [month]
 /// (a [selectedMonthProvider] value) when given — `?month=2026-10`.
-String categoryRoute(int categoryId, {DateTime? month}) => month == null
+String categoryRoute(int categoryId, {DateTime? month, bool allTime = false}) =>
+    allTime
+    ? '/more/categories/$categoryId?range=all'
+    : month == null
     ? '/more/categories/$categoryId'
     : '/more/categories/$categoryId?month='
           '${month.year}-${month.month.toString().padLeft(2, '0')}';
@@ -41,9 +44,18 @@ DateTime? parseMonthParam(String? value) {
 }
 
 class CategoryDetailScreen extends ConsumerStatefulWidget {
-  const CategoryDetailScreen({required this.categoryId, this.month, super.key});
+  const CategoryDetailScreen({
+    required this.categoryId,
+    this.month,
+    this.allTime = false,
+    super.key,
+  });
 
   final int categoryId;
+
+  /// Opens on "All time" — from the Dashboard's Spending list while it
+  /// shows all time (GitHub #260).
+  final bool allTime;
 
   /// The budget period the first tab shows, as a [selectedMonthProvider]
   /// value — set when the Dashboard's Spending list drills in at a past
@@ -57,7 +69,9 @@ class CategoryDetailScreen extends ConsumerStatefulWidget {
 
 class _CategoryDetailScreenState extends ConsumerState<CategoryDetailScreen>
     with TxSelection {
-  CategoryRange _range = CategoryRange.thisMonth;
+  late CategoryRange _range = widget.allTime
+      ? CategoryRange.allTime
+      : CategoryRange.thisMonth;
 
   @override
   Widget build(BuildContext context) {

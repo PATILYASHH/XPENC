@@ -4922,6 +4922,21 @@ class AppDatabase extends _$AppDatabase {
     });
   }
 
+  /// The date of the first entry — on [accountId] (either side of a
+  /// transfer) when given — or null when there's none. What "All time"
+  /// starts at on a statement (GitHub #260), rather than year 1900.
+  Future<DateTime?> firstTransactionDate({int? accountId}) async {
+    final first = transactions.date.min();
+    final q = selectOnly(transactions)..addColumns([first]);
+    if (accountId != null) {
+      q.where(
+        transactions.accountId.equals(accountId) |
+            transactions.toAccountId.equals(accountId),
+      );
+    }
+    return (await q.getSingle()).read(first);
+  }
+
   /// One-shot income/expense/category-breakdown snapshot for an arbitrary
   /// range — the data behind the Income & Expense Report PDF. [watchMonthTotals]
   /// takes a month + startDay and resolves the period itself; a report covers

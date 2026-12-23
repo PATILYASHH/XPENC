@@ -152,6 +152,15 @@ final modeSpendForPeriodProvider = Provider<Map<int, Money>>((ref) {
   );
 });
 
+/// [modeSpendForPeriodProvider] across every entry ever — the Dashboard's
+/// "All time" (GitHub #260).
+final allTimeModeSpendProvider = Provider<Map<int, Money>>(
+  (ref) => _modeSpend(
+    ref.watch(allTransactionsProvider).valueOrNull ?? const [],
+    (_) => true,
+  ),
+);
+
 /// [modeSpendForPeriodProvider] for a whole calendar year.
 final yearModeSpendProvider = Provider.family<Map<int, Money>, int>((
   ref,

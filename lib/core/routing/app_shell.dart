@@ -2213,16 +2213,25 @@ class _DashboardMonthButton extends ConsumerWidget {
     final month = ref.watch(selectedMonthProvider);
     final startDay = ref.watch(budgetStartDayProvider);
     final glass = AppSurface.of(context).isGlass;
+    // "All time" (GitHub #260) — see `dashboardAllTimeProvider`.
+    final allTime = ref.watch(dashboardAllTimeProvider);
+    final monthLabel = allTime
+        ? tr('All time')
+        : DateFormat('MMM yyyy').format(month);
 
     Future<void> pick() async {
       final picked = await showMonthPickerSheet(
         context,
-        selected: month,
+        selected: allTime ? MonthPickerSheet.allTime : month,
         current: budgetPeriodAnchorFor(DateTime.now(), startDay),
         startDay: startDay,
+        allowAllTime: true,
       );
-      if (picked != null) {
-        ref.read(selectedMonthProvider.notifier).state = picked;
+      if (picked == null) return;
+      if (picked == MonthPickerSheet.allTime) {
+        showDashboardAllTime(ref);
+      } else {
+        showDashboardMonth(ref, picked);
       }
     }
 
@@ -2237,7 +2246,7 @@ class _DashboardMonthButton extends ConsumerWidget {
             color: color,
           );
       return Semantics(
-        value: DateFormat('MMMM yyyy').format(month),
+        value: allTime ? tr('All time') : DateFormat('MMMM yyyy').format(month),
         child: GlassButton(
           size: _TonalIconButton.ball,
           tooltip: tr('Change month'),
@@ -2257,19 +2266,25 @@ class _DashboardMonthButton extends ConsumerWidget {
             child: FittedBox(
               fit: BoxFit.scaleDown,
               child: ExcludeSemantics(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      DateFormat('MMM').format(month),
-                      style: line(13, cs.onSurface),
-                    ),
-                    Text(
-                      DateFormat('yyyy').format(month),
-                      style: line(9.5, cs.primary),
-                    ),
-                  ],
-                ),
+                child: allTime
+                    ? AppIcon(
+                        Icons.all_inclusive_rounded,
+                        size: 22,
+                        color: cs.onSurface,
+                      )
+                    : Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            DateFormat('MMM').format(month),
+                            style: line(13, cs.onSurface),
+                          ),
+                          Text(
+                            DateFormat('yyyy').format(month),
+                            style: line(9.5, cs.primary),
+                          ),
+                        ],
+                      ),
               ),
             ),
           ),
@@ -2302,7 +2317,7 @@ class _DashboardMonthButton extends ConsumerWidget {
                   alignment: Alignment.centerLeft,
                   widthFactor: 1 - fold,
                   child: Text(
-                    DateFormat('MMM yyyy').format(month),
+                    monthLabel,
                     maxLines: 1,
                     softWrap: false,
                     // Gone before it's half folded, so it never reads as

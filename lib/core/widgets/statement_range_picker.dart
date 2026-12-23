@@ -12,6 +12,26 @@ Future<DateTimeRange?> pickStatementRange(BuildContext context) async {
   return picked?.range;
 }
 
+/// [pickStatementRangeOrAllTime] resolved to dates: "All time" runs from
+/// [firstEntry] (the first entry's date; today when there's none) to the
+/// end of today. Null is a cancel. For statement PDFs (GitHub #260),
+/// which print the range they cover.
+Future<DateTimeRange?> pickStatementRangeAllTimeFrom(
+  BuildContext context,
+  Future<DateTime?> Function() firstEntry,
+) async {
+  final picked = await pickStatementRangeOrAllTime(context);
+  if (picked == null) return null;
+  final range = picked.range;
+  if (range != null) return range;
+  final now = DateTime.now();
+  final first = await firstEntry() ?? now;
+  return DateTimeRange(
+    start: DateTime(first.year, first.month, first.day),
+    end: DateTime(now.year, now.month, now.day, 23, 59, 59),
+  );
+}
+
 /// [pickStatementRange] with an "All time" choice on top — for a ledger
 /// shared with someone, where the whole history is the usual ask. A null
 /// result is a cancel; a null `range` inside it is "All time".

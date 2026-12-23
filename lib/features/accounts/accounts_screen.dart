@@ -143,7 +143,11 @@ class AccountsScreen extends ConsumerWidget {
     BuildContext context,
     WidgetRef ref,
   ) async {
-    final range = await pickStatementRange(context);
+    // "All time" too (GitHub #260): every transaction, from the first.
+    final range = await pickStatementRangeAllTimeFrom(
+      context,
+      () => ref.read(dbProvider).firstTransactionDate(),
+    );
     if (range == null || !context.mounted) return;
 
     final messenger = ScaffoldMessenger.of(context);

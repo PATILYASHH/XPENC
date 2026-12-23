@@ -745,7 +745,11 @@ Future<void> _downloadStatement(
   WidgetRef ref,
   AccountRow account,
 ) async {
-  final range = await pickStatementRange(context);
+  // "All time" too (GitHub #260): from this account's first entry.
+  final range = await pickStatementRangeAllTimeFrom(
+    context,
+    () => ref.read(dbProvider).firstTransactionDate(accountId: account.id),
+  );
   if (range == null || !context.mounted) return;
 
   final messenger = ScaffoldMessenger.of(context);

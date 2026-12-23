@@ -219,6 +219,62 @@ final selectedMonthProvider = StateProvider<DateTime>(
       budgetPeriodAnchorFor(DateTime.now(), ref.watch(budgetStartDayProvider)),
 );
 
+/// The Dashboard's month button set to "All time" (GitHub #260). The This
+/// Month card and the Spending breakdown then cover every entry ever;
+/// everything about a budget period — budgets, Ready to assign, Safe to
+/// spend, Upcoming — keeps showing the current one, since an all-time
+/// budget means nothing. Kept apart from [selectedMonthProvider] rather
+/// than stored as a pretend month, so the many readers of that never see
+/// one. Picking any month turns it off: it watches the month, and resets.
+final dashboardAllTimeProvider = StateProvider<bool>((ref) {
+  ref.watch(selectedMonthProvider);
+  return false;
+});
+
+/// The Dashboard to "All time": the month goes back to the current period
+/// first (budgets and the like keep showing it), then the switch goes on —
+/// in that order, since a month change turns it off again.
+void showDashboardAllTime(WidgetRef ref) {
+  final startDay = ref.read(budgetStartDayProvider);
+  ref.read(selectedMonthProvider.notifier).state = budgetPeriodAnchorFor(
+    DateTime.now(),
+    startDay,
+  );
+  ref.read(dashboardAllTimeProvider.notifier).state = true;
+}
+
+/// The Dashboard to one [month] (a period anchor), "All time" off.
+void showDashboardMonth(WidgetRef ref, DateTime month) {
+  ref.read(selectedMonthProvider.notifier).state = month;
+  ref.read(dashboardAllTimeProvider.notifier).state = false;
+}
+
+/// The widest range a date can fall in — "All time" as a range.
+final allTimeStart = DateTime(1900);
+final allTimeEnd = DateTime(9999, 12, 31, 23, 59, 59);
+
+/// [monthTotalsProvider] across every entry ever.
+final allTimeTotalsProvider = StreamProvider<({Money income, Money expense})>(
+  (ref) => ref
+      .watch(dbProvider)
+      .watchTransactionsBetween(allTimeStart, allTimeEnd)
+      .map((rows) {
+        var income = const Money.zero();
+        var expense = const Money.zero();
+        for (final t in rows) {
+          if (t.type == TxType.income) income += t.amount;
+          if (t.type == TxType.expense) expense += t.amount;
+        }
+        return (income: income, expense: expense);
+      }),
+);
+
+/// [spendByCategoryProvider] across every entry ever.
+final allTimeSpendByCategoryProvider = StreamProvider<Map<int, Money>>(
+  (ref) =>
+      ref.watch(dbProvider).watchSpendByCategory(allTimeStart, allTimeEnd),
+);
+
 /// The day the last entry was saved for, from Add or Type it — this session
 /// only. The date sheet offers it beside Today and Yesterday, so a batch of
 /// entries for one past day is a tap each instead of a calendar hunt each

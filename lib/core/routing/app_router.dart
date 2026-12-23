@@ -504,6 +504,7 @@ final appRouter = GoRouter(
                         month: parseMonthParam(
                           state.uri.queryParameters['month'],
                         ),
+                        allTime: state.uri.queryParameters['range'] == 'all',
                       ),
                     ),
                   ],

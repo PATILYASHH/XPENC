@@ -1282,7 +1282,14 @@ class _GlassMonthPanelState extends ConsumerState<_GlassMonthPanel> {
 
   void _pick(DateTime month) {
     HapticFeedback.selectionClick();
-    ref.read(selectedMonthProvider.notifier).state = month;
+    showDashboardMonth(ref, month);
+    _glassMonthPicker.value = false;
+  }
+
+  /// "All time" (GitHub #260) — see `dashboardAllTimeProvider`.
+  void _pickAllTime() {
+    HapticFeedback.selectionClick();
+    showDashboardAllTime(ref);
     _glassMonthPicker.value = false;
   }
 
@@ -1290,7 +1297,9 @@ class _GlassMonthPanelState extends ConsumerState<_GlassMonthPanel> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
-    final selected = ref.watch(selectedMonthProvider);
+    final allTime = ref.watch(dashboardAllTimeProvider);
+    // Under "All time" no month is the picked one.
+    final selected = allTime ? DateTime(1) : ref.watch(selectedMonthProvider);
     final startDay = ref.watch(budgetStartDayProvider);
     final current = budgetPeriodAnchorFor(DateTime.now(), startDay);
     final canGoForward = _year < current.year;
@@ -1365,10 +1374,26 @@ class _GlassMonthPanelState extends ConsumerState<_GlassMonthPanel> {
           SizedBox(
             height: 40,
             width: double.infinity,
-            child: TextButton.icon(
-              onPressed: selected == current ? null : () => _pick(current),
-              icon: const AppIcon(Icons.today_rounded, size: 18),
-              label: const Tr('This month'),
+            child: Row(
+              children: [
+                Expanded(
+                  child: TextButton.icon(
+                    onPressed: selected == current
+                        ? null
+                        : () => _pick(current),
+                    icon: const AppIcon(Icons.today_rounded, size: 18),
+                    label: const Tr('This month'),
+                  ),
+                ),
+                Expanded(
+                  child: TextButton.icon(
+                    key: const Key('glassMonthAllTime'),
+                    onPressed: allTime ? null : _pickAllTime,
+                    icon: const AppIcon(Icons.all_inclusive_rounded, size: 18),
+                    label: const Tr('All time'),
+                  ),
+                ),
+              ],
             ),
           ),
         ],
