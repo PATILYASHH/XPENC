@@ -38,6 +38,7 @@ import 'core/l10n/pack_store.dart';
 import 'features/persons/shared_entries.dart';
 import 'features/security/lock_screen.dart';
 import 'core/l10n/l10n.dart';
+import 'core/connector/ai/ai_snapshot.dart';
 import 'core/connector/dues/dues_feed.dart';
 
 class XpencApp extends ConsumerStatefulWidget {
@@ -216,6 +217,11 @@ class _XpencAppState extends ConsumerState<XpencApp>
     // duress decoy's made-up bills (GitHub #245) never reach PLANR.
     if (ref.read(decoyActiveProvider)) return;
     await publishDues(ref.read(dbProvider));
+    // What AI apps may read, when the user turned that on — and a fresh
+    // round of their suggestions.
+    if (await publishAiSnapshot(ref.read(dbProvider))) {
+      unawaited(AiBridge.sync());
+    }
   }
 
   /// Send a first-time user through onboarding before anything else.
@@ -268,6 +274,7 @@ class _XpencAppState extends ConsumerState<XpencApp>
     if (state == AppLifecycleState.paused) {
       if (!ref.read(decoyActiveProvider)) {
         publishDues(ref.read(dbProvider)).ignore();
+        publishAiSnapshot(ref.read(dbProvider)).ignore();
       }
     }
     // `_passcodeKnown` guards a launch race: if the very first backgrounding

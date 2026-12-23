@@ -38,6 +38,7 @@ import '../../features/modes/mode_people_screen.dart';
 import '../../features/modes/mode_summary_screen.dart';
 import '../../features/modes/modes_screen.dart';
 import '../../features/categories/category_templates_screen.dart';
+import '../../features/connector/ai_suggestions_screen.dart';
 import '../../features/connector/connector_screen.dart';
 import '../../features/dashboard/dashboard_screen.dart';
 import '../../features/dashboard/total_money_screen.dart';
@@ -300,6 +301,12 @@ final appRouter = GoRouter(
                       path: 'notifications',
                       parentNavigatorKey: _rootKey,
                       builder: (_, _) => const NotificationsSettingsScreen(),
+                    ),
+                    // AI apps' suggestions, through Connector.
+                    GoRoute(
+                      path: 'ai-suggestions',
+                      parentNavigatorKey: _rootKey,
+                      builder: (_, _) => const AiSuggestionsScreen(),
                     ),
                     GoRoute(
                       path: 'quick-actions',

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/connector/dues/dues_feed.dart';
 import '../../core/platform/platform_features.dart';
 import '../../core/widgets/app_surfaces.dart';
+import '../connector/ai_suggestions_screen.dart';
 import '../../data/database.dart';
 import '../../data/providers.dart';
 import '../../core/l10n/l10n.dart';
@@ -191,6 +192,8 @@ class NotificationsSettingsScreen extends ConsumerWidget {
                 onChanged: (v) => _toggleShareDues(context, ref, v),
               ),
             ),
+            const SizedBox(height: 12),
+            const AiSharingCard(),
           ],
         ],
       ),
