@@ -1,15 +1,15 @@
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
-import 'package:path_provider/path_provider.dart';
 
 import '../../../data/database.dart';
 import '../../../data/tables.dart';
+import '../../budget_cycle.dart';
 import '../../money.dart';
 import '../../platform/platform_features.dart';
 import '../dues/dues_feed.dart';
+import 'ai_memory.dart';
 
 /// "Share with AI through CONECTR": what XPENC hands the Connector app for
 /// AI apps — Claude, ChatGPT — to read, and the switch for it.
@@ -180,67 +180,75 @@ Map<String, Object?> buildAiSnapshot({
   return {...base, 'transactions': recent.sublist(0, keep)};
 }
 
-/// Pure: the start of [period]'s current window containing [now] — weeks
-/// start on Monday, months and years on their first day.
-DateTime budgetWindowStart(BudgetPeriod period, DateTime now) {
-  final today = DateTime(now.year, now.month, now.day);
+/// Pure: [period]'s current window containing [now]. A month is XPENC's own
+/// budget month, from [startDay] (`Settings.budgetStartDay`); weeks start on
+/// Monday, years on their first day.
+({DateTime start, DateTime end}) budgetWindow(
+  BudgetPeriod period,
+  DateTime now,
+  int startDay,
+) {
+  const tick = Duration(milliseconds: 1);
+  final monday = DateTime(now.year, now.month, now.day - (now.weekday - 1));
   return switch (period) {
-    BudgetPeriod.weekly => today.subtract(Duration(days: today.weekday - 1)),
-    BudgetPeriod.monthly => DateTime(now.year, now.month),
-    BudgetPeriod.yearly => DateTime(now.year),
+    BudgetPeriod.weekly => (
+      start: monday,
+      end: DateTime(monday.year, monday.month, monday.day + 7).subtract(tick),
+    ),
+    BudgetPeriod.monthly => budgetPeriodFor(
+      budgetPeriodAnchorFor(now, startDay),
+      startDay,
+    ),
+    BudgetPeriod.yearly => (
+      start: DateTime(now.year),
+      end: DateTime(now.year + 1).subtract(tick),
+    ),
   };
 }
 
-/// Pure: what's been spent on [categoryId] and its sub-categories since
-/// [from]. Expenses only.
-int spentSince(
-  int categoryId,
-  DateTime from,
-  List<TransactionRow> transactions,
-  List<CategoryRow> categories,
-) {
-  final ids = {categoryId};
-  for (final c in categories) {
-    if (c.parentId == categoryId) ids.add(c.id);
-  }
-  var total = 0;
-  for (final t in transactions) {
-    if (t.type == TxType.expense &&
-        t.categoryId != null &&
-        ids.contains(t.categoryId) &&
-        !t.date.isBefore(from)) {
-      total += t.amount.paise;
+/// What each budget's category and its sub-categories have had spent in the
+/// current window — by the count Budgets itself uses, so split bills are in
+/// it, refunds come off, and trips stay out.
+Future<List<AiBudget>> budgetsWithSpend(AppDatabase db, DateTime now) async {
+  final startDay = (await db.getSettings()).budgetStartDay;
+  final categories = await db.watchAllCategories().first;
+  final spends = <BudgetPeriod, Map<int, Money>>{};
+  final out = <AiBudget>[];
+  for (final b in await db.watchBudgets().first) {
+    final window = budgetWindow(b.period, now, startDay);
+    final spend = spends[b.period] ??= await db
+        .watchSpendByCategory(window.start, window.end)
+        .first;
+    var spent = spend[b.categoryId]?.paise ?? 0;
+    for (final c in categories) {
+      if (c.parentId == b.categoryId && !c.isArchived) {
+        spent += spend[c.id]?.paise ?? 0;
+      }
     }
+    out.add((budget: b, spent: spent));
   }
-  return total;
+  return out;
 }
 
-/// The switch, kept on this phone only (a file beside the database, never
-/// in a backup): sharing is a choice per phone.
-abstract final class AiSharing {
-  static bool? _cached;
+/// Keeps Connector in step with the switch — on launch, on resume and going
+/// to the background. On: the snapshot. Off: the "delete it" Connector may
+/// have missed when the switch was turned. Never for the duress decoy (the
+/// caller checks). True when a snapshot was taken.
+Future<bool> syncAiSharing(AppDatabase db) async {
+  if (!PlatformFeatures.connectorFriendsApp) return false;
+  if (await AiMemory.isOn()) return publishAiSnapshot(db);
+  await stopSharingWithAi();
+  return false;
+}
 
-  static Future<File> _file() async =>
-      File('${(await getApplicationSupportDirectory()).path}/ai_sharing.json');
-
-  static Future<bool> isOn() async {
-    if (_cached != null) return _cached!;
-    try {
-      final f = await _file();
-      _cached =
-          f.existsSync() &&
-          (jsonDecode(await f.readAsString()) as Map)['on'] == true;
-    } catch (_) {
-      _cached = false;
-    }
-    return _cached!;
-  }
-
-  static Future<void> set(bool on) async {
-    _cached = on;
-    final f = await _file();
-    await f.writeAsString(jsonEncode({'on': on}), flush: true);
-  }
+/// Tells Connector to delete what AI apps could read. True once it has taken
+/// that, or when it never had anything; otherwise [syncAiSharing] asks again.
+Future<bool> stopSharingWithAi() async {
+  if (!await AiMemory.mayBeShared()) return true;
+  if (!await AiBridge.sendSnapshot(null)) return false;
+  // Turned on again meanwhile: there is a copy after all.
+  if (!await AiMemory.isOn()) await AiMemory.setShared(false);
+  return true;
 }
 
 /// Reads what AI apps may see from [db] and hands it to Connector, if the
@@ -250,7 +258,7 @@ abstract final class AiSharing {
 Future<bool> publishAiSnapshot(AppDatabase db) async {
   if (!PlatformFeatures.connectorFriendsApp) return false;
   try {
-    if (!await AiSharing.isOn()) return false;
+    if (!await AiMemory.isOn()) return false;
     final now = DateTime.now();
     final settings = await db.getSettings();
     final accounts = await db.watchAccounts().first;
@@ -271,18 +279,7 @@ Future<bool> publishAiSnapshot(AppDatabase db) async {
       if (name != null) tags.putIfAbsent(tt.transactionId, () => []).add(name);
     }
 
-    final budgets = [
-      for (final b in await db.watchBudgets().first)
-        (
-          budget: b,
-          spent: spentSince(
-            b.categoryId,
-            budgetWindowStart(b.period, now),
-            transactions,
-            categories,
-          ),
-        ),
-    ];
+    final budgets = await budgetsWithSpend(db, now);
 
     final balances = await db.watchAllPersonBalances().first;
     final entries = await db.watchAllPersonEntries().first;
@@ -327,6 +324,9 @@ Future<bool> publishAiSnapshot(AppDatabase db) async {
       people: people,
       dues: feed['dues'] as List<Object?>,
     );
+    // Turned off while this was being read: don't put the copy back.
+    if (!await AiMemory.isOn()) return false;
+    await AiMemory.setShared(true);
     return await AiBridge.sendSnapshot(jsonEncode(snapshot));
   } catch (e) {
     debugPrint('publishing the AI snapshot failed: $e');

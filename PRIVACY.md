@@ -1,6 +1,6 @@
 # XPENC Privacy Policy
 
-**Effective date:** 1 December 2026
+**Effective date:** 23 December 2026
 **Applies to:** XPENC for Android (package name `com.yash.xpenc`), version 1.1.0 and later
 **Developer:** Yash Patil (individual developer)
 **Contact:** feedback.yashpatil@gmail.com
@@ -106,6 +106,22 @@ PLANR alone; neither Connector nor PLANR sends it anywhere, and PLANR has no
 internet permission. This is on by default. Turn it off in Settings →
 Notifications → Send dues to PLANR: Connector deletes the list and PLANR
 clears its XPENC reminders.
+
+**Sharing with AI apps.** On Android you can turn on Settings → Notifications →
+Share with AI through CONECTR. It is **off by default**. While it's on, XPENC
+hands the Connector app a copy of your open accounts and balances, categories,
+about the last 400 days of transactions (with payees, notes and tags), budgets,
+Auto payments, loans, goals, the people you have a balance with (name, balance,
+due date) and upcoming dues. Connector uploads it to your CONECTR account on its
+server, where the AI apps you connected and approved, such as Claude or ChatGPT,
+can read it. What such an app then does with it is covered by that app's own
+privacy policy. The copy is replaced each time you use XPENC. AI apps can suggest
+an entry or a reminder; nothing is added until you accept it in XPENC, and your
+answer goes back to them. Receipt photos, your PIN and the duress ledger are
+never included. Turning it off asks Connector to delete the server's copy; if
+Connector can't be reached, XPENC says so and asks again each time you open it.
+What an AI app has already read can't be taken back. XPENC itself still has no
+internet permission — Connector does the sending.
 
 ## Backups and exports
 

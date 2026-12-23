@@ -1,8 +1,14 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
+import 'package:intl/intl.dart';
+
 import '../../../data/database.dart';
 import '../../../data/tables.dart';
+import '../../currency.dart';
+import '../../l10n/l10n.dart';
 import '../../money.dart';
+import 'ai_memory.dart';
 import 'ai_snapshot.dart';
 
 /// A change an AI app suggested through CONECTR, waiting for the user.
@@ -173,25 +179,181 @@ Future<Map<String, Object?>> applySuggestion(
   }
 }
 
-/// Accepts [s]: applies it, then tells Connector (and through it the AI
-/// app) how it went, and sends XPENC's new snapshot so the AI sees it.
-/// Returns the error to show, or null when it went in.
-Future<String?> acceptSuggestion(AppDatabase db, AiSuggestion s) async {
-  try {
-    final result = await applySuggestion(db, s);
-    await AiBridge.answer(s.id, 'applied', result);
-    await publishAiSnapshot(db);
-    return null;
-  } on AiApplyException catch (e) {
-    await AiBridge.answer(s.id, 'failed', {'error': e.message});
-    return e.message;
-  } on ArgumentError catch (e) {
-    // XPENC's own validation (a category of the wrong kind, say).
-    final message = e.message?.toString() ?? 'XPENC refused it';
-    await AiBridge.answer(s.id, 'failed', {'error': message});
-    return message;
+/// What accepting [s] would save, as label and value, read from the very
+/// fields [applySuggestion] uses — the summary is only words from the server,
+/// and this is what the user is saying yes to.
+List<(String, String)> suggestionDetails(
+  AiSuggestion s, {
+  required Map<int, AccountRow> accounts,
+  required Map<int, CategoryRow> categories,
+}) {
+  final p = s.payload;
+  String account(Object? id) => accounts[id]?.name ?? tr('Not in XPENC');
+  String amount(Object? raw, [String? code]) {
+    if (raw is! num) return '${raw ?? '—'}';
+    final money = Money(raw.toInt());
+    return code == null
+        ? MoneyFormat.symbol(money)
+        : MoneyFormat.symbolIn(money, currencyForCode(code));
+  }
+
+  String day(Object? raw) {
+    final d = DateTime.tryParse('$raw');
+    return d == null ? '${raw ?? '—'}' : DateFormat('d MMM yyyy').format(d);
+  }
+
+  switch (s.action) {
+    case 'add_transaction':
+      final transfer = p['type'] == 'transfer';
+      return [
+        (
+          tr('Type'),
+          switch (p['type']) {
+            'expense' => tr('Expense'),
+            'income' => tr('Income'),
+            'transfer' => tr('Transfer'),
+            final other => '$other',
+          },
+        ),
+        (
+          tr('Amount'),
+          amount(p['amount'], accounts[p['accountId']]?.currencyCode),
+        ),
+        (transfer ? tr('From') : tr('Account'), account(p['accountId'])),
+        if (transfer)
+          (tr('To'), account(p['toAccountId']))
+        else
+          (
+            tr('Category'),
+            p['categoryId'] == null
+                ? tr('None')
+                : categories[p['categoryId']]?.name ?? tr('Not in XPENC'),
+          ),
+        (tr('Date'), day(p['date'])),
+        if (_optText(p['payee'], 80) case final payee?) (tr('Payee'), payee),
+        if (_optText(p['note'], 300) case final note?) (tr('Note'), note),
+      ];
+    case 'add_reminder':
+      return [
+        (tr('Reminder'), _optText(p['title'], 60) ?? '—'),
+        (
+          tr('Type'),
+          switch (p['direction']) {
+            'pay' => tr('To pay'),
+            'receive' => tr('To receive'),
+            final other => '$other',
+          },
+        ),
+        if (p['amount'] != null) (tr('Amount'), amount(p['amount'])),
+        (tr('Due date'), day(p['dueDate'])),
+      ];
+    default:
+      return const [];
   }
 }
 
-Future<void> rejectSuggestion(AiSuggestion s) =>
-    AiBridge.answer(s.id, 'rejected');
+/// [json]'s suggestions still waiting for an answer from this phone.
+Future<List<AiSuggestion>> waitingSuggestions(String? json) async {
+  final all = parseSuggestions(json);
+  if (all.isEmpty) return all;
+  final answered = await AiMemory.answered();
+  return [
+    for (final s in all)
+      if (!answered.contains(s.id)) s,
+  ];
+}
+
+/// Accepts [s]: applies it, then tells Connector (and through it the AI
+/// app) how it went, and sends XPENC's new snapshot so the AI sees it.
+/// Returns the error to show, or null when it went in.
+///
+/// Once per suggestion, whatever Connector still lists: the answer is
+/// written down before the ledger is touched, so not even closing the app
+/// halfway can lead to a second entry.
+Future<String?> acceptSuggestion(AppDatabase db, AiSuggestion s) async {
+  if (!_answering.add(s.id)) return tr('Already answered');
+  try {
+    if ((await AiMemory.answered()).contains(s.id)) {
+      return tr('Already answered');
+    }
+    await AiMemory.remember(
+      AiAnswer(
+        s.id,
+        'failed',
+        result: const {'error': 'XPENC closed before it finished'},
+      ),
+    );
+    AiAnswer answer;
+    String? error;
+    try {
+      answer = AiAnswer(
+        s.id,
+        'applied',
+        result: await applySuggestion(db, s),
+      );
+    } on AiApplyException catch (e) {
+      error = e.message;
+      answer = AiAnswer(s.id, 'failed', result: {'error': error});
+    } on ArgumentError catch (e) {
+      // XPENC's own validation (a category of the wrong kind, say).
+      error = e.message?.toString() ?? 'XPENC refused it';
+      answer = AiAnswer(s.id, 'failed', result: {'error': error});
+    } catch (e) {
+      debugPrint('applying an AI suggestion failed: $e');
+      error = tr('Something went wrong');
+      answer = AiAnswer(
+        s.id,
+        'failed',
+        result: const {'error': 'XPENC could not save it'},
+      );
+    }
+    await AiMemory.remember(answer);
+    await deliverAnswers();
+    if (error == null) await publishAiSnapshot(db);
+    return error;
+  } catch (e) {
+    debugPrint('remembering an AI answer failed: $e');
+    return tr('Something went wrong');
+  } finally {
+    _answering.remove(s.id);
+  }
+}
+
+/// Being answered right now — a double tap, or two screens.
+final _answering = <String>{};
+
+/// False when it couldn't be written down; the suggestion then stays.
+Future<bool> rejectSuggestion(AiSuggestion s) async {
+  if (!_answering.add(s.id)) return true;
+  try {
+    if (!(await AiMemory.answered()).contains(s.id)) {
+      await AiMemory.remember(AiAnswer(s.id, 'rejected'));
+    }
+    await deliverAnswers();
+    return true;
+  } catch (e) {
+    debugPrint('remembering an AI answer failed: $e');
+    return false;
+  } finally {
+    _answering.remove(s.id);
+  }
+}
+
+/// Hands Connector every answer it hasn't taken yet; what it doesn't take
+/// now goes on the next launch or resume.
+Future<void> deliverAnswers() async {
+  try {
+    for (final a in await AiMemory.undelivered()) {
+      // Still being applied: its real answer follows.
+      if (_answering.contains(a.id) &&
+          a.result?['error'] == 'XPENC closed before it finished') {
+        continue;
+      }
+      if (await AiBridge.answer(a.id, a.status, a.result)) {
+        await AiMemory.remember(a.asDelivered);
+      }
+    }
+  } catch (e) {
+    debugPrint('delivering AI answers failed: $e');
+  }
+}

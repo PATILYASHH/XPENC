@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/connector/ai/ai_memory.dart';
 import '../../core/connector/ai/ai_requests.dart';
 import '../../core/connector/ai/ai_snapshot.dart';
 import '../../core/connector/shared/shared_bridge.dart';
@@ -24,15 +25,20 @@ final aiSuggestionsProvider = StreamProvider.autoDispose<List<AiSuggestion>>((
     yield const [];
     return;
   }
-  yield parseSuggestions(await AiBridge.requests());
+  yield await waitingSuggestions(await AiBridge.requests());
   await for (final _ in const SharedBridge().changes) {
-    yield parseSuggestions(await AiBridge.requests());
+    yield await waitingSuggestions(await AiBridge.requests());
   }
 });
 
 /// Whether "Share with AI through CONECTR" is on, on this phone.
 final aiSharingProvider = FutureProvider.autoDispose<bool>(
-  (ref) => AiSharing.isOn(),
+  (ref) => AiMemory.isOn(),
+);
+
+/// Turned off, but Connector hasn't taken the "delete it" yet.
+final _aiStopPendingProvider = FutureProvider.autoDispose<bool>(
+  (ref) async => !await AiMemory.isOn() && await AiMemory.mayBeShared(),
 );
 
 /// The switch in Settings → Notifications, and the way to the suggestions.
@@ -44,6 +50,7 @@ class AiSharingCard extends ConsumerWidget {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
     final on = ref.watch(aiSharingProvider).valueOrNull ?? false;
+    final stopPending = ref.watch(_aiStopPendingProvider).valueOrNull ?? false;
     final waiting = ref.watch(aiSuggestionsProvider).valueOrNull?.length ?? 0;
     return AppCard(
       child: Column(
@@ -65,6 +72,23 @@ class AiSharingCard extends ConsumerWidget {
                 ? null
                 : (v) => _toggle(context, ref, v),
           ),
+          if (stopPending)
+            ListTile(
+              contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+              leading: AppIcon(Icons.sync_problem_rounded, color: cs.error),
+              title: const Tr('Not deleted from CONECTR yet'),
+              subtitle: const Tr(
+                "The Connector app didn't answer. XPENC asks again each time "
+                'you open it. Until then AI apps may still read the last copy.',
+              ),
+              trailing: TextButton(
+                onPressed: () async {
+                  await stopSharingWithAi();
+                  ref.invalidate(_aiStopPendingProvider);
+                },
+                child: const Tr('Try again'),
+              ),
+            ),
           if (on || waiting > 0)
             ListTile(
               contentPadding: const EdgeInsets.symmetric(horizontal: 16),
@@ -84,13 +108,15 @@ class AiSharingCard extends ConsumerWidget {
   }
 
   Future<void> _toggle(BuildContext context, WidgetRef ref, bool on) async {
-    await AiSharing.set(on);
-    ref.invalidate(aiSharingProvider);
-    if (!on) {
-      // Connector deletes the copy AI apps could read.
-      await AiBridge.sendSnapshot(null);
-      return;
-    }
+    await AiMemory.setOn(on);
+    // Connector deletes the copy AI apps could read. If it doesn't take
+    // that, the card says so and XPENC keeps asking.
+    if (!on) await stopSharingWithAi();
+    if (!context.mounted) return;
+    ref
+      ..invalidate(aiSharingProvider)
+      ..invalidate(_aiStopPendingProvider);
+    if (!on) return;
     final sent = await publishAiSnapshot(ref.read(dbProvider));
     if (sent) {
       unawaited(AiBridge.sync());
@@ -149,11 +175,11 @@ class _AiSuggestionsScreenState extends ConsumerState<AiSuggestionsScreen> {
 
   Future<void> _reject(AiSuggestion s) async {
     setState(() => _busy = s.id);
-    await rejectSuggestion(s);
+    final kept = await rejectSuggestion(s);
     if (!mounted) return;
     setState(() {
       _busy = null;
-      _done.add(s.id);
+      if (kept) _done.add(s.id);
     });
   }
 
@@ -161,6 +187,8 @@ class _AiSuggestionsScreenState extends ConsumerState<AiSuggestionsScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
+    final accounts = ref.watch(accountMapProvider);
+    final categories = ref.watch(categoryMapProvider);
     final all = ref.watch(aiSuggestionsProvider).valueOrNull ?? const [];
     final list = [
       for (final s in all)
@@ -208,7 +236,36 @@ class _AiSuggestionsScreenState extends ConsumerState<AiSuggestionsScreen> {
                               ),
                             ),
                           ],
-                          const SizedBox(height: 4),
+                          const SizedBox(height: 8),
+                          for (final (label, value) in suggestionDetails(
+                            s,
+                            accounts: accounts,
+                            categories: categories,
+                          ))
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 4),
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  SizedBox(
+                                    width: 96,
+                                    child: Text(
+                                      label,
+                                      style: theme.textTheme.bodySmall
+                                          ?.copyWith(
+                                            color: cs.onSurfaceVariant,
+                                          ),
+                                    ),
+                                  ),
+                                  Expanded(
+                                    child: Text(
+                                      value,
+                                      style: theme.textTheme.bodyMedium,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
                           Row(
                             mainAxisAlignment: MainAxisAlignment.end,
                             children: [
