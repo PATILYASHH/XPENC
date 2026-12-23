@@ -4,6 +4,14 @@
  "minAppVersion": "1.6.8",
  "themes": [
   {
+   "id": "newyear27",
+   "name": "New Year 2027",
+   "description": "Midnight blue and gold, confetti and fireworks, and a night owl to see the year in",
+   "file": "packs/xpenc-theme-newyear27.json",
+   "bytes": 12912,
+   "updated": "2026-12-23"
+  },
+  {
    "id": "summer27",
    "name": "Summer 2027",
    "description": "Warm sand, sea blue and a low sun",

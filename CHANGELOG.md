@@ -47,6 +47,16 @@ Release process: see [docs/RELEASING.md](docs/RELEASING.md).
   cards, lights and bells hang across the top, and Santa passes over. Glass
   stays as it always was: in the earlier 1.6.8 betas Ice had taken its place,
   and whoever had Glass has it back, with the same settings.
+- **New Year 2027**, a theme to import from xpenc.in/themes. Midnight blue
+  and gold (champagne cream in light mode), with a faint 2027, fireworks and
+  stars on the Dashboard's first card. Gold, rose and mint confetti falls,
+  sparks rise, gold lights hang across the top, a shooting star passes over,
+  taps sparkle, and a night owl in a party hat holds ➕. Holding ➕ fires a
+  skyshot: a spark rises from your thumb, cracks open in the middle of the
+  screen and throws the actions out like its stars. Hidden amounts show four
+  firecrackers instead of dots, however large the amount. With reduced motion
+  on, the ring opens at once. On an older XPENC the theme still installs,
+  without the skyshot and the firecrackers.
 - **Screenshots and bills read properly.** Share a payment screenshot or a
   photo of a bill to XPENC and it now gets far more of them right, still
   entirely on your phone.

@@ -10,6 +10,8 @@ import '../money.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_motion.dart';
 import '../theme/glass.dart';
+import '../theme/theme_effects.dart';
+import '../theme/theme_mask.dart';
 import 'app_surfaces.dart';
 import '../../core/l10n/l10n.dart';
 
@@ -231,6 +233,33 @@ class MoneyText extends StatelessWidget {
                   : _decoy,
               style: textStyle,
             ),
+          ),
+        ),
+      );
+    }
+    // A theme's own stand-in: New Year's firecrackers.
+    final mask = hidden ? ThemeEffects.of(context)?.mask : null;
+    if (mask != null) {
+      return Semantics(
+        label: tr('Amount hidden'),
+        child: ExcludeSemantics(
+          child: Text.rich(
+            TextSpan(
+              children: [
+                if (MoneyFormat.showSymbol)
+                  TextSpan(text: '${displayCurrency.shownSymbol} '),
+                WidgetSpan(
+                  alignment: PlaceholderAlignment.middle,
+                  child: ThemeMaskGlyphs(
+                    mask: mask,
+                    size: (textStyle?.fontSize ?? 16) * 1.15,
+                  ),
+                ),
+              ],
+            ),
+            style: textStyle,
+            maxLines: 1,
+            softWrap: false,
           ),
         ),
       );

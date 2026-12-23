@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:xpenc/core/theme/snowy_card.dart';
 import 'package:xpenc/core/theme/app_colors.dart';
 import 'package:xpenc/core/theme/app_theme.dart';
+import 'package:xpenc/core/theme/firework_open.dart';
 import 'package:xpenc/core/theme/snow_motion.dart';
 import 'package:xpenc/core/theme/theme_effects.dart';
 import 'package:xpenc/core/theme/theme_effects_overlay.dart';
@@ -303,6 +304,69 @@ void main() {
 
       (raw['fall'] as List).first['count'] = 5000;
       expect(ThemeEffects.read(raw)!.fall, hasLength(effects.fall.length - 1));
+    });
+
+    test('New Year opens the hold ring as a skyshot; a style this build '
+        'does not know opens it as always', () {
+      final text = File(
+        '$site/packs/xpenc-theme-newyear27.json',
+      ).readAsStringSync();
+      final open = ThemePack.decode(text).effects!.ringOpen!;
+      expect(open.style, RingOpenStyle.firework);
+      expect(open.colors, isNotEmpty);
+      expect(ThemePack.decode(xmasText).effects!.ringOpen, isNull);
+
+      final raw = jsonDecode(text)['effects'] as Map;
+      raw['ringOpen'] = {
+        'style': 'confetti-cannon',
+        'colors': ['#FFFFFF'],
+      };
+      expect(ThemeEffects.read(raw)!.ringOpen, isNull);
+      // A theme with nothing but the opening still has effects.
+      expect(
+        ThemeEffects.read({
+          'ringOpen': {
+            'style': 'firework',
+            'colors': ['#F2C14E'],
+          },
+        })?.ringOpen,
+        isNotNull,
+      );
+    });
+
+    test('New Year hides amounts behind a fixed row of firecrackers', () {
+      final text = File(
+        '$site/packs/xpenc-theme-newyear27.json',
+      ).readAsStringSync();
+      final mask = ThemePack.decode(text).effects!.mask!;
+      expect(mask.count, 4);
+      expect(mask.parts, isNotEmpty);
+      expect(ThemePack.decode(xmasText).effects!.mask, isNull);
+      expect(ThemeMask.read({'parts': <Object>[]}), isNull);
+      expect(
+        ThemeMask.read({
+          'parts': [
+            {'path': 'M0 0L24 24z', 'color': '#FFFFFF'},
+          ],
+          'count': 40,
+        }),
+        isNull,
+      );
+    });
+
+    test('the skyshot: nothing flies before it cracks, and all of it has '
+        'landed by the end', () {
+      const before = FireworkOpen.crack - 0.01;
+      for (var i = 0; i < 8; i++) {
+        expect(FireworkOpen.ball(before, i), 0);
+        expect(FireworkOpen.ball(1, i), 1);
+      }
+      expect(FireworkOpen.cancel(before), 0);
+      expect(FireworkOpen.cancel(1), closeTo(1, 1e-9));
+      expect(FireworkOpen.label(before), 0);
+      expect(FireworkOpen.label(1), 1);
+      expect(FireworkOpen.dim(0), 0);
+      expect(FireworkOpen.dim(FireworkOpen.crack), 1);
     });
 
     test('a theme over Ice keeps the ice and brings its own ink', () {

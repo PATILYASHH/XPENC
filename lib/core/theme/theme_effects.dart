@@ -257,6 +257,75 @@ class ThemeHolder {
   };
 }
 
+/// How the hold-➕ ring opens under a theme, named in the file as
+/// `"ringOpen": { "style": "firework" }`.
+enum RingOpenStyle {
+  /// A spark rises from the thumb, cracks open in the middle of the screen
+  /// and throws the ring's balls out like the stars of a skyshot.
+  firework,
+}
+
+/// The hold-➕ ring's opening under a theme: New Year 2027's skyshot.
+@immutable
+class ThemeRingOpen {
+  const ThemeRingOpen({required this.style, required this.colors});
+
+  final RingOpenStyle style;
+
+  /// The sparks, in turn around the burst. Never empty.
+  final List<Color> colors;
+
+  static const maxColors = 8;
+
+  static ThemeRingOpen? read(Object? raw) {
+    if (raw is! Map) return null;
+    // One this build doesn't know opens as the ring always has.
+    final style = RingOpenStyle.values.asNameMap()[raw['style']];
+    final colors = [
+      if (raw['colors'] case final List list)
+        for (final c in list.take(maxColors)) ?themeColor(c),
+    ];
+    if (style == null || colors.isEmpty) return null;
+    return ThemeRingOpen(style: style, colors: List.unmodifiable(colors));
+  }
+
+  Map<String, Object?> toJson() => {
+    'style': style.name,
+    'colors': [for (final c in colors) themeHex(c)],
+  };
+}
+
+/// What stands in for a hidden amount under a theme — New Year 2027's
+/// firecrackers in place of `••••••`. Always [count] of them, never derived
+/// from the figure, so the mask can't hint at its size.
+@immutable
+class ThemeMask {
+  const ThemeMask({required this.parts, required this.count});
+
+  /// Drawn over one another on the same 24×24 grid, as one glyph.
+  final List<ThemeShapePaint> parts;
+  static const maxParts = 8;
+
+  final int count;
+
+  static ThemeMask? read(Object? raw) {
+    if (raw is! Map) return null;
+    final parts = [
+      if (raw['parts'] case final List list)
+        for (final p in list.take(maxParts))
+          if (p is Map) ?ThemeShapePaint.read(p),
+    ];
+    final count = themeNumber(raw, 'count', 1, 8, 4);
+    if (parts.isEmpty || count == null) return null;
+    return ThemeMask(parts: List.unmodifiable(parts), count: count.round());
+  }
+
+  Map<String, Object?> toJson() => {
+    'parts': [for (final p in parts) p.toJson()],
+    'count': count,
+  };
+}
+
 /// What an imported theme does beyond its colours (GitHub #258): shapes
 /// falling over every page, a string of lights along the top, snow lying on
 /// the cards, something flying by, someone holding the ➕, and a burst where
@@ -278,6 +347,8 @@ class ThemeEffects extends ThemeExtension<ThemeEffects> {
     this.tapCount = 0,
     this.flyBy,
     this.holder,
+    this.ringOpen,
+    this.mask,
   });
 
   static const maxFalls = 4;
@@ -305,6 +376,12 @@ class ThemeEffects extends ThemeExtension<ThemeEffects> {
   final int tapCount;
   final ThemeFlyBy? flyBy;
   final ThemeHolder? holder;
+
+  /// How the hold-➕ ring opens; as it always has when null.
+  final ThemeRingOpen? ringOpen;
+
+  /// What a hidden amount shows; `••••••` when null.
+  final ThemeMask? mask;
 
   /// Whether anything is drawn over the app, rather than on its cards.
   bool get hasOverlay =>
@@ -348,8 +425,14 @@ class ThemeEffects extends ThemeExtension<ThemeEffects> {
           : (themeNumber(tap as Map, 'count', 1, 16, 8) ?? 8).round(),
       flyBy: ThemeFlyBy.read(raw['flyBy']),
       holder: ThemeHolder.read(raw['holder']),
+      ringOpen: ThemeRingOpen.read(raw['ringOpen']),
+      mask: ThemeMask.read(raw['mask']),
     );
-    return effects.hasOverlay ? effects : null;
+    return effects.hasOverlay ||
+            effects.ringOpen != null ||
+            effects.mask != null
+        ? effects
+        : null;
   }
 
   Map<String, Object?> toJson() => {
@@ -368,6 +451,8 @@ class ThemeEffects extends ThemeExtension<ThemeEffects> {
     if (tap != null) 'tap': {...tap!.toJson(), 'count': tapCount},
     if (flyBy != null) 'flyBy': flyBy!.toJson(),
     if (holder != null) 'holder': holder!.toJson(),
+    if (ringOpen != null) 'ringOpen': ringOpen!.toJson(),
+    if (mask != null) 'mask': mask!.toJson(),
   };
 
   @override

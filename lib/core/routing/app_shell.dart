@@ -40,6 +40,7 @@ import '../theme/add_holder.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_motion.dart';
 import '../theme/bar_page_transition.dart';
+import '../theme/firework_open.dart';
 import '../theme/glass.dart';
 import '../theme/snow_motion.dart';
 import '../theme/snowy_card.dart';
@@ -726,6 +727,7 @@ class _AddButtonState extends ConsumerState<_AddButton> {
           actions: widget.actions,
           hoveredIndex: _hoveredIndex,
           gear: _gear,
+          launch: _origin,
         ),
       ),
     );
@@ -1252,11 +1254,15 @@ class _GlassQuickActionsState extends State<_GlassQuickActions>
 /// [hoveredIndex] is tracked by the long-press recognizer on the button
 /// itself (Flutter keeps routing a captured pointer's moves to whichever
 /// recognizer won it, regardless of what's drawn on top).
+///
+/// It appears at once, unless the theme opens it another way: New Year
+/// 2027's skyshot ([FireworkOpen]) rises from [launch] and bursts into it.
 class _HoldMenuOverlay extends StatelessWidget {
   const _HoldMenuOverlay({
     required this.actions,
     required this.hoveredIndex,
     required this.gear,
+    required this.launch,
   });
 
   final List<QuickActionSpec?> actions;
@@ -1265,11 +1271,26 @@ class _HoldMenuOverlay extends StatelessWidget {
   /// Where the ⚙ (edit in place) sits.
   final Offset gear;
 
+  /// Where the thumb went down on the ➕.
+  final Offset launch;
+
   static const _ballSize = 56.0;
   static const _hoveredSize = 66.0;
 
   @override
   Widget build(BuildContext context) {
+    final open = ThemeEffects.of(context)?.ringOpen;
+    if (open != null &&
+        open.style == RingOpenStyle.firework &&
+        !MediaQuery.disableAnimationsOf(context)) {
+      return _FireworkHoldMenu(menu: this, colors: open.colors);
+    }
+    return ring(context);
+  }
+
+  /// The menu at [t] of a firework opening ([FireworkOpen]), or fully open
+  /// when [t] is null.
+  Widget ring(BuildContext context, {double? t, List<Color>? colors}) {
     return IgnorePointer(
       child: LayoutBuilder(
         builder: (context, constraints) {
@@ -1278,35 +1299,70 @@ class _HoldMenuOverlay extends StatelessWidget {
             constraints.maxHeight / 2,
           );
           final radius = (constraints.maxWidth * 0.32).clamp(104.0, 140.0);
+          final slots = [
+            for (var i = 0; i < actions.length; i++)
+              holdMenuOptionCenter(center, holdMenuSlotAngles, radius, i),
+          ];
+          final shown = t == null ? 1.0 : FireworkOpen.label(t);
           return Stack(
             children: [
               Positioned.fill(
-                child: ColoredBox(color: Colors.black.withValues(alpha: 0.55)),
+                child: ColoredBox(
+                  color: Colors.black.withValues(
+                    alpha: 0.55 * (t == null ? 1 : FireworkOpen.dim(t)),
+                  ),
+                ),
               ),
+              if (t != null && colors != null)
+                Positioned.fill(
+                  child: CustomPaint(
+                    painter: FireworkOpenPainter(
+                      t: t,
+                      launch: launch,
+                      center: center,
+                      radius: radius,
+                      colors: colors,
+                      slots: [
+                        for (var i = 0; i < actions.length; i++)
+                          actions[i] == null ? null : slots[i],
+                      ],
+                    ),
+                  ),
+                ),
               ValueListenableBuilder<int>(
                 valueListenable: hoveredIndex,
                 builder: (context, hovered, _) => Stack(
                   clipBehavior: Clip.none,
                   children: [
-                    _HoldMenuGear(
-                      centre: gear,
-                      open: 1,
-                      hovered: hovered == _holdMenuGearIndex,
-                      glass: false,
+                    _fading(
+                      shown,
+                      _HoldMenuGear(
+                        centre: gear,
+                        open: shown,
+                        hovered: hovered == _holdMenuGearIndex,
+                        glass: false,
+                      ),
                     ),
-                    _label(context, center, radius, hovered),
-                    _cancelBall(context, center, hovered == -1),
+                    _fading(shown, _label(context, center, radius, hovered)),
+                    _cancelBall(
+                      context,
+                      center,
+                      hovered == -1,
+                      t == null ? 1 : FireworkOpen.cancel(t),
+                    ),
                     for (var i = 0; i < actions.length; i++)
                       _option(
                         context,
-                        holdMenuOptionCenter(
-                          center,
-                          holdMenuSlotAngles,
-                          radius,
-                          i,
-                        ),
+                        t == null
+                            ? slots[i]
+                            : Offset.lerp(
+                                center,
+                                slots[i],
+                                FireworkOpen.ball(t, i),
+                              )!,
                         actions[i],
                         hovered == i,
+                        t == null ? 1 : FireworkOpen.ballRaw(t, i),
                       ),
                   ],
                 ),
@@ -1317,6 +1373,28 @@ class _HoldMenuOverlay extends StatelessWidget {
       ),
     );
   }
+
+  /// [positioned] (a [Positioned]) faded to [opacity]: in a layer of its
+  /// own, since a [Positioned] has to sit right in the [Stack].
+  static Widget _fading(double opacity, Widget positioned) {
+    if (opacity >= 1) return positioned;
+    if (opacity <= 0) return const SizedBox.shrink();
+    return Positioned.fill(
+      child: Opacity(
+        opacity: opacity,
+        child: Stack(clipBehavior: Clip.none, children: [positioned]),
+      ),
+    );
+  }
+
+  /// A ball on its way out of a firework: small and faint as it leaves
+  /// the burst, full size by the time it lands.
+  static Widget _flying(double flown, Widget child) => flown >= 1
+      ? child
+      : Opacity(
+          opacity: (flown * 4).clamp(0.0, 1.0),
+          child: Transform.scale(scale: 0.35 + 0.65 * flown, child: child),
+        );
 
   /// The hovered action's name (or the cancel hint), floating above the
   /// ring.
@@ -1353,13 +1431,29 @@ class _HoldMenuOverlay extends StatelessWidget {
     );
   }
 
-  Widget _cancelBall(BuildContext context, Offset center, bool isHovered) {
+  Widget _cancelBall(
+    BuildContext context,
+    Offset center,
+    bool isHovered,
+    double pop,
+  ) {
     final cs = Theme.of(context).colorScheme;
     final size = isHovered ? _hoveredSize : _ballSize;
+    if (pop <= 0) return const SizedBox.shrink();
     return Positioned(
       left: center.dx - size / 2,
       top: center.dy - size / 2,
-      child: AnimatedContainer(
+      child: pop == 1
+          ? _cancelDisc(cs, size, isHovered)
+          : Transform.scale(
+              scale: pop,
+              child: _cancelDisc(cs, size, isHovered),
+            ),
+    );
+  }
+
+  Widget _cancelDisc(ColorScheme cs, double size, bool isHovered) =>
+      AnimatedContainer(
         duration: const Duration(milliseconds: 120),
         width: size,
         height: size,
@@ -1372,56 +1466,104 @@ class _HoldMenuOverlay extends StatelessWidget {
           color: isHovered ? cs.surface : cs.onSurface,
           size: isHovered ? 30 : 26,
         ),
-      ),
-    );
-  }
+      );
 
   Widget _option(
     BuildContext context,
     Offset center,
     QuickActionSpec? action,
     bool isHovered,
+    double flown,
   ) {
     final cs = Theme.of(context).colorScheme;
     final size = isHovered ? _hoveredSize : _ballSize;
+    if (flown <= 0) return const SizedBox.shrink();
 
     return Positioned(
       left: center.dx - size / 2,
       top: center.dy - size / 2,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 120),
-        width: size,
-        height: size,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          color: action == null
-              ? Colors.transparent
-              : isHovered
-              ? cs.secondary
-              : cs.surfaceContainerHighest,
-          border: action == null
-              ? Border.all(color: cs.outline.withValues(alpha: 0.5))
-              : null,
-          boxShadow: action == null
+      child: _flying(
+        flown,
+        AnimatedContainer(
+          duration: const Duration(milliseconds: 120),
+          width: size,
+          height: size,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: action == null
+                ? Colors.transparent
+                : isHovered
+                ? cs.secondary
+                : cs.surfaceContainerHighest,
+            border: action == null
+                ? Border.all(color: cs.outline.withValues(alpha: 0.5))
+                : null,
+            boxShadow: action == null
+                ? null
+                : [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.3),
+                      blurRadius: 8,
+                      offset: const Offset(0, 2),
+                    ),
+                  ],
+          ),
+          child: action == null
               ? null
-              : [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.3),
-                    blurRadius: 8,
-                    offset: const Offset(0, 2),
-                  ),
-                ],
+              : AppIcon(
+                  action.icon,
+                  color: isHovered ? Colors.white : cs.onSurface,
+                  size: isHovered ? 28 : 24,
+                ),
         ),
-        child: action == null
-            ? null
-            : AppIcon(
-                action.icon,
-                color: isHovered ? Colors.white : cs.onSurface,
-                size: isHovered ? 28 : 24,
-              ),
       ),
     );
   }
+}
+
+/// [_HoldMenuOverlay] opening as a skyshot ([FireworkOpen]), with a thud
+/// in the hand as it cracks.
+class _FireworkHoldMenu extends StatefulWidget {
+  const _FireworkHoldMenu({required this.menu, required this.colors});
+
+  final _HoldMenuOverlay menu;
+  final List<Color> colors;
+
+  @override
+  State<_FireworkHoldMenu> createState() => _FireworkHoldMenuState();
+}
+
+class _FireworkHoldMenuState extends State<_FireworkHoldMenu>
+    with SingleTickerProviderStateMixin {
+  late final _open = AnimationController(
+    vsync: this,
+    duration: FireworkOpen.duration,
+  )..forward();
+  bool _cracked = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _open.addListener(() {
+      if (!_cracked && _open.value >= FireworkOpen.crack) {
+        _cracked = true;
+        HapticFeedback.heavyImpact();
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _open.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: _open,
+    builder: (context, _) =>
+        widget.menu.ring(context, t: _open.value, colors: widget.colors),
+  );
 }
 
 /// `id -> label` for every configurable bottom-nav destination — the same

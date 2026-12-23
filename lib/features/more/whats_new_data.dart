@@ -185,6 +185,14 @@ const _whatsNewEntries = <WhatsNewEntry>[
         'happened.',
   ),
   WhatsNewEntry(
+    icon: Icons.celebration_rounded,
+    title: 'A New Year theme',
+    location: 'xpenc.in/themes → New Year 2027',
+    description:
+        'Midnight blue and gold, confetti and a night owl. Hold ➕ and it '
+        'bursts open like a firework; hidden amounts turn into firecrackers.',
+  ),
+  WhatsNewEntry(
     icon: Icons.ac_unit_rounded,
     title: 'A Christmas theme',
     location: 'xpenc.in/themes → Christmas 2026',
