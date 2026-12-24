@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
@@ -57,6 +58,7 @@ Map<String, Object?> buildAiSnapshot({
   List<({PersonRow person, Money balance, DateTime? due})> people = const [],
   List<Object?> dues = const [],
   Set<AiModule> modules = const {...AiModule.values},
+  bool canSuggest = true,
 }) {
   bool may(AiModule m) => modules.contains(m);
   final open = accounts.where((a) => !a.isArchived).toList();
@@ -79,6 +81,9 @@ Map<String, Object?> buildAiSnapshot({
     'version': aiSnapshotVersion,
     'updatedAt': now.millisecondsSinceEpoch,
     'currency': currency,
+    // CONECTR's server refuses AI apps' suggestions while this is false,
+    // rather than queueing ones XPENC wouldn't show.
+    'canSuggest': canSuggest,
     'accounts': [
       // A loan's or goal's balance is its own module's to show.
       for (final a in open)
@@ -340,6 +345,7 @@ Future<bool> publishAiSnapshot(AppDatabase db) async {
       people: people,
       dues: feed['dues'] as List<Object?>,
       modules: access.modules,
+      canSuggest: access.suggest,
     );
     if (!await AiMemory.isOn()) return false;
     await AiMemory.setShared(true);
@@ -347,7 +353,8 @@ Future<bool> publishAiSnapshot(AppDatabase db) async {
     // module turned off meanwhile: start over without it.
     final latest = await AiMemory.access();
     if (!latest.read) return false;
-    if (!setEquals(latest.modules, access.modules)) {
+    if (!setEquals(latest.modules, access.modules) ||
+        latest.suggest != access.suggest) {
       return publishAiSnapshot(db);
     }
     return await AiBridge.sendSnapshot(jsonEncode(snapshot));
@@ -355,6 +362,18 @@ Future<bool> publishAiSnapshot(AppDatabase db) async {
     debugPrint('publishing the AI snapshot failed: $e');
     return false;
   }
+}
+
+/// "Suggest entries" on or off. The copy says so too, so CONECTR's server
+/// stops (or starts) taking AI apps' suggestions for XPENC, instead of
+/// queueing ones the Review Inbox wouldn't show. True when Connector took
+/// the new copy, or when nothing is shared.
+Future<bool> setAiSuggest(AppDatabase db, bool on) async {
+  await AiMemory.setSuggest(on);
+  if (!await AiMemory.isOn()) return true;
+  final sent = await publishAiSnapshot(db);
+  if (sent) unawaited(AiBridge.sync());
+  return sent;
 }
 
 /// `xpenc/connector`'s AI methods — see `ConnectorChannel.kt`.
