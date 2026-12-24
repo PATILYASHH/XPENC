@@ -5,8 +5,9 @@ import '../sync/github_backup_api.dart';
 
 /// XPENC web's only network code: the browser's `fetch`, for Connector —
 /// reached only once the user has switched Connector on, and only ever to
-/// api.github.com (backups, `GithubBackupApi`) and Connector's own Supabase
-/// project (friends, `SupabaseFriendsApi`). `no_network_test` allows this
+/// the cloud they picked — api.github.com (`GithubBackupApi`) or
+/// www.googleapis.com (`DriveStore`) — and Connector's own Supabase project
+/// (sign-in, friends, `ExoCloudStore`). `no_network_test` allows this
 /// file and nothing else.
 class FetchTransport implements HttpTransport {
   const FetchTransport();
@@ -27,7 +28,11 @@ class FetchTransport implements HttpTransport {
     );
     final response = await _fetch(url.toString(), init).toDart;
     final buffer = await response.arrayBuffer().toDart;
-    return HttpReply(response.status, buffer.toDart.asUint8List());
+    return HttpReply(
+      response.status,
+      buffer.toDart.asUint8List(),
+      location: response.headers.get('location'),
+    );
   }
 }
 
@@ -45,5 +50,10 @@ extension type _RequestInit._(JSObject _) implements JSObject {
 
 extension type _Response._(JSObject _) implements JSObject {
   external int get status;
+  external _Headers get headers;
   external JSPromise<JSArrayBuffer> arrayBuffer();
+}
+
+extension type _Headers._(JSObject _) implements JSObject {
+  external String? get(String name);
 }

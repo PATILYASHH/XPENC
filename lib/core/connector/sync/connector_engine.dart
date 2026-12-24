@@ -1,25 +1,12 @@
 import 'dart:convert';
 import 'dart:math';
 
-import '../connector_handoff.dart' show connectorPulledFileName, gitBlobSha;
+import '../clouds/cloud_store.dart';
+import '../connector_handoff.dart' show gitBlobSha;
 import 'backup_meta.dart';
 import 'connector_state.dart';
-import 'github_backup_api.dart';
 import 'ledger_summary.dart';
 import 'sync_rules.dart';
-
-/// The repo and file every Connector device shares — the same names the
-/// Connector app uses (`CONECTR/lib/core/config/app_config.dart`,
-/// `SyncApp.xpenc`): one private `EXOBACKUPS` repo with a folder per app
-/// (GitHub #240 — XPENC web still wrote the old `XPENC-BACKUP` repo, so it
-/// and the phone never saw each other's backups).
-const connectorRepo = 'EXOBACKUPS';
-const connectorFile = 'XPENC BACKUP/$connectorPulledFileName';
-
-/// Where XPENC's backups went before [connectorRepo]. Read once, to carry
-/// the latest one across; never written again.
-const legacyConnectorRepo = 'XPENC-BACKUP';
-const legacyConnectorFile = connectorPulledFileName;
 
 /// The ledger, as Connector sees it: a backup dump to upload, and a way to
 /// replace everything with one that came down. Backup files may be locked
@@ -58,7 +45,7 @@ class OpenedBackup {
   final Map<String, dynamic>? lock;
 }
 
-/// GitHub's backup at one commit, downloaded and opened — what "Use it"
+/// The cloud's backup, that exact one, downloaded and opened — what "Use it"
 /// shows before anything is replaced, then imports as is.
 class FetchedBackup {
   const FetchedBackup(this.remote, this.opened);
@@ -77,7 +64,7 @@ class Uploaded extends SyncOutcome {}
 
 class UpToDate extends SyncOutcome {}
 
-/// GitHub holds a backup this browser won't upload over by itself — one
+/// The cloud holds a backup this browser won't upload over by itself — one
 /// from another device it hasn't imported, or ([emptyHere]) any backup
 /// while this browser's ledger is empty. The user picks: use it
 /// ([ConnectorEngine.fetch], then [ConnectorEngine.importFetched]) or keep
@@ -102,30 +89,53 @@ class RemoteWaiting extends SyncOutcome {
 /// [uploadVerdict]'s; this class only does the I/O around it.
 class ConnectorEngine {
   ConnectorEngine({
-    required this.api,
+    required this.cloud,
     required this.store,
     required this.ledger,
     required this.deviceName,
     DateTime Function()? now,
   }) : _now = now ?? DateTime.now;
 
-  final GithubBackupApi api;
+  /// The way into the cloud a state is signed in to. Asked for once per
+  /// operation; it may fill in the state's `login`.
+  final CloudStore Function(ConnectorState state) cloud;
   final ConnectorStore store;
   final ConnectorLedger ledger;
   final String deviceName;
   final DateTime Function() _now;
 
-  /// Signs this browser in with a token from Connector's GitHub sign-in, and
-  /// the Connector account's own [session] that came with it.
-  void connect(String token, {ConnectorSession? session}) {
-    final state = store.load()
+  /// Signs this browser in to [to] with a [token] from Connector's sign-in
+  /// (ExoCloud needs none, but a key: [setExoCloudKey]), and the Connector
+  /// account's own [session] that came with it. [login] is who it is, if
+  /// that's known already.
+  void connect(
+    String? token, {
+    Cloud to = Cloud.github,
+    String? login,
+    ConnectorSession? session,
+  }) {
+    final old = store.load();
+    // Another cloud is another set of backups: nothing learned from the old
+    // one holds there, so this browser joins it as a new device and asks
+    // about whatever it finds.
+    final state = old.cloud == to
+        ? old
+        : (ConnectorState()
+            ..cloud = to
+            ..deviceId = _newDeviceId());
+    state
       ..token = token
-      ..problem = null;
-    state.deviceId ??= _newDeviceId();
+      ..login = login
+      ..needsLogin = false
+      ..problem = null
+      ..deviceId ??= _newDeviceId();
     store
       ..save(state)
       ..saveSession(session);
   }
+
+  void setExoCloudKey(List<int>? key) =>
+      store.save(store.load()..exoKey = key == null ? null : base64Encode(key));
 
   /// Forgets the sign-in and what was learned with it; the ledger stays.
   /// So does which commit this browser's data is built on — like the
@@ -137,6 +147,7 @@ class ConnectorEngine {
       ..clear()
       ..save(
         ConnectorState()
+          ..cloud = old.cloud
           ..deviceId = old.deviceId
           ..baseCommitSha = old.baseCommitSha
           ..baselineDataSha = old.baselineDataSha,
@@ -147,14 +158,14 @@ class ConnectorEngine {
   /// otherwise reports what's stopping it.
   Future<SyncOutcome> sync() async {
     final state = store.load();
-    final token = _token(state);
-    final owner = state.login ??= await api.login(token);
-    final remote = await _latestRemote(token, owner);
+    final cloud = _cloudOf(state);
+    final remote = await cloud.latest();
     final dump = await ledger.export();
     final dataSha = ledgerFingerprint(dump);
     state
       ..remote = remote
       ..lastCheckAt = _now().toUtc()
+      ..needsLogin = false
       ..problem = null;
 
     switch (uploadVerdict(
@@ -182,19 +193,19 @@ class ConnectorEngine {
         store.save(state);
         return UpToDate();
       case UploadVerdict.upload:
-        await _upload(state, token, owner, remote, dump, dataSha);
+        await _upload(state, cloud, remote, dump, dataSha);
         return Uploaded();
     }
   }
 
-  /// [remote]'s backup, the exact commit the user was shown, downloaded
+  /// [remote]'s backup, the exact one the user was shown, downloaded
   /// and opened. It may ask for the backup's password. Nothing changes here
   /// until [importFetched].
   Future<FetchedBackup> fetch(RemoteBackup remote) async {
     final state = store.load();
     final text = await _remoteText(state, remote);
     if (text == null) {
-      throw StateError('That backup is no longer on GitHub.');
+      throw StateError('That backup is no longer there.');
     }
     return FetchedBackup(
       remote,
@@ -226,21 +237,20 @@ class ConnectorEngine {
 
   /// "Keep this browser's": uploads over [remote] although it came from
   /// elsewhere — only ever on the user's say-so. Still compare-and-swap:
-  /// if yet another device uploaded meanwhile, GitHub refuses. Locked the
+  /// if yet another device uploaded meanwhile, it's refused. Locked the
   /// way [remote] is (which may ask for its password), or, if it isn't,
   /// the way this browser's uploads already were: replacing a plain backup
   /// never unlocks this browser's.
   Future<void> overwriteRemote(RemoteBackup remote) async {
     final state = store.load();
-    final token = _token(state);
-    final owner = state.login ??= await api.login(token);
+    final cloud = _cloudOf(state);
     final text = await _remoteText(state, remote);
     if (text != null) {
       state.lock =
           await ledger.lockOf(text, knownLock: state.lock) ?? state.lock;
     }
     final dump = await ledger.export();
-    await _upload(state, token, owner, remote, dump, ledgerFingerprint(dump));
+    await _upload(state, cloud, remote, dump, ledgerFingerprint(dump));
   }
 
   /// "Not now" to [remote]: not asked about again; uploads stay held.
@@ -265,41 +275,19 @@ class ConnectorEngine {
   }
 
   Future<String?> _remoteText(ConnectorState state, RemoteBackup remote) async {
-    final token = _token(state);
-    final owner = state.login ??= await api.login(token);
-    final bytes = await api.fileBytes(
-      token,
-      owner,
-      connectorRepo,
-      connectorFile,
-      ref: remote.commitSha,
-    );
+    final bytes = await _cloudOf(state).download(remote);
     return bytes == null ? null : utf8.decode(bytes);
   }
 
   Future<void> _upload(
     ConnectorState state,
-    String token,
-    String owner,
+    CloudStore cloud,
     RemoteBackup? remote,
     Map<String, dynamic> dump,
     String dataSha,
   ) async {
-    if (!await api.repoExists(token, owner, connectorRepo)) {
-      await api.createPrivateRepo(token, connectorRepo);
-    }
     final bytes = utf8.encode(await ledger.fileText(dump, lock: state.lock));
-    // The file as of the commit just checked: if another device pushed
-    // since, the write is refused instead of replacing what nobody saw.
-    final existingSha = remote == null
-        ? null
-        : await api.fileSha(
-            token,
-            owner,
-            connectorRepo,
-            connectorFile,
-            ref: remote.commitSha,
-          );
+    final existingSha = remote == null ? null : await cloud.contentSha(remote);
     final now = _now().toUtc();
     if (existingSha != null && existingSha == gitBlobSha(bytes)) {
       store.save(
@@ -315,89 +303,21 @@ class ConnectorEngine {
       backupModifiedAt: now,
       sourceFileName: _backupName(now.toLocal()),
     );
-    final commitSha = await api.putFile(
-      token,
-      owner,
-      connectorRepo,
-      connectorFile,
-      bytes: bytes,
-      message: meta.toCommitMessage(),
-      existingSha: existingSha,
-    );
+    final uploaded = await cloud.upload(bytes, meta, replacing: remote);
     store.save(
       state
-        ..baseCommitSha = commitSha
+        ..baseCommitSha = uploaded.commitSha
         ..baselineDataSha = dataSha
-        ..remote = RemoteBackup(
-          commitSha: commitSha,
-          committedAt: now,
-          meta: meta,
-        )
+        ..remote = uploaded
         ..dismissedCommitSha = null
         ..lastUploadAt = now
         ..problem = null,
     );
   }
 
-  Future<RemoteBackup?> _latestRemote(String token, String owner) async {
-    final commit =
-        await api.latestCommit(token, owner, connectorRepo, connectorFile) ??
-        await _carryOverLegacy(token, owner);
-    if (commit == null) return null;
-    return RemoteBackup(
-      commitSha: commit.sha,
-      committedAt: commit.date,
-      meta: BackupMeta.parse(commit.message),
-    );
-  }
-
-  /// The old repo was looked at this run; see [_carryOverLegacy].
-  bool _legacyChecked = false;
-
-  /// The first time [connectorRepo] has no XPENC backup, the old
-  /// [legacyConnectorRepo]'s latest is copied in — same bytes, same commit
-  /// message — exactly as the Connector app does, so nothing is lost and
-  /// devices that were in step stay in step. The old repo is left as it was.
-  Future<RemoteCommit?> _carryOverLegacy(String token, String owner) async {
-    if (_legacyChecked) return null;
-    _legacyChecked = true;
-    final legacy = await api.latestCommit(
-      token,
-      owner,
-      legacyConnectorRepo,
-      legacyConnectorFile,
-    );
-    if (legacy == null) return null;
-    final bytes = await api.fileBytes(
-      token,
-      owner,
-      legacyConnectorRepo,
-      legacyConnectorFile,
-      ref: legacy.sha,
-    );
-    if (bytes == null) return null;
-    if (!await api.repoExists(token, owner, connectorRepo)) {
-      await api.createPrivateRepo(token, connectorRepo);
-    }
-    try {
-      await api.putFile(
-        token,
-        owner,
-        connectorRepo,
-        connectorFile,
-        bytes: bytes,
-        message: legacy.message,
-      );
-    } on GithubConflict {
-      // Another device carried it over first: that copy is the one.
-    }
-    return api.latestCommit(token, owner, connectorRepo, connectorFile);
-  }
-
-  static String _token(ConnectorState state) {
-    final token = state.token;
-    if (token == null) throw StateError('Connector isn\'t connected.');
-    return token;
+  CloudStore _cloudOf(ConnectorState state) {
+    if (!state.connected) throw StateError('Connector isn\'t connected.');
+    return cloud(state);
   }
 
   static String _newDeviceId() {

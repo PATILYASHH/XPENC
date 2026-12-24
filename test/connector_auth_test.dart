@@ -32,6 +32,7 @@ void main() {
     final url = api.authorizeUrl(
       redirectTo: 'https://www.xpenc.in/web',
       challenge: 'chal',
+      scopes: 'repo',
     );
     expect(url.path, '/auth/v1/authorize');
     expect(url.queryParameters, {
@@ -54,7 +55,7 @@ void main() {
     expect(fake.lastUrl!.queryParameters['grant_type'], 'pkce');
     expect(fake.lastUrl!.query, isNot(contains('c1')));
     expect(fake.lastBody, {'auth_code': 'c1', 'code_verifier': 'v1'});
-    expect(signedIn.githubToken, 'gho_x');
+    expect(signedIn.providerToken, 'gho_x');
     expect(signedIn.session.refreshToken, 'r1');
     expect(signedIn.session.expiresAt, DateTime.utc(2026, 10, 25, 1));
   });

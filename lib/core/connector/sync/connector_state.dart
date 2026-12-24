@@ -1,3 +1,4 @@
+import '../clouds/cloud_store.dart' show Cloud;
 import 'backup_meta.dart';
 
 /// Everything XPENC web's Connector remembers, in one JSON blob (see
@@ -5,10 +6,23 @@ import 'backup_meta.dart';
 class ConnectorState {
   ConnectorState();
 
-  /// The GitHub token Connector's sign-in handed back — the same kind of
-  /// token, from the same sign-in, as the Connector app's.
+  /// Where this browser's backups go. Kept across a disconnect, with
+  /// [baseCommitSha], which only means something there.
+  Cloud cloud = Cloud.github;
+
+  /// The GitHub or Google token Connector's sign-in handed back — the same
+  /// kind of token, from the same sign-in, as the Connector app's. ExoCloud
+  /// has none: it goes by the account's session.
   String? token;
+
+  /// Who's signed in, to show: a GitHub username, or an email address.
   String? login;
+
+  /// ExoCloud's key, base64. Null until it's made or typed in.
+  String? exoKey;
+
+  /// Syncing waits for the user to sign in again.
+  bool needsLogin = false;
 
   /// Who this browser is in commit trailers — random, made once.
   String? deviceId;
@@ -21,7 +35,7 @@ class ConnectorState {
   /// once the ledger stops matching it.
   String? baselineDataSha;
 
-  /// GitHub's newest backup, as last seen.
+  /// The cloud's newest backup, as last seen.
   RemoteBackup? remote;
 
   /// A backup from elsewhere the user said "Not now" to — asked about once,
@@ -31,21 +45,29 @@ class ConnectorState {
   DateTime? lastUploadAt;
   DateTime? lastCheckAt;
 
-  /// The key GitHub's backup was locked with when this browser took it in
+  /// The key the cloud's backup was locked with when this browser took it in
   /// or kept its own over it (the ledger's own key format, opaque here).
   /// Uploads are locked with it too, so a phone that encrypts its backups
-  /// never finds this browser's in plain text in the repo's history. Null:
+  /// never finds this browser's in plain text in the cloud. Null:
   /// that backup wasn't locked, and neither are uploads.
   Map<String, dynamic>? lock;
 
   /// Why sync is stuck, for the Connector page. Null when fine.
   String? problem;
 
-  bool get connected => token != null;
+  bool get connected =>
+      cloud == Cloud.exoCloud ? exoKey != null && login != null : token != null;
+
+  /// Signed in to ExoCloud, but its key isn't on this browser yet.
+  bool get awaitingKey =>
+      cloud == Cloud.exoCloud && login != null && exoKey == null;
 
   Map<String, dynamic> toJson() => {
+    'cloud': cloud.key,
     'token': token,
     'login': login,
+    'exoKey': exoKey,
+    'needsLogin': needsLogin,
     'deviceId': deviceId,
     'baseCommitSha': baseCommitSha,
     'baselineDataSha': baselineDataSha,
@@ -61,8 +83,12 @@ class ConnectorState {
     DateTime? time(String key) => DateTime.tryParse(json[key] as String? ?? '');
     final remote = json['remote'] as Map<String, dynamic>?;
     return ConnectorState()
+      // Absent before there was a choice: it was GitHub.
+      ..cloud = Cloud.fromKey(json['cloud'] as String?) ?? Cloud.github
       ..token = json['token'] as String?
       ..login = json['login'] as String?
+      ..exoKey = json['exoKey'] as String?
+      ..needsLogin = json['needsLogin'] as bool? ?? false
       ..deviceId = json['deviceId'] as String?
       ..baseCommitSha = json['baseCommitSha'] as String?
       ..baselineDataSha = json['baselineDataSha'] as String?

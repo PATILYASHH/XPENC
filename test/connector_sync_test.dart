@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:xpenc/core/connector/clouds/github_store.dart';
 import 'package:xpenc/core/connector/connector_handoff.dart';
 import 'package:xpenc/core/connector/sync/backup_meta.dart';
 import 'package:xpenc/core/connector/sync/connector_engine.dart';
@@ -28,7 +29,7 @@ void main() {
       'transactions': <Object>[],
     });
     engine = ConnectorEngine(
-      api: GithubBackupApi(github),
+      cloud: (state) => GithubStore(GithubBackupApi(github), state),
       store: store,
       ledger: ledger,
       deviceName: 'XPENC web · Chrome',

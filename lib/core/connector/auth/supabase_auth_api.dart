@@ -42,8 +42,24 @@ class ConnectorAuthException implements Exception {
   String toString() => message;
 }
 
-/// Connector's sign-in, as XPENC web does it: Supabase Auth with GitHub,
-/// the same project and the same `repo` access the Connector app asks for.
+/// Who vouches for the sign-in.
+enum LoginProvider { github, google }
+
+/// A finished sign-in.
+class SignedIn {
+  const SignedIn({required this.session, this.providerToken, this.login});
+
+  final ConnectorSession session;
+
+  /// GitHub's or Google's own token; none after an email code.
+  final String? providerToken;
+
+  /// The account's email address, or else its username there.
+  final String? login;
+}
+
+/// Connector's sign-in, as XPENC web does it: Supabase Auth, the same
+/// project the Connector app signs in with.
 class SupabaseAuthApi {
   SupabaseAuthApi(this._http, {required this.authUrl, required this.anonKey});
 
@@ -55,52 +71,84 @@ class SupabaseAuthApi {
 
   /// Where the page sends the browser to sign in. Supabase sends it back to
   /// [redirectTo] with `?code=…`.
-  Uri authorizeUrl({required String redirectTo, required String challenge}) =>
-      Uri.parse('$authUrl/auth/v1/authorize').replace(
-        queryParameters: {
-          'provider': 'github',
-          'scopes': 'repo',
-          'redirect_to': redirectTo,
-          'code_challenge': challenge,
-          'code_challenge_method': 's256',
-        },
-      );
+  ///
+  /// [scopes] is the access asked for beyond who you are: `repo` for GitHub
+  /// backups, `drive.file` for Drive's, none for ExoCloud. [prompt] and
+  /// [loginHint] go on to Google.
+  Uri authorizeUrl({
+    required String redirectTo,
+    required String challenge,
+    LoginProvider provider = LoginProvider.github,
+    String? scopes,
+    String? prompt,
+    String? loginHint,
+  }) => Uri.parse('$authUrl/auth/v1/authorize').replace(
+    queryParameters: {
+      'provider': provider.name,
+      'scopes': ?scopes,
+      'prompt': ?prompt,
+      'login_hint': ?loginHint,
+      'redirect_to': redirectTo,
+      'code_challenge': challenge,
+      'code_challenge_method': 's256',
+    },
+  );
 
-  /// Trades the returned [code] for the GitHub token and the Connector
+  /// Trades the returned [code] for the provider's token and the Connector
   /// session — in a request body, over HTTPS, never in an address.
-  Future<({String githubToken, ConnectorSession session})> exchange({
+  Future<SignedIn> exchange({
     required String code,
     required String verifier,
     required DateTime now,
   }) async {
-    final reply = await _http.send(
-      'POST',
-      Uri.parse('$authUrl/auth/v1/token?grant_type=pkce'),
-      headers: {
-        'apikey': anonKey,
-        'Authorization': 'Bearer $anonKey',
-        'Content-Type': 'application/json',
-        'Accept': 'application/json',
-      },
-      body: utf8.encode(
-        jsonEncode({'auth_code': code, 'code_verifier': verifier}),
-      ),
-    );
-    final json = _json(reply);
-    final githubToken = json['provider_token'];
+    final reply = await _post('token?grant_type=pkce', {
+      'auth_code': code,
+      'code_verifier': verifier,
+    });
+    return _signedIn(_json(reply), now);
+  }
+
+  /// Emails a 6-digit code, for an account that signs in that way.
+  Future<void> sendEmailCode(String email) async =>
+      _json(await _post('otp', {'email': email, 'create_user': true}));
+
+  Future<SignedIn> verifyEmailCode(
+    String email,
+    String code, {
+    required DateTime now,
+  }) async => _signedIn(
+    _json(
+      await _post('verify', {'type': 'email', 'email': email, 'token': code}),
+    ),
+    now,
+  );
+
+  Future<HttpReply> _post(String path, Map<String, Object> body) => _http.send(
+    'POST',
+    Uri.parse('$authUrl/auth/v1/$path'),
+    headers: {
+      'apikey': anonKey,
+      'Authorization': 'Bearer $anonKey',
+      'Content-Type': 'application/json',
+      'Accept': 'application/json',
+    },
+    body: utf8.encode(jsonEncode(body)),
+  );
+
+  static SignedIn _signedIn(Map<String, dynamic> json, DateTime now) {
     final access = json['access_token'];
     final refresh = json['refresh_token'];
     final expiresIn = json['expires_in'];
-    if (githubToken is! String || githubToken.isEmpty) {
-      throw ConnectorAuthException(
-        "GitHub didn't hand over access. Try Connect GitHub again.",
-      );
-    }
     if (access is! String || refresh is! String || expiresIn is! num) {
       throw ConnectorAuthException('The sign-in came back incomplete.');
     }
-    return (
-      githubToken: githubToken,
+    final user = json['user'] as Map<String, dynamic>?;
+    final email = user?['email'] as String?;
+    return SignedIn(
+      providerToken: json['provider_token'] as String?,
+      login: email != null && email.isNotEmpty
+          ? email
+          : (user?['user_metadata'] as Map?)?['user_name'] as String?,
       session: ConnectorSession(
         accessToken: access,
         refreshToken: refresh,
@@ -117,9 +165,7 @@ class SupabaseAuthApi {
     if (reply.status >= 200 && reply.status < 300 && json != null) return json;
     // A code already used, or left too long — the sign-in itself is done.
     if ('${json?['error_code']}'.startsWith('flow_state_')) {
-      throw ConnectorAuthException(
-        'that sign-in expired. Try Connect GitHub again.',
-      );
+      throw ConnectorAuthException('that sign-in expired. Try again.');
     }
     final message =
         json?['error_description'] ??

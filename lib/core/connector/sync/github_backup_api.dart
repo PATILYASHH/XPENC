@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import '../clouds/cloud_store.dart' show CloudConflict, CloudException;
+
 /// One HTTP exchange. XPENC web's is the browser's `fetch`
 /// (`web/fetch_transport.dart`) — the only network code XPENC has, and only
 /// ever reached once Connector is switched on. Tests use a fake.
@@ -14,19 +16,19 @@ abstract interface class HttpTransport {
 }
 
 class HttpReply {
-  const HttpReply(this.status, this.body);
+  const HttpReply(this.status, this.body, {this.location});
 
   final int status;
   final Uint8List body;
 
+  /// The `Location` header, where there is one (a Drive upload session).
+  final String? location;
+
   String get text => utf8.decode(body, allowMalformed: true);
 }
 
-class GithubApiException implements Exception {
-  GithubApiException(this.statusCode, this.message);
-
-  final int statusCode;
-  final String message;
+class GithubApiException extends CloudException {
+  GithubApiException(super.statusCode, super.message);
 
   @override
   String toString() => 'GitHub error $statusCode: $message';
@@ -34,7 +36,7 @@ class GithubApiException implements Exception {
 
 /// A write refused because the file changed since it was looked at — another
 /// device uploaded in between. Nothing was overwritten.
-class GithubConflict extends GithubApiException {
+class GithubConflict extends GithubApiException implements CloudConflict {
   GithubConflict(super.statusCode, super.message);
 }
 

@@ -64,7 +64,8 @@ class BackupMeta {
   }
 }
 
-/// The newest commit touching the backup file on GitHub.
+/// One stored backup: a commit on GitHub, a file in Google Drive, a row in
+/// ExoCloud. [committedAt] is the server's time.
 class RemoteBackup {
   const RemoteBackup({
     required this.commitSha,
@@ -72,6 +73,7 @@ class RemoteBackup {
     this.meta,
   });
 
+  /// The commit's sha on GitHub; elsewhere, the file's or row's id.
   final String commitSha;
   final DateTime committedAt;
 

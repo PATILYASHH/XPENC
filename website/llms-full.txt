@@ -41,7 +41,7 @@ One Flutter codebase, three environments, one backup format. A backup made on An
 - Fully offline after the first visit; data stays in that browser.
 - PC layout on computer-sized windows: sidebar with every module, two-column dashboard, transactions as a table with right-click quick actions, sheets as dialogs, amounts typed on the keyboard.
 - Backups download as the same DDMMYYXPENCEBACKUP.json file; a phone backup comes in with Import from file, encrypted ones too (it asks for the password or recovery phrase).
-- Built-in Connector (Settings > Connector, off by default) syncs through the same private GitHub repo as CONECTR's GitHub option; Google Drive and ExoCloud are phone-only for now. Before taking a backup in it shows what's in it beside what's in the browser, it never uploads an empty browser over a backup by itself, and if the phones encrypt their backups its uploads are encrypted the same way.
+- Built-in Connector (Settings > Connector, off by default) syncs through the same places as CONECTR: ExoCloud (end-to-end encrypted), Google Drive or a private GitHub repo; in a browser, Google asks for a new sign-in about every hour. Before taking a backup in it shows what's in it beside what's in the browser, it never uploads an empty browser over a backup by itself, and if the phones encrypt their backups its uploads are encrypted the same way.
 - Not on the web: everything missing on iPhone, plus notifications, fingerprint/face unlock, phone contacts and USSD payments.
 
 ### Availability matrix (Android / iPhone / Web)

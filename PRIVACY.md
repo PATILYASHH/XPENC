@@ -71,11 +71,23 @@ to any of your data.)
 **XPENC web** (<https://xpenc.in/web>) keeps your data in that browser's own
 storage and, as it comes, talks to nothing but xpenc.in. It can go online only
 if you turn on **Connector** yourself, in Settings → Connector. Then, to keep
-it in step with XPENC on your phones, it signs you in with GitHub (through the
-Connector sign-in, run on Supabase) and keeps your backup — the same JSON file
-XPENC makes — in a private GitHub repository of yours, `XPENC-BACKUP`. It isn't
-encrypted there. It also reads your Connector friends' usernames, to link
-people. Disconnect at any time; your data in the browser and on GitHub stays.
+it in step with XPENC on your phones, it signs you in (through the Connector
+sign-in, run on Supabase, with GitHub, Google or a code by email) and keeps your
+backup — the same JSON file XPENC makes — in the one place you pick:
+
+- **ExoCloud**, run by ExoSynk Labs on Supabase. The backup is encrypted in the
+  browser with a key only you have, so ExoSynk Labs can't read it. The server
+  does see when it was made, its size and the browser's name ("XPENC web ·
+  Chrome"). The key is kept in that browser's storage, beside your data.
+- **Google Drive**, in an `EXOBACKUPS` folder of your own. The access asked for
+  (`drive.file`) covers only files Connector made, never the rest of your Drive.
+- **GitHub**, in a private repository of yours, `EXOBACKUPS`.
+
+In Google Drive and GitHub the backup is encrypted only if the one it takes in
+from your phones is (Encrypt backups); it then keeps that backup's key in the
+browser and encrypts its own uploads the same way. It also reads your Connector
+friends' usernames, to link people. Disconnect at any time; your data in the
+browser and your backups stay.
 
 **Connector friends.** On Android, if the separate Connector app is installed,
 XPENC can read the list of your Connector friends from it, on the phone, to

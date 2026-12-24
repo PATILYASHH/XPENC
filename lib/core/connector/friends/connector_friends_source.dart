@@ -97,7 +97,7 @@ class SessionFriendsSource implements ConnectorFriendsSource {
 
   static const _reconnect = FriendsNotReady(
     'Connector needs you to sign in again: Settings → Connector → '
-    'Disconnect, then Connect GitHub.',
+    'Disconnect, then connect again.',
   );
 
   @override

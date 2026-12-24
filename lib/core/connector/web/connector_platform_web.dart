@@ -1,6 +1,11 @@
+import 'dart:convert';
 import 'dart:js_interop';
 
 import '../auth/supabase_auth_api.dart';
+import '../clouds/cloud_store.dart';
+import '../clouds/drive_store.dart';
+import '../clouds/exocloud_store.dart';
+import '../clouds/github_store.dart';
 import '../connector_platform.dart';
 import '../friends/supabase_friends_api.dart';
 import '../sync/connector_state.dart';
@@ -21,14 +26,18 @@ class _WebConnectorPlatform implements ConnectorPlatform {
   final String _authUrl;
   final String _anonKey;
 
-  /// The PKCE verifier between leaving for GitHub and coming back — in this
+  /// The PKCE verifier between leaving to sign in and coming back — in this
   /// tab's session storage, so it never leaves the browser.
   static const _verifierKey = 'xpenc.connector.pkce';
+
+  /// Which cloud that sign-in was for.
+  static const _cloudKey = 'xpenc.connector.cloud';
 
   /// Where the page lands back, connected.
   static const _connectorRoute = '#/more/settings/connector';
 
-  SupabaseAuthApi get _auth => SupabaseAuthApi(
+  @override
+  SupabaseAuthApi get auth => SupabaseAuthApi(
     const FetchTransport(),
     authUrl: _authUrl,
     anonKey: _anonKey,
@@ -38,7 +47,22 @@ class _WebConnectorPlatform implements ConnectorPlatform {
   ConnectorStore get store => const LocalStorageStore();
 
   @override
-  GithubBackupApi get api => GithubBackupApi(const FetchTransport());
+  CloudStore cloud(ConnectorState state) => switch (state.cloud) {
+    Cloud.github => GithubStore(GithubBackupApi(const FetchTransport()), state),
+    Cloud.googleDrive => DriveStore(const FetchTransport(), state.token),
+    Cloud.exoCloud => _exoCloud(state.exoKey),
+  };
+
+  @override
+  ExoCloudStore get exoCloud => _exoCloud(null);
+
+  ExoCloudStore _exoCloud(String? key) => ExoCloudStore(
+    const FetchTransport(),
+    store,
+    authUrl: _authUrl,
+    anonKey: _anonKey,
+    key: key == null ? null : base64Decode(key),
+  );
 
   @override
   SupabaseFriendsApi get friends => SupabaseFriendsApi(
@@ -50,21 +74,38 @@ class _WebConnectorPlatform implements ConnectorPlatform {
   @override
   String get deviceName => 'XPENC web · ${_browserName(_navigator.userAgent)}';
 
-  /// Off to GitHub, through Connector's own sign-in (Supabase Auth): it asks
-  /// for the same `repo` access the Connector app does. PKCE: the address it
+  /// Off to GitHub or Google, through Connector's own sign-in (Supabase
+  /// Auth), asking for what the Connector app does: `repo` for GitHub
+  /// backups, `drive.file` for Drive's, nothing for ExoCloud. PKCE: the address it
   /// comes back to carries only a one-time code (see [takeLoginReturn]).
   @override
-  void startLogin() {
+  void startLogin(Cloud cloud, LoginProvider provider, {String? again}) {
     final pkce = Pkce.generate();
     try {
-      _sessionStorage.setItem(_verifierKey, pkce.verifier);
+      _sessionStorage
+        ..setItem(_verifierKey, pkce.verifier)
+        ..setItem(_cloudKey, cloud.key);
     } catch (_) {
       // Storage blocked: the return will say to try again.
     }
     final here = '${_location.origin}${_location.pathname}';
     _location.assign(
-      _auth
-          .authorizeUrl(redirectTo: here, challenge: pkce.challenge)
+      auth
+          .authorizeUrl(
+            redirectTo: here,
+            challenge: pkce.challenge,
+            provider: provider,
+            scopes: switch (cloud) {
+              Cloud.github => 'repo',
+              Cloud.googleDrive => DriveStore.scope,
+              Cloud.exoCloud => null,
+            },
+            // Which Google account is the user's pick the first time.
+            prompt: provider == LoginProvider.google && again == null
+                ? 'select_account'
+                : null,
+            loginHint: provider == LoginProvider.google ? again : null,
+          )
           .toString(),
     );
   }
@@ -93,34 +134,28 @@ class _WebConnectorPlatform implements ConnectorPlatform {
     // Connector page.
     _history.replaceState(null, '', '${_location.pathname}$_connectorRoute');
     String? verifier;
+    var cloud = Cloud.github;
     try {
       verifier = _sessionStorage.getItem(_verifierKey);
-      _sessionStorage.removeItem(_verifierKey);
+      cloud = Cloud.fromKey(_sessionStorage.getItem(_cloudKey)) ?? cloud;
+      _sessionStorage
+        ..removeItem(_verifierKey)
+        ..removeItem(_cloudKey);
     } catch (_) {}
 
     if (code != null) {
       if (verifier == null) {
-        return const LoginFailed(
-          'the sign-in started in another tab or was interrupted. Try '
-          'Connect GitHub again.',
+        return LoginFailed(
+          cloud,
+          'the sign-in started in another tab or was interrupted. Try again.',
         );
       }
-      return LoginCode(code, verifier);
+      return LoginCode(cloud, code, verifier);
     }
-    if (error != null) return LoginFailed(error);
+    if (error != null) return LoginFailed(cloud, error);
     // Tokens in the address — an old-style return. Wiped above and not
     // used: an address isn't a safe place for them to have been.
-    return const LoginFailed('please press Connect GitHub again.');
-  }
-
-  @override
-  Future<LoginResult> finishLogin(LoginCode code) async {
-    final signedIn = await _auth.exchange(
-      code: code.code,
-      verifier: code.verifier,
-      now: DateTime.now(),
-    );
-    return LoginResult(signedIn.githubToken, session: signedIn.session);
+    return LoginFailed(cloud, 'please try again.');
   }
 
   static String _browserName(String ua) {

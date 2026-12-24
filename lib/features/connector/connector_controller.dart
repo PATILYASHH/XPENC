@@ -4,11 +4,14 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/connector/auth/supabase_auth_api.dart';
+import '../../core/connector/clouds/cloud_store.dart';
+import '../../core/connector/clouds/exocloud_crypto.dart';
+import '../../core/connector/clouds/exocloud_store.dart';
 import '../../core/connector/connector_platform.dart';
 import '../../core/connector/sync/backup_meta.dart';
 import '../../core/connector/sync/connector_engine.dart';
 import '../../core/connector/sync/connector_state.dart';
-import '../../core/connector/sync/github_backup_api.dart';
 import '../../core/routing/app_router.dart';
 import '../../data/providers.dart';
 import '../../core/l10n/l10n.dart';
@@ -26,6 +29,7 @@ class ConnectorView {
     this.busy = false,
     this.waiting,
     this.waitingEmpty = false,
+    this.exoAccount,
     this.message,
   });
 
@@ -34,11 +38,15 @@ class ConnectorView {
   final ConnectorState state;
   final bool busy;
 
-  /// A backup on GitHub this browser won't upload over by itself: another
+  /// A backup in the cloud this browser won't upload over by itself: another
   /// device's it hasn't taken in, or — [waitingEmpty] — any, while this
   /// browser's ledger is empty.
   final RemoteBackup? waiting;
   final bool waitingEmpty;
+
+  /// While ExoCloud's key is being set up: the account's side of it. Null
+  /// until it's been read.
+  final ExoCloudAccount? exoAccount;
 
   /// The last thing that happened, said plainly.
   final String? message;
@@ -48,6 +56,7 @@ class ConnectorView {
     bool? busy,
     RemoteBackup? waiting,
     bool clearWaiting = false,
+    ExoCloudAccount? exoAccount,
     String? message,
   }) => ConnectorView(
     available: available,
@@ -55,11 +64,12 @@ class ConnectorView {
     busy: busy ?? this.busy,
     waiting: clearWaiting ? null : waiting ?? this.waiting,
     waitingEmpty: clearWaiting ? false : waitingEmpty,
+    exoAccount: exoAccount ?? this.exoAccount,
     message: message ?? this.message,
   );
 }
 
-/// XPENC web's built-in Connector: off until the user connects GitHub, then
+/// XPENC web's built-in Connector: off until the user connects a cloud, then
 /// syncing while the app is open — shortly after it starts, about 20 s after
 /// changes settle (2 minutes at most, however busy), and every 10 minutes
 /// for backups from other devices.
@@ -86,7 +96,7 @@ class ConnectorController extends Notifier<ConnectorView> {
       return ConnectorView(available: false, state: ConnectorState());
     }
     _engine = ConnectorEngine(
-      api: platform.api,
+      cloud: platform.cloud,
       store: platform.store,
       ledger: _AppLedger(ref),
       deviceName: platform.deviceName,
@@ -97,14 +107,17 @@ class ConnectorController extends Notifier<ConnectorView> {
     switch (login) {
       case LoginCode():
         message = tr('Finishing sign-in…');
-        Future.microtask(() => _finishLogin(platform, login));
-      case LoginFailed(:final error):
-        message = tr("Couldn't connect GitHub: {0}", [error]);
+        Future.microtask(() => _finishReturn(platform, login));
+      case LoginFailed(:final cloud, :final error):
+        message = _couldNotConnect(cloud, error);
       case null:
         break;
     }
     final state = platform.store.load();
     if (state.connected) _start();
+    if (state.awaitingKey && login is! LoginCode) {
+      Future.microtask(loadExoAccount);
+    }
     return ConnectorView(
       available: true,
       state: state,
@@ -114,22 +127,149 @@ class ConnectorController extends Notifier<ConnectorView> {
   }
 
   /// Trades the sign-in's one-time code for the tokens, then connects.
-  Future<void> _finishLogin(ConnectorPlatform platform, LoginCode code) async {
+  Future<void> _finishReturn(ConnectorPlatform platform, LoginCode code) async {
     try {
-      final result = await platform.finishLogin(code);
-      _engine!.connect(result.token, session: result.session);
-      state = ConnectorView(
-        available: true,
-        state: _engine!.store.load(),
-        message: tr('GitHub connected.'),
+      await _finish(
+        code.cloud,
+        await platform.auth.exchange(
+          code: code.code,
+          verifier: code.verifier,
+          now: DateTime.now(),
+        ),
       );
-      _start();
     } catch (e) {
       state = state.copyWith(
         busy: false,
-        message: tr("Couldn't connect GitHub: {0}", [e]),
+        message: _couldNotConnect(code.cloud, e),
       );
     }
+  }
+
+  Future<void> _finish(Cloud cloud, SignedIn signedIn) async {
+    final token = signedIn.providerToken;
+    final exo = cloud == Cloud.exoCloud;
+    if (!exo && (token == null || token.isEmpty)) {
+      throw ConnectorAuthException(
+        tr("{0} didn't hand over access. Try again.", [cloud.label]),
+      );
+    }
+    _stop();
+    final engine = _engine!;
+    // Signing in to ExoCloud again: the key here only stays if it's still
+    // this account's, which [loadExoAccount] finds out.
+    final before = engine.store.load();
+    final keptKey = exo && before.cloud == cloud ? before.exoKey : null;
+    engine
+      ..setExoCloudKey(null)
+      ..connect(
+        exo ? null : token,
+        to: cloud,
+        login: switch (cloud) {
+          // Asked of GitHub itself: the account's email isn't its username.
+          Cloud.github => null,
+          _ => signedIn.login ?? cloud.label,
+        },
+        session: signedIn.session,
+      );
+    if (exo) return loadExoAccount(keptKey: keptKey);
+    _connected();
+  }
+
+  void _connected() {
+    final saved = _engine!.store.load();
+    state = ConnectorView(
+      available: true,
+      state: saved,
+      message: tr('{0} connected.', [saved.cloud.label]),
+    );
+    _start();
+  }
+
+  /// Signed in to ExoCloud: reads whether the account has a key yet, so the
+  /// page can ask for it or make one. With [keptKey] still the account's,
+  /// there's nothing to ask.
+  Future<void> loadExoAccount({String? keptKey}) async {
+    final engine = _engine!;
+    state = ConnectorView(
+      available: true,
+      state: engine.store.load(),
+      busy: true,
+    );
+    try {
+      final account = await connectorPlatform!.exoCloud.account();
+      if (keptKey != null) {
+        final key = base64Decode(keptKey);
+        if (ExoCloudCrypto.keyCheck(key) == account.keyCheck) {
+          engine.setExoCloudKey(key);
+          return _connected();
+        }
+      }
+      state = state.copyWith(busy: false, exoAccount: account);
+    } on CloudException catch (e) {
+      if (e.needsLogin) return disconnect(message: _loginNeeded(Cloud.exoCloud));
+      state = state.copyWith(busy: false, message: _cloudError(e));
+    } catch (_) {
+      state = state.copyWith(busy: false, message: _unreachable());
+    }
+  }
+
+  /// The account's first device: [key] is its ExoCloud key from now on.
+  Future<void> useNewExoKey(List<int> key) async {
+    if (state.busy) return;
+    state = state.copyWith(busy: true);
+    try {
+      final mine = await connectorPlatform!.exoCloud.claimKeyCheck(
+        ExoCloudCrypto.keyCheck(key),
+      );
+      if (mine) {
+        _engine!.setExoCloudKey(key);
+        return _connected();
+      }
+      await loadExoAccount();
+      state = state.copyWith(
+        message: tr(
+          'Another device just set ExoCloud up. Enter the recovery key it '
+          'showed; the one shown here isn\'t used.',
+        ),
+      );
+    } on CloudException catch (e) {
+      state = state.copyWith(busy: false, message: _cloudError(e));
+    } catch (_) {
+      state = state.copyWith(busy: false, message: _unreachable());
+    }
+  }
+
+  /// A later device: takes the recovery key [typed]. Returns what's wrong
+  /// with it, or null once it's in use.
+  String? enterRecoveryKey(String typed) {
+    try {
+      final key = ExoCloudCrypto.fromRecoveryKey(typed);
+      if (ExoCloudCrypto.keyCheck(key) != state.exoAccount?.keyCheck) {
+        return tr("That isn't this account's recovery key.");
+      }
+      _engine!.setExoCloudKey(key);
+      _connected();
+      return null;
+    } on BadRecoveryKey catch (e) {
+      return e.message;
+    }
+  }
+
+  /// Emails a sign-in code, for ExoCloud. Throws in words.
+  Future<void> sendEmailCode(String email) =>
+      connectorPlatform!.auth.sendEmailCode(email);
+
+  Future<void> signInWithEmailCode(String email, String code) async {
+    final signedIn = await connectorPlatform!.auth.verifyEmailCode(
+      email,
+      code,
+      now: DateTime.now(),
+    );
+    // A sync under way would save the old sign-in back over this one.
+    while (state.busy) {
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    }
+    await _finish(Cloud.exoCloud, signedIn);
   }
 
   void _start() {
@@ -160,23 +300,30 @@ class ConnectorController extends Notifier<ConnectorView> {
     _changedSince = null;
   }
 
-  /// Leaves for GitHub's sign-in; the page reloads connected.
-  void connect() => connectorPlatform?.startLogin();
+  /// Leaves for [provider]'s sign-in; the page reloads connected to [cloud].
+  void connect(Cloud cloud, LoginProvider provider) {
+    final now = state.state;
+    connectorPlatform?.startLogin(
+      cloud,
+      provider,
+      again: now.connected && now.cloud == cloud ? now.login : null,
+    );
+  }
 
-  void disconnect() {
+  void disconnect({String? message}) {
     _stop();
     _engine?.disconnect();
     state = ConnectorView(
       available: true,
-      state: ConnectorState(),
-      message: tr('Disconnected. Nothing leaves this browser now.'),
+      state: _engine?.store.load() ?? ConnectorState(),
+      message: message ?? tr('Disconnected. Nothing leaves this browser now.'),
     );
   }
 
   /// One round of sync. [quiet] is the automatic kind: no message unless a
   /// backup from another device is waiting.
   Future<void> syncNow({bool quiet = false}) async {
-    // The duress decoy (GitHub #245) must never reach GitHub: its made-up
+    // The duress decoy (GitHub #245) must never reach the cloud: its made-up
     // ledger would replace the real one there.
     if (ref.read(decoyActiveProvider)) return;
     final engine = _engine;
@@ -184,6 +331,7 @@ class ConnectorController extends Notifier<ConnectorView> {
       return;
     }
     state = state.copyWith(busy: true);
+    final cloud = state.state.cloud;
     // What this round sees covers every change made so far.
     _changedSince = null;
     String? message;
@@ -192,7 +340,7 @@ class ConnectorController extends Notifier<ConnectorView> {
     try {
       switch (await engine.sync()) {
         case Uploaded():
-          message = tr('Backed up to GitHub.');
+          message = tr('Backed up to {0}.', [cloud.label]);
         case UpToDate():
           message = quiet ? null : tr('Everything is up to date.');
         case RemoteWaiting(
@@ -204,18 +352,18 @@ class ConnectorController extends Notifier<ConnectorView> {
           waitingEmpty = emptyHere;
           if (quiet && !alreadyDismissed) _announce(remote, emptyHere);
       }
-    } on GithubConflict {
+    } on CloudConflict {
       message = tr('Another device uploaded at the same moment. Trying again.');
       _settle?.cancel();
       _settle = Timer(_afterChange, () => syncNow(quiet: true));
-    } on GithubApiException catch (e) {
-      message = e.statusCode == 401
-          ? tr('GitHub access was revoked or has expired. Connect GitHub again.')
-          : tr('GitHub error: {0}', [e.message]);
-      _recordProblem(engine, message);
+    } on CloudException catch (e) {
+      message = e.needsLogin ? _loginNeeded(cloud) : _cloudError(e);
+      _recordProblem(engine, message, needsLogin: e.needsLogin);
+    } on FormatException catch (e) {
+      message = tr('That didn\'t work: {0}', [_plain(e)]);
     } catch (_) {
       // Offline, mostly: tried again on the next change or check.
-      message = quiet ? null : tr("Couldn't reach GitHub. Check your connection.");
+      message = quiet ? null : _unreachable();
     } finally {
       state = ConnectorView(
         available: true,
@@ -257,7 +405,7 @@ class ConnectorController extends Notifier<ConnectorView> {
 
   /// Clear all data wiped this browser's ledger: see
   /// [ConnectorEngine.startOver]. The wipe's own writes set off the next
-  /// check, which offers GitHub's backup.
+  /// check, which offers the cloud's backup.
   void ledgerCleared() {
     final engine = _engine;
     if (engine == null) return;
@@ -272,8 +420,11 @@ class ConnectorController extends Notifier<ConnectorView> {
     } on ArgumentError {
       // Its password wasn't given: nothing was uploaded.
       throw ArgumentError(
-        tr("GitHub's backup is locked. This browser's goes up locked the "
-            "same way, and that needs the backup's password."),
+        tr(
+          "The backup in {0} is locked. This browser's goes up locked the "
+          "same way, and that needs the backup's password.",
+          [state.state.cloud.label],
+        ),
       );
     }
   }, done: tr("Backed up this browser's data over the one from {0}.", [_from(remote)]));
@@ -304,7 +455,7 @@ class ConnectorController extends Notifier<ConnectorView> {
       state = state.copyWith(
         busy: false,
         state: _engine!.store.load(),
-        message: e is GithubConflict
+        message: e is CloudConflict
             ? tr('Another device uploaded meanwhile — nothing was overwritten. '
                   'Sync again to see it.')
             : tr('That didn\'t work: {0}', [_plain(e)]),
@@ -312,18 +463,45 @@ class ConnectorController extends Notifier<ConnectorView> {
     }
   }
 
-  void _recordProblem(ConnectorEngine engine, String problem) =>
-      engine.store.save(engine.store.load()..problem = problem);
+  void _recordProblem(
+    ConnectorEngine engine,
+    String problem, {
+    required bool needsLogin,
+  }) => engine.store.save(
+    engine.store.load()
+      ..problem = problem
+      ..needsLogin = needsLogin,
+  );
 
-  /// Says what's on GitHub, never that it's "newer": which data is newer
+  static String _couldNotConnect(Cloud cloud, Object error) =>
+      tr("Couldn't connect {0}: {1}", [cloud.label, error]);
+
+  /// Google's access lasts an hour in a browser, so there this is routine.
+  static String _loginNeeded(Cloud cloud) => cloud == Cloud.googleDrive
+      ? tr('Google Drive needs you to sign in again to carry on syncing.')
+      : tr('{0} access was revoked or has expired. Sign in again.', [
+          cloud.label,
+        ]);
+
+  String _cloudError(CloudException e) =>
+      tr('{0} error: {1}', [state.state.cloud.label, e.message]);
+
+  String _unreachable() => tr("Couldn't reach {0}. Check your connection.", [
+    state.state.cloud.label,
+  ]);
+
+  /// Says what's in the cloud, never that it's "newer": which data is newer
   /// is exactly what sync can't tell, and the page shows the counts.
   void _announce(RemoteBackup remote, bool emptyHere) => showAppSnackBar(
     emptyHere
-        ? tr('This browser is empty. The backup from {0} is on GitHub.', [
+        ? tr('This browser is empty. The backup from {0} is in {1}.', [
             _from(remote),
+            state.state.cloud.label,
           ])
-        : tr("A backup from {0} is on GitHub that this browser hasn't "
-              'taken in.', [_from(remote)]),
+        : tr(
+            "A backup from {0} is in {1} that this browser hasn't taken in.",
+            [_from(remote), state.state.cloud.label],
+          ),
     action: SnackBarAction(
       label: tr('Review'),
       onPressed: () => appRouter.push('/more/settings/connector'),
@@ -333,8 +511,13 @@ class ConnectorController extends Notifier<ConnectorView> {
   static String _from(RemoteBackup remote) =>
       remote.deviceName ?? 'another device';
 
-  /// An [ArgumentError]'s message is already written for people.
-  static Object _plain(Object e) => e is ArgumentError ? e.message : e;
+  /// These messages are already written for people.
+  static Object _plain(Object e) => switch (e) {
+    ArgumentError() => e.message,
+    FormatException() => e.message,
+    StateError() => e.message,
+    _ => e,
+  };
 }
 
 final connectorProvider = NotifierProvider<ConnectorController, ConnectorView>(
@@ -387,7 +570,7 @@ class _AppLedger implements ConnectorLedger {
     // Never plain text in its place: an upload waits rather than leak.
     if (key == null) {
       throw StateError(
-        "This browser's backup key can't be read. Use the backup on GitHub "
+        "This browser's backup key can't be read. Use the cloud's backup "
         'again to fix it.',
       );
     }

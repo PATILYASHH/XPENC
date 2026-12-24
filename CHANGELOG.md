@@ -9,6 +9,13 @@ Release process: see [docs/RELEASING.md](docs/RELEASING.md).
 ## [Unreleased]
 
 ### Added
+- **ExoCloud and Google Drive on XPENC web.** Settings → Connector now offers
+  the same three places as the Connector app, not only GitHub.
+  - **ExoCloud**: sign in with Google, GitHub or a code by email, then enter
+    the recovery key from your phone, or make one here. Backups are encrypted
+    in the browser.
+  - **Google Drive**: the same `EXOBACKUPS` folder your phones use. Google's
+    access lasts about an hour in a browser; after that, Sign in again.
 - **Trips & events** (#251), what Modes is now called (More → Trips &
   events).
   - **Cards, list or grid.** Each trip is a card in its own colour with its

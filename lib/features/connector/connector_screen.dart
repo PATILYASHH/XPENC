@@ -4,16 +4,20 @@ import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/connector/sync/backup_meta.dart';
-import '../../core/connector/sync/connector_engine.dart' show connectorRepo;
+import '../../core/connector/clouds/cloud_store.dart';
+import '../../core/connector/clouds/drive_store.dart' show DriveStore;
+import '../../core/connector/clouds/github_store.dart' show connectorRepo;
 import '../../core/connector/sync/ledger_summary.dart';
 import '../../core/widgets/app_surfaces.dart';
 import '../../core/widgets/nav_bar_inset.dart';
 import '../../data/providers.dart';
+import 'cloud_connect.dart';
 import 'connector_controller.dart';
 import '../../core/l10n/l10n.dart';
 
 /// Settings → Connector, in XPENC web: sync this browser with XPENC on your
-/// phones (through the Connector app) via a private GitHub repo of yours.
+/// phones (through the Connector app) via Google Drive, ExoCloud or a private
+/// GitHub repo.
 /// Off — and XPENC web reaching nothing but xpenc.in — until connected.
 class ConnectorScreen extends ConsumerWidget {
   const ConnectorScreen({super.key});
@@ -62,11 +66,13 @@ class ConnectorScreen extends ConsumerWidget {
                     ),
                     const SizedBox(height: 10),
                     Text(
-                      tr('Keeps this browser in step with XPENC on your phones '
-                      '(with the Connector app there) through a private '
-                      'GitHub repository of yours, {0}. Each '
-                      'device takes in the newest backup before it sends its '
-                      'own, so none overwrites another.', [connectorRepo]),
+                      tr(
+                        'Keeps this browser in step with XPENC on your phones '
+                        '(with the Connector app there). Pick the same place '
+                        'your phones back up to. Each device takes in the '
+                        'newest backup before it sends its own, so none '
+                        'overwrites another.',
+                      ),
                       style: muted,
                     ),
                   ],
@@ -74,12 +80,15 @@ class ConnectorScreen extends ConsumerWidget {
               ),
             ),
             const SizedBox(height: 16),
-            if (!s.connected)
-              // Busy: back from GitHub, the sign-in is being finished.
-              _Disconnected(onConnect: view.busy ? null : controller.connect)
+            if (s.awaitingKey)
+              ExoCloudKeySetup(view: view)
+            else if (!s.connected)
+              // Busy: back from the sign-in, which is being finished.
+              CloudPicker(enabled: !view.busy)
             else ...[
               if (view.waiting case final remote?)
                 _WaitingCard(
+                  cloud: s.cloud,
                   remote: remote,
                   emptyHere: view.waitingEmpty,
                   lastUploadAt: s.lastUploadAt,
@@ -90,6 +99,16 @@ class ConnectorScreen extends ConsumerWidget {
                 ),
               _StatusCard(view: view),
               const SizedBox(height: 16),
+              if (s.needsLogin) ...[
+                FilledButton.icon(
+                  onPressed: view.busy
+                      ? null
+                      : () => signInTo(context, ref, s.cloud),
+                  icon: const AppIcon(Icons.login_rounded),
+                  label: const Tr('Sign in again'),
+                ),
+                const SizedBox(height: 12),
+              ],
               Row(
                 children: [
                   Expanded(
@@ -105,13 +124,29 @@ class ConnectorScreen extends ConsumerWidget {
                     ),
                   ),
                   const SizedBox(width: 12),
-                  OutlinedButton(
-                    onPressed: () => launchUrl(
-                      Uri.parse('https://github.com/${s.login}/$connectorRepo'),
-                      mode: LaunchMode.externalApplication,
+                  if (s.cloud == Cloud.exoCloud)
+                    OutlinedButton(
+                      // Not in the duress decoy (GitHub #245).
+                      onPressed: ref.watch(decoyActiveProvider)
+                          ? null
+                          : () => showRecoveryKey(context, s.exoKey!),
+                      child: const Tr('Recovery key'),
+                    )
+                  else
+                    OutlinedButton(
+                      onPressed: () => launchUrl(
+                        s.cloud == Cloud.github
+                            ? Uri.https(
+                                'github.com',
+                                '/${s.login}/$connectorRepo',
+                              )
+                            : Uri.https('drive.google.com', '/drive/search', {
+                                'q': DriveStore.folder,
+                              }),
+                        mode: LaunchMode.externalApplication,
+                      ),
+                      child: Text(tr('Open {0}', [s.cloud.label])),
                     ),
-                    child: const Tr('Open on GitHub'),
-                  ),
                 ],
               ),
               const SizedBox(height: 8),
@@ -119,7 +154,10 @@ class ConnectorScreen extends ConsumerWidget {
                 alignment: Alignment.centerLeft,
                 child: TextButton(
                   style: TextButton.styleFrom(foregroundColor: cs.error),
-                  onPressed: () => _confirmDisconnect(context, ref),
+                  // Not mid-sync: it would write the sign-in back.
+                  onPressed: view.busy
+                      ? null
+                      : () => _confirmDisconnect(context, ref, s.cloud),
                   child: const Tr('Disconnect'),
                 ),
               ),
@@ -135,7 +173,7 @@ class ConnectorScreen extends ConsumerWidget {
     );
   }
 
-  /// Opens GitHub's backup first and shows what's in it beside what's
+  /// Opens the cloud's backup first and shows what's in it beside what's
   /// here, so a stale or near-empty one is seen before it replaces
   /// anything.
   Future<void> _confirmUse(
@@ -159,7 +197,10 @@ class ConnectorScreen extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             _SummaryLine(
-              label: tr('On GitHub, made {0}', [_when(remote.backupModifiedAt)]),
+              label: tr('In {0}, made {1}', [
+                ref.read(connectorProvider).state.cloud.label,
+                _when(remote.backupModifiedAt),
+              ]),
               summary: theirs,
             ),
             const SizedBox(height: 10),
@@ -212,8 +253,7 @@ class ConnectorScreen extends ConsumerWidget {
         title: Text(tr('Replace the backup from {0}?', [_from(remote)])),
         content: Text(
           tr('This browser\'s data becomes the latest backup instead, so '
-          'anything added on {0} since won\'t be in it. That '
-          'backup stays in the repo\'s history.', [_from(remote)]),
+          'anything added on {0} since won\'t be in it.', [_from(remote)]),
         ),
         actions: [
           TextButton(
@@ -232,14 +272,28 @@ class ConnectorScreen extends ConsumerWidget {
     }
   }
 
-  Future<void> _confirmDisconnect(BuildContext context, WidgetRef ref) async {
+  Future<void> _confirmDisconnect(
+    BuildContext context,
+    WidgetRef ref,
+    Cloud cloud,
+  ) async {
     final ok = await showAppDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Tr('Disconnect GitHub?'),
-        content: const Tr(
-          'This browser stops syncing and forgets the GitHub sign-in. Your '
-          'data here and your backups on GitHub both stay.',
+        title: Text(tr('Disconnect {0}?', [cloud.label])),
+        content: Text(
+          [
+            tr(
+              'This browser stops syncing and forgets the {0} sign-in. Your '
+              'data here and your backups there both stay.',
+              [cloud.label],
+            ),
+            if (cloud == Cloud.exoCloud)
+              tr(
+                'It forgets the recovery key too. Make sure you have it saved: '
+                'nobody can open your backups without it.',
+              ),
+          ].join('\n\n'),
         ),
         actions: [
           TextButton(
@@ -260,60 +314,6 @@ class ConnectorScreen extends ConsumerWidget {
 String _from(RemoteBackup remote) => remote.deviceName ?? 'another device';
 
 String _when(DateTime t) => DateFormat('d MMM, h:mm a').format(t.toLocal());
-
-class _Disconnected extends StatelessWidget {
-  const _Disconnected({required this.onConnect});
-
-  final VoidCallback? onConnect;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final muted = theme.textTheme.bodySmall?.copyWith(
-      color: theme.colorScheme.onSurfaceVariant,
-      height: 1.45,
-    );
-    Widget point(IconData icon, String text) => Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          AppIcon(icon, size: 18, color: theme.colorScheme.onSurfaceVariant),
-          const SizedBox(width: 10),
-          Expanded(child: Text(text, style: muted)),
-        ],
-      ),
-    );
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        point(
-          Icons.wifi_off_rounded,
-          tr('Off now: XPENC web talks to nothing but xpenc.in.'),
-        ),
-        point(
-          Icons.cloud_upload_outlined,
-          tr('Once connected, your backup — the same JSON file XPENC makes — '
-          'goes to {0} on GitHub, private to you. If your phones encrypt '
-          'their backups, this browser locks its uploads the same way; '
-          'otherwise they aren\'t encrypted there.', [connectorRepo]),
-        ),
-        point(
-          Icons.key_outlined,
-          tr('Sign-in is GitHub\'s own, through the same sign-in the Connector '
-          'app uses. It asks for access to your repositories, to create and '
-          'update that one.'),
-        ),
-        const SizedBox(height: 8),
-        FilledButton.icon(
-          onPressed: onConnect,
-          icon: const AppIcon(Icons.login_rounded),
-          label: const Tr('Connect GitHub'),
-        ),
-      ],
-    );
-  }
-}
 
 class _StatusCard extends StatelessWidget {
   const _StatusCard({required this.view});
@@ -350,10 +350,16 @@ class _StatusCard extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(20, 14, 20, 14),
         child: Column(
           children: [
-            row('GitHub', s.login == null ? tr('Connected') : '@${s.login}'),
-            row(tr('Repository'), '$connectorRepo (private)'),
+            row(s.cloud.label, switch (s.login) {
+              null => tr('Connected'),
+              final login => s.cloud == Cloud.github ? '@$login' : login,
+            }),
+            if (s.cloud == Cloud.github)
+              row(tr('Repository'), '$connectorRepo (private)')
+            else if (s.cloud == Cloud.exoCloud)
+              row(tr('Encryption'), tr('End-to-end; only you have the key')),
             row(
-              tr('Latest on GitHub'),
+              tr('Latest backup'),
               remote == null
                   ? tr('Nothing yet')
                   : '${_when(remote.backupModifiedAt)} · '
@@ -425,6 +431,7 @@ class _SummaryLine extends StatelessWidget {
 
 class _WaitingCard extends StatelessWidget {
   const _WaitingCard({
+    required this.cloud,
     required this.remote,
     required this.emptyHere,
     required this.lastUploadAt,
@@ -434,6 +441,7 @@ class _WaitingCard extends StatelessWidget {
     required this.onNotNow,
   });
 
+  final Cloud cloud;
   final RemoteBackup remote;
 
   /// This browser has nothing in it; the backup may well be its own.
@@ -478,9 +486,9 @@ class _WaitingCard extends StatelessWidget {
               const SizedBox(height: 6),
               Text(
                 emptyHere
-                    ? tr('GitHub has the backup from {0}, made {1}. Use it to '
+                    ? tr('{2} has the backup from {0}, made {1}. Use it to '
                           'fill this browser, or replace it with this empty '
-                          'one.', [_from(remote), made])
+                          'one.', [_from(remote), made, cloud.label])
                     : tr('Made {0}. This browser hasn\'t '
                           'taken it in, so its own changes wait to upload '
                           'until you choose.', [made]),
