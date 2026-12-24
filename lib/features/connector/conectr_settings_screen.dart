@@ -287,8 +287,8 @@ class ConectrSettingsScreen extends ConsumerWidget {
   }
 
   Future<void> _setSuggest(WidgetRef ref, bool on) async {
-    await AiMemory.setSuggest(on);
-    if (on) unawaited(AiBridge.sync());
+    // A new copy tells CONECTR's server too, and asks for a round.
+    await setAiSuggest(ref.read(dbProvider), on);
     if (!ref.context.mounted) return;
     ref
       ..invalidate(aiAccessProvider)

@@ -71,6 +71,7 @@ void main() {
         expect(s['format'], 'xpenc-ai');
         expect(s['version'], 1);
         expect(s['updatedAt'], now.millisecondsSinceEpoch);
+        expect(s['canSuggest'], isTrue);
         final accounts = (s['accounts'] as List).cast<Map>();
         expect(accounts.map((a) => a['id']), contains(bank));
         final txs = (s['transactions'] as List).cast<Map>();
@@ -338,6 +339,34 @@ void main() {
       final ids = [for (final a in lastCopy()['accounts']! as List) a['id']];
       expect(ids, contains(bank));
       expect(ids, isNot(contains(loan)));
+    });
+
+    test('the copy tells CONECTR whether AI apps may suggest', () async {
+      await AiMemory.setOn(true);
+      await publishAiSnapshot(db);
+      expect(lastCopy()['canSuggest'], isTrue);
+
+      calls.clear();
+      expect(await setAiSuggest(db, false), isTrue);
+      expect(lastCopy()['canSuggest'], isFalse);
+      expect(sent('aiSync'), hasLength(1));
+
+      expect(await setAiSuggest(db, true), isTrue);
+      expect(lastCopy()['canSuggest'], isTrue);
+    });
+
+    test('suggest turned off while the copy is being made is in it', () async {
+      await AiMemory.setOn(true);
+      final publishing = publishAiSnapshot(db);
+      await AiMemory.setSuggest(false);
+      await publishing;
+      expect(lastCopy()['canSuggest'], isFalse);
+    });
+
+    test('suggest switched while nothing is shared: Connector hears nothing',
+        () async {
+      expect(await setAiSuggest(db, false), isTrue);
+      expect(calls, isEmpty);
     });
 
     test('suggestions hide while they are off, and come back', () async {
