@@ -82,6 +82,8 @@ Release process: see [docs/RELEASING.md](docs/RELEASING.md).
   exact amount, account, category and date, and nothing is added until you
   accept it. Suggestions wait in your Review Inbox. Turning it off deletes the
   shared copy. What is shared is listed in the privacy policy.
+- **AI suggestions on the Dashboard.** Up to three show at the top with Accept
+  and Reject, and the inbox button in the top bar counts all that wait.
 - **Settings → CONECTR**: everything XPENC passes on through the Connector app,
   in one place. Choose what AI apps can read (accounts, transactions, budgets,
   Auto payments, loans, goals, people, upcoming dues), and whether they may

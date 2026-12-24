@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -14,16 +16,46 @@ import '../../data/providers.dart';
 /// Connector says they changed. Never any in the duress decoy.
 final aiSuggestionsProvider = StreamProvider.autoDispose<List<AiSuggestion>>((
   ref,
-) async* {
+) {
   if (!PlatformFeatures.connectorFriendsApp || ref.watch(decoyActiveProvider)) {
-    yield const [];
-    return;
+    return Stream.value(const []);
   }
-  yield await waitingSuggestions(await AiBridge.requests());
-  await for (final _ in const SharedBridge().changes) {
+  final changed = StreamController<void>();
+  StreamSubscription<void>? listening;
+  var disposed = false;
+  ref.onDispose(() {
+    disposed = true;
+    listening?.cancel();
+    changed.close();
+  });
+
+  Stream<List<AiSuggestion>> read() async* {
+    // No platform side at all (tests, an odd build): nothing to follow — an
+    // event channel without one reports it as an app error.
+    if (!await AiBridge.present()) {
+      yield const [];
+      return;
+    }
+    if (disposed) return;
+    // Listening before the first read, so one that arrives during it isn't
+    // missed.
+    listening = const SharedBridge().changes.listen(
+      changed.add,
+      onError: (Object _) {},
+    );
     yield await waitingSuggestions(await AiBridge.requests());
+    await for (final _ in changed.stream) {
+      yield await waitingSuggestions(await AiBridge.requests());
+    }
   }
+
+  return read();
 });
+
+/// How many of them wait: the count on the top bar's inbox button.
+final aiSuggestionCountProvider = Provider.autoDispose<int>(
+  (ref) => ref.watch(aiSuggestionsProvider).valueOrNull?.length ?? 0,
+);
 
 /// What AI apps may read and suggest, on this phone.
 final aiAccessProvider = FutureProvider.autoDispose<AiAccess>(

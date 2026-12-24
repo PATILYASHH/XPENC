@@ -32,6 +32,7 @@ import '../../data/providers.dart';
 import '../../data/tables.dart';
 import '../budgets/ready_to_assign_screen.dart';
 import '../categories/category_detail_screen.dart';
+import '../connector/ai_suggestion_card.dart';
 import '../message_capture/review_inbox_screen.dart';
 import '../persons/person_avatar.dart';
 import '../../core/routing/quick_actions.dart';
@@ -158,6 +159,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
             const SliverToBoxAdapter(child: SizedBox(height: 8)),
             SliverList.list(
               children: [
+                const _AiSuggestionsSection(),
                 const _DashboardHint(),
                 // Keyed by widget, so a reordered section keeps its state.
                 for (var i = 0; i < shown.length; i++) _holdable(shown[i], i),
@@ -221,6 +223,7 @@ class _DesktopDashboard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                const _AiSuggestionsSection(),
                 const _DashboardHint(),
                 if (hero.length == 2)
                   Row(
@@ -371,6 +374,40 @@ class _InlineError extends StatelessWidget {
         style: theme.textTheme.bodySmall?.copyWith(
           color: theme.colorScheme.onSurfaceVariant,
         ),
+      ),
+    );
+  }
+}
+
+// ── AI suggestions ────────────────────────────────────────────────────────
+
+/// What AI apps suggested through CONECTR, to accept or reject right here.
+/// Above the user's own layout rather than in it: it's a question waiting for
+/// an answer, and gone once answered. The Review Inbox has them all.
+class _AiSuggestionsSection extends ConsumerWidget {
+  const _AiSuggestionsSection();
+
+  static const _shown = 3;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final waiting = ref.watch(aiSuggestionsProvider).valueOrNull ?? const [];
+    if (waiting.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _SectionHeader(
+            tr('Suggested by AI'),
+            trailing: TextButton(
+              onPressed: () => context.push('/inbox'),
+              child: const Tr('See all'),
+            ),
+          ),
+          for (final s in waiting.take(_shown))
+            AiSuggestionCard(key: ValueKey(s.id), suggestion: s),
+        ],
       ),
     );
   }

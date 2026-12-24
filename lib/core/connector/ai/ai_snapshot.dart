@@ -385,6 +385,19 @@ abstract final class AiBridge {
   static Future<bool> sendSnapshot(String? json) =>
       _bool('publishAiSnapshot', json);
 
+  /// Whether there's a platform side to ask at all, Connector or not.
+  static Future<bool> present() async {
+    if (!PlatformFeatures.connectorFriendsApp) return false;
+    try {
+      await _channel.invokeMethod<String>('aiRequests');
+      return true;
+    } on MissingPluginException {
+      return false;
+    } on PlatformException {
+      return true;
+    }
+  }
+
   /// The suggestions waiting, as Connector last read them (`requests.json`).
   static Future<String?> requests() async {
     if (!PlatformFeatures.connectorFriendsApp) return null;

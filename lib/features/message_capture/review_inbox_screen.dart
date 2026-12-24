@@ -50,7 +50,14 @@ class _ReviewInboxScreenState extends ConsumerState<ReviewInboxScreen> {
   void initState() {
     super.initState();
     // Connector fetches what AI apps suggested since; the list follows.
-    if (!ref.read(decoyActiveProvider)) unawaited(AiBridge.sync());
+    if (!ref.read(decoyActiveProvider)) unawaited(_refresh());
+  }
+
+  /// The top bar's count keeps the list alive, so opening the inbox has to
+  /// ask for it to be read again.
+  Future<void> _refresh() async {
+    await AiBridge.sync();
+    if (mounted) ref.invalidate(aiSuggestionsProvider);
   }
 
   // The "Scan messages" action lived here until 1.1.0. With SMS capture

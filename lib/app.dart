@@ -28,6 +28,7 @@ import 'data/providers.dart';
 import 'core/connector/connector_platform.dart';
 import 'core/connector/inbox/connector_inbox.dart' show PendingBackup;
 import 'core/platform/platform_features.dart';
+import 'features/connector/ai_suggestion_card.dart' show aiSuggestionsProvider;
 import 'features/connector/connector_controller.dart';
 import 'features/connector/connector_inbox_runner.dart';
 import 'features/message_capture/parser/bank_message.dart';
@@ -228,7 +229,9 @@ class _XpencAppState extends ConsumerState<XpencApp>
       final shared = await syncAiSharing(ref.read(dbProvider));
       await deliverAnswers();
       if (shared || (await AiMemory.access()).suggest) {
-        unawaited(AiBridge.sync());
+        await AiBridge.sync();
+        // Also starts listening to a Connector installed since.
+        if (mounted) ref.invalidate(aiSuggestionsProvider);
       }
     }
   }

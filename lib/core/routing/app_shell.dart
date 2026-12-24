@@ -24,6 +24,8 @@ import 'quick_actions.dart';
 import 'top_bar_buttons.dart';
 import '../security/unlock_method.dart';
 import '../../features/add_transaction/add_transaction_choice_sheet.dart';
+import '../../features/connector/ai_suggestion_card.dart'
+    show aiSuggestionCountProvider;
 import '../../features/dashboard/month_picker_sheet.dart';
 import '../../features/dashboard/pinned_total.dart';
 import '../money.dart';
@@ -2120,10 +2122,15 @@ class _TopBar extends ConsumerWidget implements PreferredSizeWidget {
             opens: '/persons/settled',
           );
         }
+        final waiting = ref.watch(aiSuggestionCountProvider);
         return _TonalIconButton(
           key: key,
           tooltip: tr('Review Inbox'),
-          icon: const AppIcon(Icons.inbox_outlined),
+          icon: Badge.count(
+            count: waiting,
+            isLabelVisible: waiting > 0,
+            child: const AppIcon(Icons.inbox_outlined),
+          ),
           opens: '/inbox',
         );
       case TopBarButton.privacy:

@@ -10,6 +10,7 @@ import 'package:xpenc/core/connector/ai/ai_memory.dart';
 import 'package:xpenc/core/connector/shared/shared_bridge.dart';
 import 'package:xpenc/core/money.dart';
 import 'package:xpenc/core/platform/platform_features.dart';
+import 'package:xpenc/core/routing/app_router.dart';
 import 'package:xpenc/core/theme/app_theme.dart';
 import 'package:xpenc/data/database.dart';
 import 'package:xpenc/data/providers.dart';
@@ -179,6 +180,89 @@ void main() {
     await unmount(tester);
   });
 
+  Future<void> pumpDashboard(WidgetTester tester, {bool decoy = false}) async {
+    tester.view.physicalSize = const Size(1080, 9000);
+    tester.view.devicePixelRatio = 3.0;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          dbProvider.overrideWithValue(db),
+          if (decoy) decoyActiveProvider.overrideWith((ref) => true),
+        ],
+        child: MaterialApp.router(
+          theme: AppTheme.light,
+          routerConfig: appRouter,
+        ),
+      ),
+    );
+    appRouter.go('/dashboard');
+    await settle(tester);
+  }
+
+  Finder inboxCount(String count) => find.descendant(
+    of: find.byKey(const ValueKey('top-bar-inbox')),
+    matching: find.text(count),
+  );
+
+  testWidgets('the Dashboard shows up to three, the inbox button counts all', (
+    tester,
+  ) async {
+    requests = asRequests(['one', 'two', 'three', 'four']);
+    await pumpDashboard(tester);
+    expect(find.text('Suggested by AI'), findsOneWidget);
+    expect(find.text('Accept'), findsNWidgets(3));
+    expect(find.text('Add expense four'), findsNothing);
+    expect(inboxCount('4'), findsOneWidget);
+
+    await tester.tap(find.text('Accept').first);
+    await settle(tester, () => !shows('Add expense one'));
+    expect(find.text('Add expense four'), findsOneWidget);
+    expect(inboxCount('3'), findsOneWidget);
+    final all = await tester.runAsync(
+      () => db.watchTransactionsBetween(DateTime(2000), DateTime(2100)).first,
+    );
+    expect(all, hasLength(1));
+    await unmount(tester);
+  });
+
+  testWidgets('one that arrives pops up on the Dashboard, and Reject clears '
+      'the card and the count', (tester) async {
+    await pumpDashboard(tester);
+    expect(find.text('Suggested by AI'), findsNothing);
+    expect(inboxCount('0'), findsNothing);
+
+    requests = asRequests(['late']);
+    connector!.success(null);
+    await settle(tester, () => shows('Add expense late'));
+    expect(inboxCount('1'), findsOneWidget);
+
+    await tester.tap(find.text('Reject'));
+    await settle(tester, () => !shows('Add expense late'));
+    expect(find.text('Suggested by AI'), findsNothing);
+    expect(inboxCount('1'), findsNothing);
+    await unmount(tester);
+  });
+
+  testWidgets('the Dashboard shows none while suggestions are off', (
+    tester,
+  ) async {
+    await tester.runAsync(() => AiMemory.setSuggest(false));
+    requests = asRequests(['one']);
+    await pumpDashboard(tester);
+    expect(find.text('Suggested by AI'), findsNothing);
+    expect(inboxCount('1'), findsNothing);
+    await unmount(tester);
+  });
+
+  testWidgets('the Dashboard shows none in the decoy', (tester) async {
+    requests = asRequests(['one']);
+    await pumpDashboard(tester, decoy: true);
+    expect(find.text('Suggested by AI'), findsNothing);
+    expect(inboxCount('1'), findsNothing);
+    await unmount(tester);
+  });
+
   testWidgets('Settings: modules appear with the switch, and each one sends '
       'a new copy', (tester) async {
     await pump(tester, const ConectrSettingsScreen());
@@ -195,7 +279,9 @@ void main() {
     expect(calls.where((c) => c.method == 'publishAiSnapshot'), hasLength(2));
 
     await tester.tap(find.text('Suggest entries'));
-    await settle(tester, () => !shows('Review Inbox'));
+    await settle(tester, () => !shows('Review Inbox') && copies() == 3);
+    final copy = calls.lastWhere((c) => c.method == 'publishAiSnapshot');
+    expect(jsonDecode(copy.arguments as String)['canSuggest'], isFalse);
     expect((await tester.runAsync(AiMemory.access))!.suggest, isFalse);
     expect(find.text('Review Inbox'), findsNothing);
     await unmount(tester);

@@ -153,13 +153,19 @@ class ConectrSettingsScreen extends ConsumerWidget {
                   secondary: const AppIcon(Icons.edit_note_rounded),
                   title: const Tr('Suggest entries'),
                   subtitle: Tr(
-                    'Transactions and reminders they suggest wait in your '
-                    'Review Inbox. Nothing is added until you accept it. '
-                    'While this is off, suggestions stay hidden.',
+                    access.read
+                        ? 'Transactions and reminders they suggest wait in '
+                              'your Review Inbox. Nothing is added until you '
+                              'accept it. While this is off, AI apps are '
+                              'told no, and any still waiting stay hidden.'
+                        : 'Turn on sharing above first. Without it, AI apps '
+                              "can't suggest anything new.",
                     style: muted,
                   ),
                   value: access.suggest,
-                  onChanged: locked ? null : (v) => _setSuggest(ref, v),
+                  onChanged: locked
+                      ? null
+                      : (v) => _setSuggest(context, ref, v),
                 ),
                 if (access.suggest) ...[
                   line,
@@ -286,13 +292,21 @@ class ConectrSettingsScreen extends ConsumerWidget {
     return sent;
   }
 
-  Future<void> _setSuggest(WidgetRef ref, bool on) async {
+  Future<void> _setSuggest(BuildContext context, WidgetRef ref, bool on) async {
     // A new copy tells CONECTR's server too, and asks for a round.
-    await setAiSuggest(ref.read(dbProvider), on);
-    if (!ref.context.mounted) return;
+    final told = await setAiSuggest(ref.read(dbProvider), on);
+    if (!context.mounted) return;
     ref
       ..invalidate(aiAccessProvider)
       ..invalidate(aiSuggestionsProvider);
+    if (told) return;
+    _say(
+      context,
+      tr(
+        "The Connector app didn't answer. AI apps hear about this once "
+        'XPENC reaches it.',
+      ),
+    );
   }
 
   Future<void> _setDues(BuildContext context, WidgetRef ref, bool on) async {
