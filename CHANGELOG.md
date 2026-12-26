@@ -8,6 +8,8 @@ Release process: see [docs/RELEASING.md](docs/RELEASING.md).
 
 ## [Unreleased]
 
+## [1.6.8] — 2027-01-01
+
 ### Added
 - **Complete a trip or event.** Tap **Complete** on its card or its page and
   it moves to the new **Completed** tab, with its full report. Reopen it any
@@ -21,10 +23,6 @@ Release process: see [docs/RELEASING.md](docs/RELEASING.md).
   out the monthly amount and can move it automatically. It stops when the
   goal is full or the trip starts, and the money stays in the goal until you
   take it out.
-
-## [1.6.8] — 2027-01-01
-
-### Added
 - **Duress PIN** (#245). Settings → Security & Privacy: a second PIN, as long
   as your real one, that seems to unlock XPENC as usual. You choose what it
   does: open a decoy with made-up spending, erase XPENC, or make an encrypted

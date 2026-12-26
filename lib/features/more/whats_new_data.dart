@@ -94,6 +94,23 @@ const _whatsNewEntries = <WhatsNewEntry>[
         'Export it as a CSV.',
   ),
   WhatsNewEntry(
+    icon: Icons.check_circle_outline_rounded,
+    title: 'Complete a trip',
+    location: 'More → Trips & events → a trip → Complete',
+    description:
+        'A finished trip moves to the Completed tab. Its page shows each '
+        'account before and after the trip, and you can share it all as a '
+        'PDF.',
+  ),
+  WhatsNewEntry(
+    icon: Icons.savings_outlined,
+    title: 'Save up for a trip',
+    location: 'More → Trips & events → a planned trip → Start saving',
+    description:
+        'Set how much you need and by when. XPENC works out the monthly '
+        'amount and can move it into a goal for you until the trip starts.',
+  ),
+  WhatsNewEntry(
     icon: Icons.restore_from_trash_outlined,
     title: 'Recently deleted',
     location: 'More → Recently deleted',

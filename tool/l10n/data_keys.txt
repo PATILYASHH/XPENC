@@ -382,3 +382,9 @@ Settings → CONECTR
 Let AI apps connected to CONECTR read your accounts and suggest entries. It is off until you turn it on, and nothing is added until you accept it.
 Nothing on or planned right now.
 Trips and events you complete are kept here, with their full report.
+Complete a trip
+More → Trips & events → a trip → Complete
+A finished trip moves to the Completed tab. Its page shows each account before and after the trip, and you can share it all as a PDF.
+Save up for a trip
+More → Trips & events → a planned trip → Start saving
+Set how much you need and by when. XPENC works out the monthly amount and can move it into a goal for you until the trip starts.
