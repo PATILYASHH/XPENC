@@ -8,7 +8,65 @@ Release process: see [docs/RELEASING.md](docs/RELEASING.md).
 
 ## [Unreleased]
 
+## [1.6.8] — 2027-01-01
+
 ### Added
+- **Duress PIN** (#245). Settings → Security & Privacy: a second PIN, as long
+  as your real one, that seems to unlock XPENC as usual. You choose what it
+  does: open a decoy with made-up spending, erase XPENC, or make an encrypted
+  backup and then erase. Your real PIN leaves the decoy.
+- **Unlock with a key file** (#242). Choose a file to unlock XPENC: one it
+  makes for you, or any file you already have. It works beside another
+  unlock method, never as the only one.
+- **Receipt photos in backups** (#233). Turn on **Include receipt photos** in
+  Backup & Restore and your receipts travel with the backup and come back on
+  restore. Off by default. New receipt photos are also shrunk to a readable
+  size, so they take less space.
+- **Recently deleted** (#257). A deleted transaction can be undone right
+  away, or restored from More → Recently deleted for 30 days, with its tags,
+  splits and links. The list stays on this phone and isn't in backups.
+- **Safe to spend** (#257), a new Dashboard card: money in, less money out
+  and the bills still due, spread over the days left. Add it from Customize.
+- **A calculator in the amount pad** (#257). ÷ × − + and 00 keys, with the
+  result showing as you type.
+- **The note picks the category** (#257). Write a note on Add and XPENC picks
+  the category from your keywords, or from where that note went before. A
+  category you pick yourself always wins.
+- **More in Stats and Calendar** (#257). Filter Stats by account or tag, see a
+  money flow chart in Cash flow, and turn on a heatmap of your spending on the
+  Calendar.
+- **Hints for new users** (#257) on the Dashboard, Add, Transactions, Stats
+  and Calendar. Already using XPENC? They stay hidden; bring them back from
+  the Guide.
+- **All time** (#260) on the Dashboard's month button, for the This Month card
+  and Spending. Budgets keep showing the current month. All time statements
+  now start at your first entry.
+- **Logo packs** (#244). Get the logos of banks, wallets and apps for your
+  country from xpenc.in/icons, import the pack in Settings → Appearance →
+  Logos, and use them on accounts, categories and transactions.
+- **16 colours, and your own** (#237). Categories, tags, accounts, goals,
+  loans and shopping lists share the same colours. Tap ＋ at the end of the
+  row to mix one or enter a hex code.
+- **Choose what a swipe does** (#243). Settings → Advanced Features → Swipe
+  actions: swipe a transaction left or right to delete, edit, duplicate,
+  share or save it as a template. Until you change it, left deletes and right
+  does nothing, as before.
+- **Your own top bar** (#248). Settings → Advanced Features → Customize top
+  bar: up to three buttons on every tab, in your order. **Lock now**, one of
+  them, locks XPENC straight away.
+- **Money out and Money in from the app icon** (#254, Android). Hold the XPENC
+  icon on your home screen to go straight to Add.
+- **Open a category from the Spending chart** (#255). Tap a slice for its
+  name, then again to open that category for the month.
+- **More in Type it** (#238, #246, #247). Tap an account card to pay with it,
+  or several to split the payment. Half-typed words and past entries are
+  suggested, and the preview shows the tags the entry will get.
+- **Two kinds of Glass.** In the Glass theme, pick **Liquid Glass** or
+  **Glassmorphism**, and slide from clear to frosted with a live preview.
+- **Bank name and last 4 digits, later** (#253). Edit account now has both, so
+  they no longer have to be filled in when you add the account.
+- **Indonesian**, started as a language pack on
+  [xpenc.in/languages](https://xpenc.in/languages).
 - **ExoCloud and Google Drive on XPENC web.** Settings → Connector now offers
   the same three places as the Connector app, not only GitHub.
   - **ExoCloud**: sign in with Google, GitHub or a code by email, then enter
@@ -116,7 +174,7 @@ Release process: see [docs/RELEASING.md](docs/RELEASING.md).
   your last new entry was saved for, beside Today and Yesterday, so a batch
   of entries for one past day is one tap each. It lasts until the app
   closes.
-- **Duplicate on the same date** (#230). A transaction from another day can
+- **Duplicate on the same date** (#230, #241). A transaction from another day can
   be duplicated onto that day as well as onto today: hold it in the list, or
   tap Duplicate on its page, and pick.
 - **Note suggestions.** Notes you've written before sit in one row under
@@ -204,7 +262,23 @@ Release process: see [docs/RELEASING.md](docs/RELEASING.md).
 - **Editing an Auto rule no longer loses its category** when the sheet
   opens before the categories have loaded, which made Save ask you to pick
   a category again.
+- **Hiding amounts hides the monthly totals too** (#249). Money in and out on
+  Transactions stayed visible while everything else was hidden.
+- **An archived account keeps its name** on past transactions (#252). It used
+  to disappear from them.
+- **No more empty `.pending` files** in the backup folder (#239). Ones XPENC
+  left behind are cleaned up after the next backup.
+- **XPENC web and the Connector app share one GitHub backup** (#240). Web kept
+  using the old `XPENC-BACKUP` repository, so the two never saw each other's
+  backups. Your latest backup is carried over and the old repository is left
+  as it was.
 - **Google Play no longer hides XPENC from devices without a microphone.** Voice add's microphone permission made Play treat a microphone as required, which dropped 19 devices (some tablets and TVs) on the first 1.6.7 upload. The microphone is now marked optional, as the camera already was. The Play build of 1.6.7 is versionCode 37 for this.
+
+### Security
+- **Check that an APK is really XPENC** (#250). The signing certificate's
+  SHA-256 fingerprint is in the README and in every GitHub release's notes,
+  for apps like AppVerifier. A release signed with any other key is refused
+  before it's published.
 
 ## [1.6.7] — 2026-12-02
 
@@ -2085,7 +2159,8 @@ First public release. 🎉
 - `tool/verify_apk.sh` gates every shipped APK against the missing
   `libsqlite3.so` class of crash.
 
-[Unreleased]: https://github.com/PATILYASHH/XPENC/compare/v1.6.7...HEAD
+[Unreleased]: https://github.com/PATILYASHH/XPENC/compare/v1.6.8...HEAD
+[1.6.8]: https://github.com/PATILYASHH/XPENC/compare/v1.6.7...v1.6.8
 [1.6.7]: https://github.com/PATILYASHH/XPENC/compare/v1.6.6...v1.6.7
 [1.6.6]: https://github.com/PATILYASHH/XPENC/compare/v1.6.5...v1.6.6
 [1.6.5]: https://github.com/PATILYASHH/XPENC/compare/v1.6.4...v1.6.5

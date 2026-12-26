@@ -85,6 +85,48 @@ const _whatsNewEntries = <WhatsNewEntry>[
         'with charts, buying more and selling.',
   ),
   WhatsNewEntry(
+    icon: Icons.luggage_outlined,
+    title: 'Trips & events',
+    location: 'More → Trips & events',
+    description:
+        'Modes has a new name and look. See what a trip cost each '
+        'person, day by day, and settle up in the fewest payments. '
+        'Export it as a CSV.',
+  ),
+  WhatsNewEntry(
+    icon: Icons.restore_from_trash_outlined,
+    title: 'Recently deleted',
+    location: 'More → Recently deleted',
+    description:
+        'Deleted something by mistake? Undo it right away, or put it '
+        'back within 30 days.',
+  ),
+  WhatsNewEntry(
+    icon: Icons.document_scanner_outlined,
+    title: 'Bills and screenshots read better',
+    androidOnly: true,
+    location: 'Share a photo or screenshot to XPENC',
+    description:
+        'XPENC finds the shop and the total on a bill, and reads '
+        'screenshots from many more payment apps, all on your phone.',
+  ),
+  WhatsNewEntry(
+    icon: Icons.pin_outlined,
+    title: 'Duress PIN',
+    location: 'Settings → Security & Privacy → Duress PIN',
+    description:
+        'A second PIN for when someone makes you unlock XPENC. It can '
+        'open a decoy with made-up spending, or erase everything.',
+  ),
+  WhatsNewEntry(
+    icon: Icons.key_rounded,
+    title: 'Unlock with a key file',
+    location: 'Settings → Security & Privacy → Key file',
+    description:
+        'Choose a file to open XPENC. It works next to your PIN or '
+        'another way to unlock.',
+  ),
+  WhatsNewEntry(
     icon: Icons.account_balance_rounded,
     title: 'Real logos for your bank and apps',
     location: 'Settings → Appearance → Logos',
@@ -207,6 +249,78 @@ const _whatsNewEntries = <WhatsNewEntry>[
     description:
         'Categories, tags, accounts, goals, loans and shopping lists '
         'share 16 colours. Tap ＋ at the end of the row to mix your own.',
+  ),
+  WhatsNewEntry(
+    icon: Icons.pie_chart_outline_rounded,
+    title: 'One budget, several categories',
+    location: 'Budgets → New budget',
+    description:
+        'Pick any categories and give them one limit. It can renew '
+        'every month or run once between two dates.',
+  ),
+  WhatsNewEntry(
+    icon: Icons.savings_rounded,
+    title: 'Safe to spend',
+    location: 'Dashboard → Customize dashboard',
+    description:
+        'A new card shows what you can spend each day after the bills '
+        'still due. Add it to your Dashboard.',
+  ),
+  WhatsNewEntry(
+    icon: Icons.calculate_outlined,
+    title: 'A calculator in the amount pad',
+    location: 'Add → the amount',
+    description: 'Add, subtract, multiply or divide as you enter an amount.',
+  ),
+  WhatsNewEntry(
+    icon: Icons.widgets_outlined,
+    title: 'New widgets',
+    androidOnly: true,
+    location: 'Home screen → Widgets → XPENC',
+    description:
+        'Two budget ring widgets, Goals and Loans. The Quick add '
+        'notification now shows what you have spent, too.',
+  ),
+  WhatsNewEntry(
+    icon: Icons.photo_library_outlined,
+    title: 'Receipt photos in backups',
+    location: 'More → Backup & Restore → Include receipt photos',
+    description:
+        'Turn it on and your receipts travel with the backup and come '
+        'back when you restore it.',
+  ),
+  WhatsNewEntry(
+    icon: Icons.all_inclusive_rounded,
+    title: 'All time on the Dashboard',
+    location: 'Dashboard → the month button',
+    description: 'See totals and spending from your first entry to today.',
+  ),
+  WhatsNewEntry(
+    icon: Icons.insights_rounded,
+    title: 'More in Stats and Calendar',
+    location: 'Stats, and Calendar → Heatmap',
+    description:
+        'Filter Stats by account or tag, follow your money in the money '
+        'flow chart, and shade the Calendar by how much you spent.',
+  ),
+  WhatsNewEntry(
+    icon: Icons.blur_on_rounded,
+    title: 'Two kinds of Glass',
+    location: 'Settings → Appearance → Theme → Glass',
+    description:
+        'Choose Liquid Glass or Glassmorphism, and slide from clear to '
+        'frosted.',
+  ),
+  WhatsNewEntry(
+    icon: Icons.auto_awesome_outlined,
+    title: 'Share with AI, if you want to',
+    androidOnly: true,
+    aboutConectr: true,
+    location: 'Settings → CONECTR',
+    description:
+        'Let AI apps connected to CONECTR read your accounts and '
+        'suggest entries. It is off until you turn it on, and nothing '
+        'is added until you accept it.',
   ),
   WhatsNewEntry(
     icon: Icons.swipe_rounded,

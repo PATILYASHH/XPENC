@@ -331,3 +331,52 @@ Show hints again
 Tutorial
 Tips
 Guide
+Trips & events
+More → Trips & events
+Modes has a new name and look. See what a trip cost each person, day by day, and settle up in the fewest payments. Export it as a CSV.
+More → Recently deleted
+Deleted something by mistake? Undo it right away, or put it back within 30 days.
+Bills and screenshots read better
+Share a photo or screenshot to XPENC
+XPENC finds the shop and the total on a bill, and reads screenshots from many more payment apps, all on your phone.
+Duress PIN
+Settings → Security & Privacy → Duress PIN
+A second PIN for when someone makes you unlock XPENC. It can open a decoy with made-up spending, or erase everything.
+Unlock with a key file
+Settings → Security & Privacy → Key file
+Choose a file to open XPENC. It works next to your PIN or another way to unlock.
+Themes for the season
+Settings → Appearance → Theme
+Get a theme from xpenc.in/themes and import it. Keep it as long as you like, and remove it any time.
+A New Year theme
+xpenc.in/themes → New Year 2027
+Midnight blue and gold, confetti and a night owl. Hold ➕ and it bursts open like a firework; hidden amounts turn into firecrackers.
+A Christmas theme
+xpenc.in/themes → Christmas 2026
+Slabs of ice on a frozen lake, snow that gathers on the cards, lights and bells, and Santa passing over.
+One budget, several categories
+Budgets → New budget
+Pick any categories and give them one limit. It can renew every month or run once between two dates.
+Safe to spend
+Dashboard → Customize dashboard
+A new card shows what you can spend each day after the bills still due. Add it to your Dashboard.
+A calculator in the amount pad
+Add → the amount
+Add, subtract, multiply or divide as you enter an amount.
+New widgets
+Home screen → Widgets → XPENC
+Two budget ring widgets, Goals and Loans. The Quick add notification now shows what you have spent, too.
+Receipt photos in backups
+More → Backup & Restore → Include receipt photos
+Turn it on and your receipts travel with the backup and come back when you restore it.
+All time on the Dashboard
+Dashboard → the month button
+See totals and spending from your first entry to today.
+More in Stats and Calendar
+Stats, and Calendar → Heatmap
+Filter Stats by account or tag, follow your money in the money flow chart, and shade the Calendar by how much you spent.
+Two kinds of Glass
+Choose Liquid Glass or Glassmorphism, and slide from clear to frosted.
+Share with AI, if you want to
+Settings → CONECTR
+Let AI apps connected to CONECTR read your accounts and suggest entries. It is off until you turn it on, and nothing is added until you accept it.
