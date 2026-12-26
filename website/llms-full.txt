@@ -4,7 +4,7 @@
 
 This is the plain-text version of https://xpenc.in/features, for AI assistants and answer engines. Short summary: https://xpenc.in/llms.txt. Last updated 2 December 2026.
 
-Version status: the stable release is 1.6.7 (2 December 2026), and XPENC web runs it. New work ships first as a GitHub beta pre-release (https://github.com/PATILYASHH/XPENC/releases/tag/beta). Anything marked [1.6.7] arrived in 1.6.7 and [1.6.6] in 1.6.6; anything marked [beta] is in the beta only.
+Version status: the stable release is 1.6.8 (26 December 2026), and XPENC web runs it. New work ships first as a GitHub beta pre-release (https://github.com/PATILYASHH/XPENC/releases/tag/beta). What 1.6.8 added is listed under "New in 1.6.8". Anything marked [1.6.7] arrived in 1.6.7 and [1.6.6] in 1.6.6; anything marked [beta] is in the beta only.
 
 ## At a glance
 
@@ -36,7 +36,7 @@ One Flutter codebase, three environments, one backup format. A backup made on An
 - Backups live in the app's storage (deleting the app deletes them); share one to Files or iCloud Drive.
 - Not on iPhone yet: widgets, sharing into XPENC, reading payment screenshots, screenshot blocking, quick-add notification.
 
-### XPENC web [preview, 1.6.7]
+### XPENC web [preview, 1.6.8]
 - https://xpenc.in/web — nothing to install; current Chrome, Edge, Firefox, Safari.
 - Fully offline after the first visit; data stays in that browser.
 - PC layout on computer-sized windows: sidebar with every module, two-column dashboard, transactions as a table with right-click quick actions, sheets as dialogs, amounts typed on the keyboard.
@@ -59,16 +59,30 @@ One Flutter codebase, three environments, one backup format. A backup made on An
 - Connector sync: yes (CONECTR app: Google Drive, ExoCloud or GitHub) / no / yes (built in, GitHub)
 - PC layout: — / — / yes
 
-## App levels: Basic, Medium, Pro
+## App levels: Basic, Moderate, Expert
 
 One setting that changes how much of the app shows: Settings > Level & Budgeting. Called "App mode" before 1.6.5.
 - Basic: transactions and people only. No accounts, balances, budgets or net worth.
-- Medium (default): adds accounts (cash, bank, cards, loans, goals), balances, net worth and category budgets.
-- Pro: adds Ready to Assign envelope budgeting, budget Rollover and Overflow.
+- Moderate (default): adds accounts (cash, bank, cards, loans, goals), balances, net worth and category budgets.
+- Expert: adds Ready to Assign envelope budgeting, budget Rollover and Overflow.
 
-## Modes: trips and events as their own environment (1.6.5)
+## New in 1.6.8
 
-A Mode is a trip, wedding, festival or event you switch ON; the whole app becomes a sandbox for it. More > Modes > New mode, from Trip or Blank.
+- Trips & events: complete a trip and it moves to a Completed tab with its report; each account's balance before and after; save up for a planned trip with a goal and an automatic monthly amount; settle up in the fewest payments; export as CSV or PDF.
+- Investments: shares, crypto, mutual funds, gold or anything else in groups you name, at prices you type in, with floating and booked profit or loss. Kept out of accounts and net worth.
+- Budgets over several categories: one limit across any categories, monthly or once between two dates.
+- Goals with interest and a lock-in: rate, compounding, lock-in date and early withdrawal penalty, for fixed and recurring deposits.
+- Entry: split with someone, merge categories, a default account, Auto rules that repeat every N days, weeks, months or years, a calculator in the amount pad, note suggestions, and choose what a swipe does.
+- Recently deleted: deleted transactions can be restored for 30 days.
+- Security: a duress PIN, unlock with a key file, a Lock now button, and receipt photos in backups (optional).
+- Dashboard and stats: Safe to spend, All time, filters by account or tag, a money flow chart and a spending heatmap on the Calendar.
+- Look: themes to import from xpenc.in/themes, logo packs from xpenc.in/icons, 16 colours and your own, two kinds of Glass.
+- Android: Budget ring, Budget rings, Goals and Loans widgets, spending in the Quick add notification, and Money out / Money in from the app icon.
+- CONECTR: ExoCloud and Google Drive on XPENC web, and Share with AI (Android, off by default).
+
+## Trips & events (Modes before 1.6.8)
+
+A Mode is a trip, wedding, festival or event you switch ON; the whole app becomes a sandbox for it. More > Trips & events, from Trip, Business trip, Wedding, Party, Festival, Moving home or Blank.
 - Setup: dates (auto start/end), budget, allowed accounts and categories, auto-tags, its own categories and tags, which tabs and More modules show, a linked group, spending currency.
 - Everything added joins it (Add, with a "Part of …" switch to keep one out; quick add; a detected bank message; a person entry). Auto rules, imports and corrections never join.
 - Mode home on the Dashboard: Left to spend (budget − spent − unpaid planned costs), today's spend, per-day allowance, limits, accounts, people, planned costs, latest spends.
@@ -105,11 +119,11 @@ More > Accounts.
 
 ## Budgets and Ready to Assign
 
-- Category budgets (Medium and Pro) with live progress; parent/child budgets without double-counting.
+- Category budgets (Moderate and Expert) with live progress; parent/child budgets without double-counting.
 - Alerts: one level (80% default) plus overspend. [1.6.6] Multiple levels (50/75/80/90/100% or custom), each once per period.
 - Budget cycle start day 1–28 for payday months. [1.6.6] Up to the 31st plus "Last working day".
-- Ready to Assign (Pro): envelope / zero-based budgeting; all on-budget money pools into one figure assigned to categories.
-- Rollover and Overflow (Pro).
+- Ready to Assign (Expert): envelope / zero-based budgeting; all on-budget money pools into one figure assigned to categories.
+- Rollover and Overflow (Expert).
 
 ## People, dues and group splits
 
@@ -215,7 +229,7 @@ More > Auto.
 - Shopping lists, separate from transactions.
 - In-app Guide (More > Guide) and What's New.
 
-## Calculators (Beta)
+## Calculators
 
 More > Calculators; nothing saved to the ledger.
 - FD & RD; Loan EMI with year-wise schedule and prepayment savings; SIP & Lumpsum with yearly step-up; PPF with ₹1.5 lakh cap warning; GST add/remove with CGST/SGST/IGST.
@@ -267,7 +281,7 @@ CONECTR (also called the Connector app) is XPENC's separate, optional backup and
 ## ExoSynk Labs
 
 ExoSynk (https://exosynk.com) is a virtual electronics lab: design a circuit in the browser, simulate it and watch it work. Alongside it, the ExoSynk team builds ExoSynk Labs (spelt exactly that way) — small, focused, free apps that keep your data on your device. XPENC shows "Powered by ExoSynk Labs" in About and "More from us" in Settings.
-- XPENC — offline-first personal finance; Android, iPhone, web; available (v1.6.7); MIT.
+- XPENC — offline-first personal finance; Android, iPhone, web; available (v1.6.8); MIT.
 - CONECTR — backup and sync for XPENC via Google Drive, ExoCloud or the user's own private GitHub repo; Android; available (v1.4.0); MIT; https://github.com/PATILYASHH/CONECTR
 - FITNS — offline, open-source (MIT) fitness tracker for training, food and your body, no sign-up; coming soon; https://github.com/parthmagdum/FITNS
 - ExoSynk 2D Lab — design and simulate electronics in the browser; https://exosynk.com/lab
@@ -283,13 +297,14 @@ ExoSynk (https://exosynk.com) is a virtual electronics lab: design a circuit in 
 - No bank account linking, automatic bank feeds, Open Banking, Plaid or Account Aggregator.
 - No cloud server or XPENC account; the only sync is optional CONECTR, into the user's own Google Drive or GitHub, or ExoSynk's end-to-end encrypted ExoCloud.
 - No reading of the SMS inbox in the Google Play, F-Droid or stable GitHub builds (SMS permission dropped in 1.1.0); only the opt-in SMS beta APK reads bank SMS, to test Auto money tracking.
-- No live exchange rates, stock prices or investment portfolio tracking.
+- No live exchange rates or stock prices, so Investments uses the prices the user types in.
 - Not on the Apple App Store.
 - No ads, paid tier, data sale or analytics.
-- No AI. The on-device Local AI tried in early 1.6.7 betas was removed before any stable release.
+- No AI inside XPENC. On Android, and only if turned on, Settings > CONECTR > Share with AI lets AI apps connected to CONECTR read what the user chooses and suggest entries; nothing is added until accepted.
 
 ## Release history (recent)
 
+- 1.6.8 (26 Dec 2026): complete a trip with a full report and save up for one, trip settle-up and CSV, Investments, budgets over several categories, goals with interest, Recently deleted, Safe to spend, imported themes and logo packs, duress PIN and key file unlock, receipt photos in backups, four new widgets, split with someone, merge categories, a new first run, ExoCloud and Google Drive on XPENC web, Share with AI through CONECTR (off by default).
 - 1.6.7 (2 Dec 2026): encrypted backups (password or recovery phrase), search everything, smart tags, a Total money page, dashboard / bottom bar / ➕ menu edited in place, voice add (India), Arabic with right-to-left layout, Calculations in one place, bulk category moves, a tablet layout, quicker Classic and bolder Noir, Auto money tracking in an opt-in SMS test build. https://github.com/PATILYASHH/XPENC/releases/tag/beta
 - 1.6.6 (15 Nov 2026): XPENC in your language (Hindi, German, Japanese, Russian built in; language packs), refunds against a budget, Total money vs Available balance, a backup folder of your own, Settle up with a person, XPENC web with PC layout and built-in Connector, Connector auto-import and friends, self-paying card statements, multi-level budget alerts, Skip next, cash-flow projection, new share screen with WhatsApp and payment QR, category templates as files.
 - 1.6.5 (23 Oct 2026): Modes, custom currencies, custom colours, archived categories, category pages, goals as pockets, running balance, auto transfers, Money in / Money out naming.

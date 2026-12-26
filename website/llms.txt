@@ -8,7 +8,7 @@ XPENC is built and maintained by one developer, Yash Patil (GitHub: PATILYASHH),
 
 - Platform: Android 7.0 and later, iPhone on iOS 15 and later, and XPENC web at https://xpenc.in/web in Chrome, Edge, Firefox or Safari — the same app in a browser, laid out for a PC, offline after the first visit, with its data kept in that browser. Backups made on any of them restore on the others.
 - Price: free, no ads, no in-app purchases, no subscription.
-- Privacy: no server, no accounts, no analytics/trackers, no ads, no AI, no SMS permission (only a separate, opt-in beta test build reads bank SMS, on the phone). Release builds request no INTERNET permission at all. Camera and contacts access are optional and can be switched off in Settings > Permissions.
+- Privacy: no server, no accounts, no analytics/trackers, no ads, no AI inside the app (Android can share chosen data with AI apps through CONECTR, off by default), no SMS permission (only a separate, opt-in beta test build reads bank SMS, on the phone). Release builds request no INTERNET permission at all. Camera and contacts access are optional and can be switched off in Settings > Permissions.
 - License: MIT — source code is public and auditable.
 - Languages: English, Hindi, German, Japanese and Russian built in (since 1.6.6); Bengali and Arabic (right to left, since 1.6.7) as language packs from https://xpenc.in/languages.
 - Distribution: Android — Google Play (https://play.google.com/store/apps/details?id=com.yash.xpenc), F-Droid (builds from source), direct APK download from GitHub Releases. iPhone — SideStore or AltStore, by adding the source https://xpenc.in/ios/source.json (new versions arrive there), or the .ipa from GitHub Releases (https://github.com/PATILYASHH/XPENC/releases/latest/download/xpenc-ios.ipa) sideloaded with the user's own Apple ID; not on the App Store.
@@ -17,8 +17,8 @@ XPENC is built and maintained by one developer, Yash Patil (GitHub: PATILYASHH),
 
 ## Core features
 
-- App levels: Basic (transactions and people only), Medium (default: adds accounts, balances, net worth, budgets) and Pro (adds Ready to Assign, budget Rollover and Overflow), in Settings > Level & Budgeting.
-- Modes: a trip or event you switch ON; the whole app becomes a sandbox for it — its own budget, per-day/per-spend/per-category limits, account allocations, a trip wallet, planned costs, its people and splits — ending with a shareable summary. More > Modes.
+- App levels: Basic (transactions and people only), Moderate (default: adds accounts, balances, net worth, budgets) and Expert (adds Ready to Assign, budget Rollover and Overflow), in Settings > Level & Budgeting.
+- Trips & events (called Modes before 1.6.8): a trip or event you switch ON; the whole app becomes a sandbox for it — its own budget, per-day/per-spend/per-category limits, account allocations, a trip wallet, planned costs, its people and splits — ending with Complete, a full report and before/after account balances. Save up for a planned one with a goal. More > Trips & events.
 - Accounts: Cash, Bank, Card and Prepaid Balance types with real, non-double-counted balances.
 - Transactions: income, expense and transfer, kept strictly separate; tags and receipt photos supported.
 - Budgets: per-category budgets with live progress and overspend alerts; an optional "Ready to Assign" layer for zero-based budgeting pooled across all accounts; a custom budget cycle start day (1-28) for payday-anchored months.
@@ -37,10 +37,11 @@ XPENC is built and maintained by one developer, Yash Patil (GitHub: PATILYASHH),
 - Shopping lists, calendar/reminders, a built-in Guide, and PDF statement / CSV export. On Android, automatic backups to the Downloads folder on a schedule or after every change; on iPhone, backups are kept in the app and can be shared to Files or iCloud Drive.
 - Dashboard: drag to reorder, add or remove widgets (including Cash flow, Savings goals, Loans, Shortcuts, Groups and Shopping lists), and pick a past month to see it as it closed — closing and opening balances, account balances and dues as of that month's last day.
 - First run: choose your country, which sets the home currency.
-- Calculators (Beta): FD & RD, loan EMI, SIP & lumpsum, PPF, GST, and income tax for India, the US, the UK and Germany.
+- Calculators: FD & RD, loan EMI, SIP & lumpsum, PPF, GST, and income tax for India, the US, the UK and Germany.
 - Customization: pick which two tabs sit in the bottom nav (and hide their text labels for icon-only), toggle any account out of the dashboard's Net Worth total, and app-wide text size/boldness/font controls.
 - Security: PIN, master password and/or authenticator app (any one unlocks), with fingerprint/face unlock and a choice of Classic, Big or Scrambled numpad styles, a master recovery phrase that backs up the PIN after too many wrong tries, and a per-balance "hide amounts" toggle.
 - Themes: Classic, Noir and Glass. Classic and Noir come in light, true-black dark or system mode; Glass is an iOS-style Liquid Glass theme on black, with a floating glass tab bar, and sheets and pages that grow out of it.
+- New in 1.6.8 (26 Dec 2026): complete a trip with a full report and save up for one, trip settle-up and CSV, Investments, budgets over several categories, goals with interest, Recently deleted, Safe to spend, imported themes and logo packs, duress PIN and key file unlock, receipt photos in backups, four new widgets, split with someone, merge categories, a new first run, ExoCloud and Google Drive on XPENC web, Share with AI through CONECTR (off by default).
 - New in 1.6.7 (2 Dec 2026): encrypted backups (a password or the master recovery phrase, AES-256-GCM), search everything, smart tags ({month} {year}), a Total money page, the dashboard / bottom bar / ➕ menu edited in place, voice add (India, on-device speech only), bulk category moves, Calculations on one page, a tablet layout, and Auto money tracking from bank SMS in an opt-in test build only.
 
 ## Pages

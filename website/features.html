@@ -207,8 +207,8 @@
         "applicationCategory": "FinanceApplication",
         "applicationSubCategory": "Personal finance, expense tracker, budget planner",
         "operatingSystem": "Android 7.0+, iOS 15+",
-        "softwareVersion": "1.6.7",
-        "datePublished": "2026-10-23",
+        "softwareVersion": "1.6.8",
+        "datePublished": "2026-12-26",
         "releaseNotes": "https://github.com/PATILYASHH/XPENC/blob/master/CHANGELOG.md",
         "description": "XPENC is a free, open-source, offline-first personal finance app. It tracks money in, money out and transfers across accounts, with budgets, envelope budgeting, dues and group splits, savings goals, loans with EMI schedules, recurring Auto rules, trip Modes, multi-currency accounts and a 0-100 XPENC Score. All data stays in an on-device SQLite database: no server, no account, no analytics, and Android release builds request no INTERNET permission.",
         "downloadUrl": [
@@ -218,7 +218,7 @@
           "https://xpenc.in/ios"
         ],
         "installUrl": "https://play.google.com/store/apps/details?id=com.yash.xpenc",
-        "permissions": "No INTERNET, SMS, location, microphone or phone permission. Optional: notifications, camera (receipt photos), contacts (people).",
+        "permissions": "No INTERNET, SMS, location or phone permission. Optional: notifications, camera (receipt photos), contacts (people), microphone (voice add).",
         "offers": { "@type": "Offer", "price": "0", "priceCurrency": "INR", "availability": "https://schema.org/InStock" },
         "isAccessibleForFree": true,
         "license": "https://opensource.org/licenses/MIT",
@@ -238,7 +238,7 @@
         "featureList": [
           "Money in, money out and transfer tracking with a strict net-worth rule",
           "Cash, Bank, Card and Prepaid Balance accounts, with debit cards and UPI as linked payment instruments",
-          "Basic, Medium and Pro app levels",
+          "Basic, Moderate and Expert app levels",
           "Modes: trip and event sandboxes with budget, limits, allocations, trip wallet, planned costs and an end-of-mode summary",
           "Per-category budgets with alerts and a custom budget cycle start day",
           "Ready to Assign envelope (zero-based) budgeting with Rollover and Overflow",
@@ -311,7 +311,7 @@
         "isPartOf": { "@id": "https://xpenc.in/#website" },
         "about": { "@id": "https://xpenc.in/#app" },
         "mentions": [{ "@id": "https://xpenc.in/features#conectr-app" }, { "@id": "https://xpenc.in/web#webapp" }, { "@id": "https://exosynk.com/exosynk-labs#org" }],
-        "dateModified": "2026-11-27",
+        "dateModified": "2026-12-26",
         "inLanguage": "en",
         "breadcrumb": {
           "@type": "BreadcrumbList",
@@ -329,8 +329,8 @@
             "acceptedAnswer": { "@type": "Answer", "text": "Android 7.0 and later (Google Play, F-Droid or a direct APK), iPhone on iOS 15 and later (SideStore, AltStore or a sideloaded .ipa, not the App Store), and any current browser at xpenc.in/web. A backup made on one restores on the others." } },
           { "@type": "Question", "name": "Does XPENC sync between phones?",
             "acceptedAnswer": { "@type": "Answer", "text": "XPENC itself has no internet access. Sync is done by CONECTR, an optional, open-source Android companion app from ExoSynk Labs, which takes XPENC's backup file to Google Drive, ExoCloud (end-to-end encrypted) or a private repo in your own GitHub account and brings it back on your other phone. XPENC web has the Connector built in and syncs through the GitHub option." } },
-          { "@type": "Question", "name": "What is the difference between Basic, Medium and Pro in XPENC?",
-            "acceptedAnswer": { "@type": "Answer", "text": "They are app levels, set in Settings → Level & Budgeting. Basic is transactions and people only. Medium, the default, adds accounts, balances, net worth and category budgets. Pro adds Ready to Assign envelope budgeting, budget Rollover and Overflow." } },
+          { "@type": "Question", "name": "What is the difference between Basic, Moderate and Expert in XPENC?",
+            "acceptedAnswer": { "@type": "Answer", "text": "They are app levels, set in Settings → Level & Budgeting. Basic is transactions and people only. Moderate, the default, adds accounts, balances, net worth and category budgets. Expert adds Ready to Assign envelope budgeting, budget Rollover and Overflow." } },
           { "@type": "Question", "name": "What are Modes in XPENC?",
             "acceptedAnswer": { "@type": "Answer", "text": "A Mode is a trip or an event you switch on. While it is on, everything you add joins it and the whole app shows only that mode: its budget, limits, accounts, people and spends. When it ends you get a summary you can share as a PDF or an image." } },
           { "@type": "Question", "name": "Does XPENC read my SMS?",
@@ -373,7 +373,7 @@
       <div class="kicker">Complete feature reference</div>
       <h1>XPENC features: the complete list</h1>
       <p class="lede">XPENC is a free, open-source, offline-first personal finance app for Android, iPhone and the web, made by Yash Patil at ExoSynk Labs. This page lists every feature, where it lives in the app, which platforms have it, and what XPENC deliberately does not do. It is written to be read by people, search engines and AI assistants alike.</p>
-      <p class="meta">Last updated <time datetime="2026-12-02">2 December 2026</time> · Stable release <b>1.6.7</b> (2 December 2026) · Features marked <span class="tag">1.6.7</span> arrived in that release, and <span class="tag">1.6.6</span> in the one before. A plain-text copy is at <a href="/llms-full.txt">xpenc.in/llms-full.txt</a>.</p>
+      <p class="meta">Last updated <time datetime="2026-12-26">26 December 2026</time> · Stable release <b>1.6.8</b> (26 December 2026), with <a href="#new">what it added</a> listed together · Features marked <span class="tag">1.6.7</span> or <span class="tag">1.6.6</span> arrived in those releases. A plain-text copy is at <a href="/llms-full.txt">xpenc.in/llms-full.txt</a>.</p>
     </header>
 
     <nav class="toc" aria-label="On this page">
@@ -381,8 +381,9 @@
       <ol>
         <li><a href="#summary">XPENC at a glance</a></li>
         <li><a href="#platforms">Platforms and environments</a></li>
-        <li><a href="#levels">App levels: Basic, Medium, Pro</a></li>
-        <li><a href="#modes">Modes: trips and events</a></li>
+        <li><a href="#levels">App levels: Basic, Moderate, Expert</a></li>
+        <li><a href="#new">New in 1.6.8</a></li>
+        <li><a href="#modes">Trips &amp; events (Modes)</a></li>
         <li><a href="#accounts">Accounts</a></li>
         <li><a href="#transactions">Transactions</a></li>
         <li><a href="#budgets">Budgets and Ready to Assign</a></li>
@@ -423,7 +424,7 @@
             <dt>Platforms</dt><dd>Android 7.0+, iPhone on iOS 15+, and the web at <a href="/web">xpenc.in/web</a> (Chrome, Edge, Firefox, Safari).</dd>
             <dt>Price</dt><dd>Free. No ads, no in-app purchases, no subscription, no paid tier.</dd>
             <dt>License</dt><dd>MIT open source. Code at <a href="https://github.com/PATILYASHH/XPENC">github.com/PATILYASHH/XPENC</a>.</dd>
-            <dt>Versions</dt><dd>Stable 1.6.7 (2 December 2026), which XPENC web runs too. New work ships first as a GitHub beta pre-release. Features tagged <span class="tag">beta</span> below are in that beta only.</dd>
+            <dt>Versions</dt><dd>Stable 1.6.8 (26 December 2026), which XPENC web runs too. New work ships first as a GitHub beta pre-release. Features tagged <span class="tag">beta</span> below are in that beta only.</dd>
             <dt>Where data lives</dt><dd>An on-device SQLite database. Amounts are stored as whole minor units (paise, cents), never as floating point.</dd>
             <dt>Network access</dt><dd>Android release builds request no INTERNET permission. The iPhone app makes no network requests. XPENC web is offline after the first visit and sends nothing unless its built-in Connector is turned on.</dd>
             <dt>Sign-up</dt><dd>None. No user account exists.</dd>
@@ -453,7 +454,7 @@
             <li><strong>Not on iPhone yet:</strong> home screen widgets, sharing into XPENC, reading payment screenshots, screenshot blocking and the quick-add notification.</li>
           </ul>
 
-          <h3 id="web">XPENC web <span class="tag">preview · 1.6.7</span></h3>
+          <h3 id="web">XPENC web <span class="tag">preview · 1.6.8</span></h3>
           <ul>
             <li><strong>Address:</strong> <a href="/web">xpenc.in/web</a>. Nothing to install. Works in current Chrome, Edge, Firefox and Safari.</li>
             <li><strong>Offline:</strong> fully offline after the first visit. Data stays in that browser.</li>
@@ -487,18 +488,35 @@
         </section>
 
         <section id="levels" aria-labelledby="h-levels">
-          <h2 id="h-levels">App levels: Basic, Medium and Pro</h2>
-          <p>An app level is one setting that changes how much of the app shows. It lives in <strong>Settings → Level &amp; Budgeting</strong>. (Before 1.6.5 it was called "App mode"; it was renamed so it is not confused with Modes.)</p>
+          <h2 id="h-levels">App levels: Basic, Moderate and Expert</h2>
+          <p>An app level is one setting that changes how much of the app shows. It lives in <strong>Settings → Level &amp; Budgeting</strong>. (Before 1.6.5 it was called "App mode"; it was renamed so it is not confused with Modes. Before 1.6.8 Moderate was called Medium, and Expert was called Pro.)</p>
           <ul>
             <li><strong>Basic</strong> — just transactions and people you owe or who owe you. No accounts, balances, budgets or net worth. For tracking spending without setting up a ledger.</li>
-            <li><strong>Medium</strong> (default) — everything in Basic plus accounts (cash, bank, cards, loans, goals), account balances, net worth and category budgets.</li>
-            <li><strong>Pro</strong> — everything in Medium plus <a href="#budgets">Ready to Assign</a> envelope budgeting, budget Rollover (carry unspent budget forward) and Overflow (send one category's overspend to another).</li>
+            <li><strong>Moderate</strong> (default) — everything in Basic plus accounts (cash, bank, cards, loans, goals), account balances, net worth and category budgets.</li>
+            <li><strong>Expert</strong> — everything in Moderate plus <a href="#budgets">Ready to Assign</a> envelope budgeting, budget Rollover (carry unspent budget forward) and Overflow (send one category's overspend to another).</li>
+          </ul>
+        </section>
+
+        <section id="new" aria-labelledby="h-new">
+          <h2 id="h-new">New in 1.6.8</h2>
+          <ul>
+            <li><strong>Trips &amp; events:</strong> complete a trip and it moves to a Completed tab with its report; each account's balance before and after; save up for a planned trip with a goal and an automatic monthly amount; settle up in the fewest payments; export as CSV or PDF.</li>
+            <li><strong>Investments:</strong> shares, crypto, mutual funds, gold or anything else in groups you name, at prices you type in, with floating and booked profit or loss. Kept out of accounts and net worth.</li>
+            <li><strong>Budgets over several categories:</strong> one limit across any categories, monthly or once between two dates.</li>
+            <li><strong>Goals with interest and a lock-in:</strong> rate, compounding, lock-in date and early withdrawal penalty, for fixed and recurring deposits.</li>
+            <li><strong>Entry:</strong> split with someone, merge categories, a default account, Auto rules that repeat every N days, weeks, months or years, a calculator in the amount pad, note suggestions, and choose what a swipe does.</li>
+            <li><strong>Recently deleted:</strong> deleted transactions can be restored for 30 days.</li>
+            <li><strong>Security:</strong> a duress PIN, unlock with a key file, a Lock now button, and receipt photos in backups (optional).</li>
+            <li><strong>Dashboard and stats:</strong> Safe to spend, All time, filters by account or tag, a money flow chart and a spending heatmap on the Calendar.</li>
+            <li><strong>Look:</strong> themes to import from xpenc.in/themes, logo packs from xpenc.in/icons, 16 colours and your own, two kinds of Glass.</li>
+            <li><strong>Android:</strong> Budget ring, Budget rings, Goals and Loans widgets, spending in the Quick add notification, and Money out / Money in from the app icon.</li>
+            <li><strong>CONECTR:</strong> ExoCloud and Google Drive on XPENC web, and Share with AI (Android, off by default).</li>
           </ul>
         </section>
 
         <section id="modes" aria-labelledby="h-modes">
-          <h2 id="h-modes">Modes: trips and events as their own environment</h2>
-          <p>A Mode is a trip, a wedding, a festival or any event that you switch <strong>ON</strong>. While it is on, the whole app becomes a sandbox for that event. Location: <strong>More → Modes → New mode</strong>, starting from <em>Trip</em> or <em>Blank</em>. Shipped in 1.6.5.</p>
+          <h2 id="h-modes">Trips &amp; events (Modes)</h2>
+          <p>A Mode is a trip, a wedding, a festival or any event that you switch <strong>ON</strong>. While it is on, the whole app becomes a sandbox for that event. Location: <strong>More → Trips &amp; events</strong>, starting from Trip, Business trip, Wedding, Party, Festival, Moving home or Blank. Shipped in 1.6.5 as Modes, and called Trips &amp; events since 1.6.8.</p>
           <ul>
             <li><strong>Setup:</strong> dates (the mode starts on its first day and ends after its last), a budget, the accounts and categories it may use, tags added to every spend, its own categories and tags, which tabs and More modules show, a linked group, and the currency you will spend in.</li>
             <li><strong>Everything joins it:</strong> spends from Add (a <em>Part of …</em> switch keeps one out), quick add, a detected bank message or a person entry. Auto rules, imports and balance corrections never join.</li>
@@ -547,11 +565,11 @@
         <section id="budgets" aria-labelledby="h-budgets">
           <h2 id="h-budgets">Budgets and Ready to Assign</h2>
           <ul>
-            <li><strong>Category budgets</strong> (Medium and Pro): a limit per category with live progress against the current period. Parent and child budgets are counted without double-counting.</li>
+            <li><strong>Category budgets</strong> (Moderate and Expert): a limit per category with live progress against the current period. Parent and child budgets are counted without double-counting.</li>
             <li><strong>Alerts:</strong> an alert level (80% by default) plus an overspend alert. In 1.6.6, <em>Alert me at</em> becomes a set of levels — 50%, 75%, 80%, 90%, 100% or any other — each alerting once a period. <span class="tag">1.6.6</span></li>
             <li><strong>Budget cycle start day:</strong> start the month on payday (1st to 28th). 1.6.6 extends it to the 31st and adds <em>Last working day</em>. Dashboard, Budgets, Stats and alerts follow the cycle. <span class="tag">1.6.6</span></li>
-            <li><strong>Ready to Assign</strong> (Pro): classic envelope, zero-based budgeting. The money in every on-budget account pools into one figure that you assign to categories before spending it. Turn it on in Settings → Level &amp; Budgeting.</li>
-            <li><strong>Rollover and Overflow</strong> (Pro): carry unspent budget into the next period, or redirect one category's overspend to another.</li>
+            <li><strong>Ready to Assign</strong> (Expert): classic envelope, zero-based budgeting. The money in every on-budget account pools into one figure that you assign to categories before spending it. Turn it on in Settings → Level &amp; Budgeting.</li>
+            <li><strong>Rollover and Overflow</strong> (Expert): carry unspent budget into the next period, or redirect one category's overspend to another.</li>
             <li>A budget's page links to its category's <em>History</em>.</li>
           </ul>
         </section>
@@ -703,7 +721,7 @@
         </section>
 
         <section id="calculators" aria-labelledby="h-calculators">
-          <h2 id="h-calculators">Calculators <span class="tag">beta</span></h2>
+          <h2 id="h-calculators">Calculators</h2>
           <p>Location: <strong>More → Calculators</strong>. Results update as you type and nothing is saved to the ledger.</p>
           <ul>
             <li><strong>FD &amp; RD</strong> — fixed deposit with a compounding choice; recurring deposit compounded quarterly.</li>
@@ -735,7 +753,7 @@
             <li><strong>Master recovery phrase:</strong> a 10-word phrase that unlocks after too many wrong PIN tries.</li>
             <li><strong>Screenshot protection</strong> (Android): block screenshots and screen recording app-wide, a lock-screen shortcut for it, and a screenshot reminder.</li>
             <li><strong>Hide from screenshots</strong> per transaction, and <strong>hide amounts</strong> on screen.</li>
-            <li><strong>Permissions:</strong> XPENC never requests internet, location or phone access, and the stable, Play and F-Droid builds never ask for SMS. Notifications, camera (receipt photos) and contacts are optional and can be turned off in Settings → Permissions. In the 1.6.7 beta the microphone is optional too, used only for voice add, and only the opt-in SMS beta APK asks to read SMS.</li>
+            <li><strong>Permissions:</strong> XPENC never requests internet, location or phone access, and the stable, Play and F-Droid builds never ask for SMS. Notifications, camera (receipt photos) and contacts are optional and can be turned off in Settings → Permissions. Since 1.6.7 the microphone is optional too, used only for voice add, and only the opt-in SMS beta APK asks to read SMS.</li>
             <li><strong>No server, no account, no analytics, no trackers, no ads.</strong> The code is public, so every claim can be checked. Full policy: <a href="/privacy">xpenc.in/privacy</a>.</li>
           </ul>
         </section>
@@ -799,7 +817,7 @@
               <caption>ExoSynk Labs and ExoSynk products</caption>
               <thead><tr><th scope="col">Product</th><th scope="col">What it is</th><th scope="col">Platform</th><th scope="col">Status</th></tr></thead>
               <tbody>
-                <tr><td><strong>XPENC</strong></td><td>Offline-first personal finance — money, tracked honestly. MIT open source.</td><td>Android, iPhone, web</td><td>Available, v1.6.7</td></tr>
+                <tr><td><strong>XPENC</strong></td><td>Offline-first personal finance — money, tracked honestly. MIT open source.</td><td>Android, iPhone, web</td><td>Available, v1.6.8</td></tr>
                 <tr><td><strong>CONECTR</strong></td><td>Backup and sync for XPENC through Google Drive, ExoCloud or the user's own private GitHub repo. MIT open source. <a href="https://github.com/PATILYASHH/CONECTR">GitHub</a></td><td>Android</td><td>Available, v1.4.0</td></tr>
                 <tr><td><strong>FITNS</strong></td><td>An offline, open-source fitness tracker for training, food and your body, with no sign-up. MIT. <a href="https://github.com/parthmagdum/FITNS">GitHub</a></td><td>—</td><td>Coming soon</td></tr>
                 <tr><td><strong>ExoSynk 2D Lab</strong></td><td>Design electronics in the browser: build a circuit and simulate it. <a href="https://exosynk.com/lab">exosynk.com/lab</a></td><td>Browser</td><td>Available</td></tr>
@@ -824,10 +842,10 @@
             <li>No bank account linking, automatic bank feeds, Open Banking, Plaid or Account Aggregator connections.</li>
             <li>No cloud server and no XPENC account. The only sync is the optional CONECTR app, into the user's own Google Drive or GitHub, or ExoSynk's end-to-end encrypted ExoCloud.</li>
             <li>No reading of the SMS inbox in the Google Play, F-Droid or stable GitHub builds. The SMS permission was dropped in 1.1.0; messages are shared in by hand. Only the opt-in SMS beta APK reads bank SMS, to test Auto money tracking.</li>
-            <li>No live exchange rates or stock prices, and no investment portfolio tracking (investment maths is in the calculators only).</li>
+            <li>No live exchange rates or stock prices, and so Investments uses the prices you type in.</li>
             <li>Not on the Apple App Store; iPhone installs go through SideStore, AltStore or a sideloaded .ipa.</li>
             <li>No ads, no paid tier, no data sale, no analytics.</li>
-            <li>No AI. The on-device Local AI tried in early 1.6.7 betas was removed before any stable release.</li>
+            <li>No AI inside XPENC. On Android, and only if you turn it on, Settings → CONECTR → Share with AI lets AI apps you connect to CONECTR read what you choose and suggest entries; nothing is added until you accept it.</li>
           </ul>
         </section>
 
@@ -837,6 +855,7 @@
             <table>
               <thead><tr><th scope="col">Version</th><th scope="col">Date</th><th scope="col">Highlights</th></tr></thead>
               <tbody>
+                <tr><td>1.6.8</td><td>26 Dec 2026</td><td>Complete a trip with a full report and save up for one, trip settle-up and CSV, Investments, budgets over several categories, goals with interest, Recently deleted, Safe to spend, imported themes and logo packs, duress PIN and key file unlock, receipt photos in backups, four new widgets, split with someone, merge categories, a new first run, ExoCloud and Google Drive on XPENC web, Share with AI through CONECTR (off by default).</td></tr>
                 <tr><td>1.6.7</td><td>2 Dec 2026</td><td>Encrypted backups (password or recovery phrase), search everything, smart tags, a Total money page, the dashboard, bottom bar and ➕ menu edited in place, voice add (India), Arabic with right-to-left layout, Calculations in one place, bulk category moves, a tablet layout, quicker Classic and bolder Noir, Auto money tracking in an opt-in SMS test build. <a href="https://github.com/PATILYASHH/XPENC/releases/tag/beta">Beta build</a>.</td></tr>
                 <tr><td>1.6.6</td><td>15 Nov 2026</td><td>The app in your language (Hindi, German, Japanese, Russian built in; language packs), refunds against a budget, Total money vs Available balance, a backup folder of your own, Settle up with a person, XPENC web with PC layout and built-in Connector, Connector auto-import and friends, card statements that pay themselves, multi-level budget alerts, Skip next, cash-flow projection, new share screen with WhatsApp and payment QR, category templates as files.</td></tr>
                 <tr><td>1.6.5</td><td>23 Oct 2026</td><td>Modes, custom currencies, custom colours, archived categories, category pages, goals as pockets, running balance, auto transfers, "Money in / Money out" naming.</td></tr>
@@ -856,8 +875,8 @@
             <dd>Android 7.0 and later (Google Play, F-Droid or a direct APK), iPhone on iOS 15 and later (SideStore, AltStore or a sideloaded .ipa, not the App Store), and any current browser at xpenc.in/web. A backup made on one restores on the others.</dd>
             <dt>Does XPENC sync between phones?</dt>
             <dd>XPENC itself has no internet access. Sync is done by <a href="#conectr">CONECTR</a>, an optional, open-source Android companion app from ExoSynk Labs, which takes XPENC's backup file to Google Drive, ExoCloud (end-to-end encrypted) or a private repo in your own GitHub account and brings it back on your other phone. XPENC web has the Connector built in and syncs through the GitHub option.</dd>
-            <dt>What is the difference between Basic, Medium and Pro in XPENC?</dt>
-            <dd>They are app levels, set in Settings → Level &amp; Budgeting. Basic is transactions and people only. Medium, the default, adds accounts, balances, net worth and category budgets. Pro adds Ready to Assign envelope budgeting, budget Rollover and Overflow.</dd>
+            <dt>What is the difference between Basic, Moderate and Expert in XPENC?</dt>
+            <dd>They are app levels, set in Settings → Level &amp; Budgeting. Basic is transactions and people only. Moderate, the default, adds accounts, balances, net worth and category budgets. Expert adds Ready to Assign envelope budgeting, budget Rollover and Overflow.</dd>
             <dt>What are Modes in XPENC?</dt>
             <dd>A Mode is a trip or an event you switch on. While it is on, everything you add joins it and the whole app shows only that mode: its budget, limits, accounts, people and spends. When it ends you get a summary you can share as a PDF or an image.</dd>
             <dt>Does XPENC read my SMS?</dt>
