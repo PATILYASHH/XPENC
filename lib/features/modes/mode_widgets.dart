@@ -109,7 +109,7 @@ String modeStatusLine(ModeRow mode, DateTime now) {
     case ModeStatus.planned:
       return range == null ? tr('Not started') : tr('Planned · {0}', [range]);
     case ModeStatus.ended:
-      return range == null ? tr('Ended') : tr('Ended · {0}', [range]);
+      return range == null ? tr('Completed') : tr('Completed · {0}', [range]);
   }
 }
 
@@ -149,15 +149,29 @@ Future<void> startModeWithConfirm(
   ref.read(modeFullAppProvider.notifier).state = false;
 }
 
-/// Asks before ending [mode]; true = end it.
-Future<bool> confirmEndMode(BuildContext context, ModeRow mode) async =>
-    await showAppDialog<bool>(
+/// Asks before completing [mode]; true = go on.
+Future<bool> confirmCompleteMode(BuildContext context, ModeRow mode) async {
+  final unpaid = ProviderScope.containerOf(context, listen: false)
+      .read(modePlannedCostsProvider(mode.id))
+      .where((c) => c.transactionId == null)
+      .length;
+  return await showAppDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text(tr('End {0}?', [mode.name])),
-        content: const Tr(
-          'New spends stop joining it and the app goes back to everyday. '
-          'You can start it again any time.',
+        title: Text(tr('Complete {0}?', [mode.name])),
+        content: Text(
+          [
+            tr(
+              'It moves to Completed and new spends stop joining it. You can '
+              'reopen it any time.',
+            ),
+            if (unpaid > 0)
+              plural(
+                unpaid,
+                "1 planned cost isn't paid yet.",
+                "{0} planned costs aren't paid yet.",
+              ),
+          ].join('\n\n'),
         ),
         actions: [
           TextButton(
@@ -166,43 +180,57 @@ Future<bool> confirmEndMode(BuildContext context, ModeRow mode) async =>
           ),
           FilledButton(
             onPressed: () => Navigator.of(context).pop(true),
-            child: const Tr('End'),
+            child: const Tr('Complete'),
           ),
         ],
       ),
     ) ==
     true;
+}
 
-/// Ends [mode] after a confirm, then shows its summary.
-Future<void> endModeWithConfirm(
+/// Completes [mode] after a confirm, then shows its summary.
+Future<void> completeModeWithConfirm(
   BuildContext context,
   WidgetRef ref,
   ModeRow mode,
 ) async {
-  if (!await confirmEndMode(context, mode) || !context.mounted) return;
+  if (!await confirmCompleteMode(context, mode) || !context.mounted) return;
   final router = GoRouter.of(context);
-  await ref.read(dbProvider).endMode(mode.id);
+  await ref.read(dbProvider).completeMode(mode.id);
   ref.read(modeFullAppProvider.notifier).state = false;
   // The trip, told back: what it came to and who owes whom.
   await router.push('/mode/${mode.id}/summary');
 }
 
 /// ON / OFF for one mode — the same switch on its card and its page. On
-/// ends whichever other mode was ON (after asking); off asks first, then
-/// shows the mode's summary.
+/// ends whichever other mode was ON (after asking); off completes it (after
+/// asking), then shows its summary. A completed one shows a tick: it's
+/// reopened from its page.
 class ModeSwitch extends ConsumerWidget {
-  const ModeSwitch(this.mode, {super.key});
+  const ModeSwitch(this.mode, {this.color, super.key});
 
   final ModeRow mode;
 
+  /// The completed tick's colour, on a coloured cover.
+  final Color? color;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    if (mode.status == ModeStatus.ended) {
+      return Padding(
+        padding: const EdgeInsets.all(12),
+        child: Semantics(
+          label: tr('Completed'),
+          child: AppIcon(Icons.check_circle_rounded, color: color),
+        ),
+      );
+    }
     final on = mode.status == ModeStatus.active;
     return Switch(
       value: on,
       onChanged: (v) => v
           ? startModeWithConfirm(context, ref, mode)
-          : endModeWithConfirm(context, ref, mode),
+          : completeModeWithConfirm(context, ref, mode),
     );
   }
 }
@@ -317,8 +345,8 @@ Future<void> showModeOrbSheet(BuildContext context, ModeRow mode) async {
             onTap: () => Navigator.of(context).pop(_OrbAction.toggle),
           ),
           AppListTile(
-            leading: const AppIcon(Icons.stop_circle_outlined),
-            title: Text(tr('End {0}', [mode.name])),
+            leading: const AppIcon(Icons.check_circle_outline_rounded),
+            title: Text(tr('Complete {0}', [mode.name])),
             subtitle: const Tr('See its summary'),
             onTap: () => Navigator.of(context).pop(_OrbAction.end),
           ),
@@ -337,8 +365,8 @@ Future<void> showModeOrbSheet(BuildContext context, ModeRow mode) async {
     case _OrbAction.end:
       final dialogContext = router.routerDelegate.navigatorKey.currentContext;
       if (dialogContext == null || !dialogContext.mounted) return;
-      if (!await confirmEndMode(dialogContext, mode)) return;
-      await container.read(dbProvider).endMode(mode.id);
+      if (!await confirmCompleteMode(dialogContext, mode)) return;
+      await container.read(dbProvider).completeMode(mode.id);
       container.read(modeFullAppProvider.notifier).state = false;
       await router.push('/mode/${mode.id}/summary');
   }

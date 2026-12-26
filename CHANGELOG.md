@@ -8,6 +8,20 @@ Release process: see [docs/RELEASING.md](docs/RELEASING.md).
 
 ## [Unreleased]
 
+### Added
+- **Complete a trip or event.** Tap **Complete** on its card or its page and
+  it moves to the new **Completed** tab, with its full report. Reopen it any
+  time. One whose dates have passed is closed on its last day.
+- **What a trip did to your accounts.** Its page and PDF show each account's
+  balance before the trip, after it, and how much of the change was the
+  trip's. The page also lists who was on it and what's owed, with **Share as
+  PDF** at the top.
+- **Save up for a planned trip.** On a trip that hasn't started, tap **Start
+  saving**: set how much you need and by when, and XPENC makes the goal, works
+  out the monthly amount and can move it automatically. It stops when the
+  goal is full or the trip starts, and the money stays in the goal until you
+  take it out.
+
 ## [1.6.8] — 2027-01-01
 
 ### Added

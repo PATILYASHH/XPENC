@@ -12,7 +12,12 @@ import '../../data/mode_providers.dart';
 import '../../data/modes_db.dart';
 import '../../data/providers.dart';
 import '../../data/tables.dart';
+import '../persons/person_avatar.dart';
+import '../share/share_flows.dart';
 import 'mode_export.dart';
+import 'mode_balances.dart';
+import 'mode_saving.dart';
+import 'mode_summary_screen.dart' show buildModeShare;
 import 'mode_widgets.dart';
 import '../../core/l10n/l10n.dart';
 
@@ -43,7 +48,10 @@ class ModeDetailScreen extends ConsumerWidget {
     final summary = ref.watch(modeSummaryProvider(modeId));
     final txs = ref.watch(modeTransactionsProvider(modeId));
     final categories = ref.watch(categoryMapProvider);
-    final accounts = ref.watch(accountMapProvider);
+    final accounts = ref.watch(allAccountMapProvider);
+    final people = ref.watch(modePeopleProvider(modeId));
+    final picked = ref.watch(modeAccountBalancesProvider(modeId));
+    final balances = ref.watch(tripBalancesProvider(modeId));
     final group = mode.groupId == null
         ? null
         : ref.watch(allGroupsMapProvider)[mode.groupId];
@@ -63,16 +71,26 @@ class ModeDetailScreen extends ConsumerWidget {
           ),
           PopupMenuButton<String>(
             onSelected: (v) {
+              if (v == 'complete') completeModeWithConfirm(context, ref, mode);
               if (v == 'summary') context.push('/mode/${mode.id}/summary');
               if (v == 'people') context.push('/mode/${mode.id}/people');
               if (v == 'csv') exportModeCsv(context, ref, mode);
               if (v == 'delete') _delete(context, ref, mode);
             },
-            itemBuilder: (_) => const [
-              PopupMenuItem(value: 'summary', child: Tr('Summary & share')),
-              PopupMenuItem(value: 'people', child: Tr('People & settle up')),
-              PopupMenuItem(value: 'csv', child: Tr('Export as CSV')),
-              PopupMenuItem(value: 'delete', child: Tr('Delete mode')),
+            itemBuilder: (_) => [
+              // Any trip that isn't over, even one dated ahead.
+              if (mode.status != ModeStatus.ended)
+                const PopupMenuItem(value: 'complete', child: Tr('Complete')),
+              const PopupMenuItem(
+                value: 'summary',
+                child: Tr('Summary & share'),
+              ),
+              const PopupMenuItem(
+                value: 'people',
+                child: Tr('People & settle up'),
+              ),
+              const PopupMenuItem(value: 'csv', child: Tr('Export as CSV')),
+              const PopupMenuItem(value: 'delete', child: Tr('Delete mode')),
             ],
           ),
         ],
@@ -82,11 +100,23 @@ class ModeDetailScreen extends ConsumerWidget {
         children: [
           _Header(mode: mode),
           const SizedBox(height: 12),
+          _Actions(mode: mode),
+          if (ModeSavingCard.shows(ref, mode)) ...[
+            const SizedBox(height: 12),
+            ModeSavingCard(mode: mode),
+          ],
+          const SizedBox(height: 12),
           ModeSpendCard(
             mode: mode,
             summary: summary,
             currencyNote: mode.currencyCode,
           ),
+          // Nothing before and after to compare until it starts.
+          if (mode.status == ModeStatus.planned && picked.isNotEmpty) ...[
+            modeSectionLabel(theme, tr('ACCOUNTS')),
+            ModeAccountsCard(balances: picked),
+          ],
+          ModeBalancesCard(mode: mode),
           if (ModeDailyBars.buckets(txs).length > 1) ...[
             modeSectionLabel(theme, tr('DAY BY DAY')),
             ModeDailyBars(txs: txs, color: Color(mode.colorValue)),
@@ -146,21 +176,46 @@ class ModeDetailScreen extends ConsumerWidget {
             AppCard(
               margin: EdgeInsets.zero,
               clipBehavior: Clip.antiAlias,
-              child: AppListTile(
-                leading: const AppIcon(Icons.groups_outlined),
-                title: const Tr('People & settle up'),
-                subtitle: Text(
-                  tr('The trip cost all of you {0}', [
-                    MoneyFormat.symbol(
-                      ref.watch(modeGroupViewProvider(mode.id)).total,
+              child: Column(
+                children: [
+                  for (final p in people)
+                    AppListTile(
+                      onTap: () => pushZoom(context, '/person/${p.id}'),
+                      leading: PersonAvatar(
+                        name: p.name,
+                        photoPath: p.photoPath,
+                        radius: 18,
+                        glow: false,
+                      ),
+                      title: Text(p.name),
+                      subtitle: Text(
+                        (balances[p.id]?.paise ?? 0) == 0
+                            ? tr('Even')
+                            : balances[p.id]!.isPositive
+                            ? tr('Owes you')
+                            : tr('You owe'),
+                      ),
+                      trailing: (balances[p.id]?.paise ?? 0) == 0
+                          ? null
+                          : MoneyText(balances[p.id]!.abs),
                     ),
-                  ]),
-                ),
-                trailing: MoneyText(
-                  ref.watch(groupBalanceProvider(group.id)),
-                  signed: true,
-                ),
-                onTap: () => context.push('/mode/${mode.id}/people'),
+                  AppListTile(
+                    leading: const AppIcon(Icons.groups_outlined),
+                    title: const Tr('People & settle up'),
+                    subtitle: Text(
+                      tr('The trip cost all of you {0}', [
+                        MoneyFormat.symbol(
+                          ref.watch(modeGroupViewProvider(mode.id)).total,
+                        ),
+                      ]),
+                    ),
+                    trailing: MoneyText(
+                      ref.watch(groupBalanceProvider(group.id)),
+                      signed: true,
+                    ),
+                    onTap: () => context.push('/mode/${mode.id}/people'),
+                  ),
+                ],
               ),
             ),
           ],
@@ -201,10 +256,19 @@ class ModeDetailScreen extends ConsumerWidget {
       context: context,
       builder: (context) => AlertDialog(
         title: Text(tr('Delete {0}?', [mode.name])),
-        content: const Tr(
-          'Its transactions stay exactly as they are — they just stop being '
-          'in a mode. Its own categories are archived, its own tags become '
-          'everyday tags.',
+        content: Text(
+          [
+            tr(
+              'Its transactions stay exactly as they are — they just stop '
+              'being in a mode. Its own categories are archived, its own tags '
+              'become everyday tags.',
+            ),
+            if (mode.goalAccountId != null)
+              tr(
+                'What you saved for it stays in its goal, and saving '
+                'automatically stops.',
+              ),
+          ].join('\n\n'),
         ),
         actions: [
           TextButton(
@@ -222,6 +286,42 @@ class ModeDetailScreen extends ConsumerWidget {
     final router = GoRouter.of(context);
     await ref.read(dbProvider).deleteMode(mode.id);
     if (router.canPop()) router.pop();
+  }
+}
+
+/// Complete it, or — once it is — reopen it; and its report.
+class _Actions extends ConsumerWidget {
+  const _Actions({required this.mode});
+
+  final ModeRow mode;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final data = buildModeShare(ref, mode);
+    return Wrap(
+      spacing: 8,
+      runSpacing: 4,
+      children: [
+        if (canCompleteMode(mode, DateTime.now()))
+          FilledButton.icon(
+            onPressed: () => completeModeWithConfirm(context, ref, mode),
+            icon: const AppIcon(Icons.check_rounded),
+            label: const Tr('Complete'),
+          ),
+        if (data.count > 0)
+          FilledButton.tonalIcon(
+            onPressed: () => shareMode(context, data, format: ShareFormat.pdf),
+            icon: const AppIcon(Icons.picture_as_pdf_outlined),
+            label: const Tr('Share as PDF'),
+          ),
+        if (mode.status == ModeStatus.ended)
+          OutlinedButton.icon(
+            onPressed: () => startModeWithConfirm(context, ref, mode),
+            icon: const AppIcon(Icons.replay_rounded),
+            label: const Tr('Reopen'),
+          ),
+      ],
+    );
   }
 }
 

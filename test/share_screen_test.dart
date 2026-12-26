@@ -514,10 +514,13 @@ void main() {
       await tester.pump(const Duration(milliseconds: 400));
 
       await tester.tap(find.text('Gmail'));
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 400)),
-      );
-      await tester.pump();
+      // Until the PDF is built and sent: a busy machine takes longer.
+      for (var i = 0; i < 50 && sent.isEmpty; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 200)),
+        );
+        await tester.pump();
+      }
       expect(sent.single.id, _gmailId);
 
       // Move, then back to the default row.

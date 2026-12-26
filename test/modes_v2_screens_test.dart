@@ -302,7 +302,8 @@ void main() {
     expect(find.text('It came to'), findsOneWidget);
     expect(find.textContaining('under the'), findsOneWidget);
     expect(find.text('WHO OWES WHOM'), findsOneWidget);
-    expect(find.text('Share the summary'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Share as PDF'), 200);
+    expect(find.text('Share as PDF'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await unmount(tester);
   });

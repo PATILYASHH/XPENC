@@ -106,7 +106,7 @@ void main() {
       expect(listed.map((p) => p['id']), containsAll(['in', 'global']));
       final files = Directory(
         packsDir,
-      ).listSync().map((f) => f.path.split('/').last).toSet();
+      ).listSync().map((f) => f.uri.pathSegments.last).toSet();
       expect(
         listed.map((p) => (p['file'] as String).split('/').last).toSet(),
         files,

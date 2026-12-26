@@ -315,7 +315,7 @@ class AppDatabase extends _$AppDatabase {
   static const decoyDatabaseName = 'money_manager_2';
 
   @override
-  int get schemaVersion => 119;
+  int get schemaVersion => 120;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -1108,6 +1108,11 @@ class AppDatabase extends _$AppDatabase {
         await _addColumnIfMissing(m, settings, settings.keyFileSalt);
         await _addColumnIfMissing(m, settings, settings.keyFileUnlockEnabled);
       }
+      if (from < 120) {
+        // Saving up for a planned trip: its goal and Auto rule.
+        await _addColumnIfMissing(m, modes, modes.goalAccountId);
+        await _addColumnIfMissing(m, modes, modes.savingRuleId);
+      }
     },
     beforeOpen: (details) async {
       await customStatement('PRAGMA foreign_keys = ON');
@@ -1650,9 +1655,11 @@ class AppDatabase extends _$AppDatabase {
         activeModeId: Value(null),
       ),
     );
-    // A trip wallet points at accounts, which go before modes.
+    // A trip's wallet and goal point at accounts, which go before modes.
     await update(modes).write(
       const ModesCompanion(
+        goalAccountId: Value(null),
+        savingRuleId: Value(null),
         walletAccountId: Value(null),
         walletSourceAccountId: Value(null),
       ),
@@ -5499,6 +5506,9 @@ class AppDatabase extends _$AppDatabase {
       );
       await (update(modes)..where((m) => m.walletSourceAccountId.equals(id)))
           .write(const ModesCompanion(walletSourceAccountId: Value(null)));
+      await (update(modes)..where((m) => m.goalAccountId.equals(id))).write(
+        const ModesCompanion(goalAccountId: Value(null)),
+      );
       await (delete(accounts)..where((a) => a.id.equals(id))).go();
       return _maybeAutoDisableRta();
     });
@@ -6867,6 +6877,10 @@ class AppDatabase extends _$AppDatabase {
     await (update(transactions)..where((t) => t.recurringRuleId.equals(id)))
         .write(const TransactionsCompanion(recurringRuleId: Value(null)));
     await (delete(recurringRuleTags)..where((t) => t.ruleId.equals(id))).go();
+    // A trip that saved with it just stops saving by itself.
+    await (update(modes)..where((m) => m.savingRuleId.equals(id))).write(
+      const ModesCompanion(savingRuleId: Value(null)),
+    );
     await (delete(recurringRules)..where((r) => r.id.equals(id))).go();
   });
 
@@ -7251,6 +7265,27 @@ class AppDatabase extends _$AppDatabase {
 
   Future<void> _recurringRun = Future<void>.value();
 
+  /// Whether [mode]'s saving [rule] has nothing left to do on [date]: the
+  /// trip has begun, or its goal is full.
+  Future<bool> _tripSavingDone(
+    ModeRow mode,
+    RecurringRuleRow rule,
+    DateTime date,
+  ) async {
+    if (mode.startDate != null && !date.isBefore(mode.startDate!)) return true;
+    final goalId = rule.toAccountId;
+    if (goalId == null) return false;
+    final goal = await (select(
+      accounts,
+    )..where((a) => a.id.equals(goalId))).getSingleOrNull();
+    final detail = await (select(
+      goalDetails,
+    )..where((g) => g.accountId.equals(goalId))).getSingleOrNull();
+    return goal != null &&
+        detail != null &&
+        goal.currentBalance.paise >= detail.targetAmount.paise;
+  }
+
   Future<int> _runDueRecurringRules({DateTime? now}) async {
     final today = now ?? DateTime.now();
     final endOfToday = DateTime(today.year, today.month, today.day, 23, 59, 59);
@@ -7288,7 +7323,20 @@ class AppDatabase extends _$AppDatabase {
           var promoAmount = rule.promoAmount;
           var promoLeft = rule.promoOccurrencesLeft;
           var loanCleared = false;
+          // Saving for a trip ends with it: nothing more once the goal is
+          // full or the trip's start date has come.
+          final savingFor =
+              await (select(modes)
+                    ..where((m) => m.savingRuleId.equals(rule.id))
+                    ..limit(1))
+                  .getSingleOrNull();
+          var savingDone = false;
           while (!next.isAfter(endOfToday)) {
+            if (savingFor != null &&
+                await _tripSavingDone(savingFor, rule, next)) {
+              savingDone = true;
+              break;
+            }
             final result = await _postRecurringOccurrence(
               rule,
               date: next,
@@ -7322,7 +7370,9 @@ class AppDatabase extends _$AppDatabase {
               promoOccurrencesLeft: Value(promoLeft),
               // A paid-off loan's EMI rule pauses itself rather than
               // overpaying the loan every month from here on.
-              isActive: loanCleared ? const Value(false) : const Value.absent(),
+              isActive: loanCleared || savingDone
+                  ? const Value(false)
+                  : const Value.absent(),
             ),
           );
         });

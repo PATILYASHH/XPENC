@@ -739,6 +739,13 @@ class SavingsGoalDetailScreen extends ConsumerWidget {
 
 enum _GoalAction { fixStartingAmount, archive, delete }
 
+/// Add to or take from a goal, from anywhere — a trip saving into one.
+void openGoalFunds(
+  BuildContext context,
+  int goalAccountId, {
+  required bool isAdd,
+}) => _openFundsSheet(context, goalAccountId, isAdd: isAdd);
+
 void _openFundsSheet(
   BuildContext context,
   int goalAccountId, {

@@ -48,6 +48,7 @@ class ShareScreen extends ConsumerStatefulWidget {
     this.paymentsHint,
     this.recipientPhone,
     this.secure = false,
+    this.initialFormat,
     super.key,
   });
 
@@ -85,6 +86,10 @@ class ShareScreen extends ConsumerStatefulWidget {
   /// #143) is only ever on screen in the clear on a secure window.
   final bool secure;
 
+  /// What to open on when the button said which — "Share PDF". Null opens
+  /// on whichever was used last.
+  final ShareFormat? initialFormat;
+
   @override
   ConsumerState<ShareScreen> createState() => _ShareScreenState();
 }
@@ -114,7 +119,7 @@ class _ShareScreenState extends ConsumerState<ShareScreen> {
   @override
   void initState() {
     super.initState();
-    _format = ref.read(shareFormatProvider);
+    _format = widget.initialFormat ?? ref.read(shareFormatProvider);
     _period = widget.periods.isEmpty
         ? SharePeriod.allTime
         : widget.periods.first;

@@ -45,7 +45,11 @@ class ModeBigCard extends ConsumerWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _Cover(mode: mode, height: 92, trailing: ModeSwitch(mode)),
+            _Cover(
+              mode: mode,
+              height: 92,
+              trailing: ModeSwitch(mode, color: Colors.white),
+            ),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
               child: Column(
@@ -152,6 +156,13 @@ class ModeBigCard extends ConsumerWidget {
                           ),
                         ),
                       ),
+                      if (canCompleteMode(mode, DateTime.now()))
+                        TextButton.icon(
+                          onPressed: () =>
+                              completeModeWithConfirm(context, ref, mode),
+                          icon: const AppIcon(Icons.check_rounded, size: 18),
+                          label: const Tr('Complete'),
+                        ),
                     ],
                   ),
                 ],
@@ -184,7 +195,23 @@ class ModeGridCard extends ConsumerWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _Cover(mode: mode, height: 64, compact: true),
+            _Cover(
+              mode: mode,
+              height: 64,
+              compact: true,
+              trailing: canCompleteMode(mode, DateTime.now())
+                  ? IconButton(
+                      tooltip: tr('Complete'),
+                      visualDensity: VisualDensity.compact,
+                      icon: const AppIcon(
+                        Icons.check_circle_outline_rounded,
+                        color: Colors.white,
+                      ),
+                      onPressed: () =>
+                          completeModeWithConfirm(context, ref, mode),
+                    )
+                  : null,
+            ),
             Padding(
               padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
               child: Column(

@@ -16,6 +16,8 @@ import '../../data/tables.dart';
 import '../persons/person_avatar.dart';
 import '../share/share_flows.dart';
 import '../share/share_models.dart';
+import 'mode_balances.dart';
+import 'mode_saving.dart';
 import 'mode_widgets.dart';
 import '../../core/l10n/l10n.dart';
 
@@ -143,6 +145,10 @@ class ModeSummaryScreen extends ConsumerWidget {
             ),
           ),
           _WalletLeftover(mode: mode),
+          if (ModeSavingCard.shows(ref, mode)) ...[
+            const SizedBox(height: 12),
+            ModeSavingCard(mode: mode),
+          ],
           if (summary.byCategory.isNotEmpty) ...[
             modeSectionLabel(theme, tr('WHERE IT WENT')),
             AppCard(
@@ -169,6 +175,7 @@ class ModeSummaryScreen extends ConsumerWidget {
               ),
             ),
           ],
+          ModeBalancesCard(mode: mode),
           if (people.isNotEmpty) ...[
             modeSectionLabel(theme, tr('WHO OWES WHOM')),
             AppCard(
@@ -222,9 +229,9 @@ class ModeSummaryScreen extends ConsumerWidget {
           ],
           const SizedBox(height: 24),
           FilledButton.icon(
-            onPressed: () => shareMode(context, data),
-            icon: const AppIcon(Icons.ios_share_rounded),
-            label: const Tr('Share the summary'),
+            onPressed: () => shareMode(context, data, format: ShareFormat.pdf),
+            icon: const AppIcon(Icons.picture_as_pdf_outlined),
+            label: const Tr('Share as PDF'),
           ),
           const SizedBox(height: 8),
           OutlinedButton(
@@ -319,7 +326,9 @@ ModeShare buildModeShare(WidgetRef ref, ModeRow mode) {
   final b = ref.watch(modeBudgetProvider(mode.id));
   final txs = ref.watch(modeTransactionsProvider(mode.id));
   final cats = ref.watch(categoryMapProvider);
-  final accounts = ref.watch(accountMapProvider);
+  final allAccounts = ref.watch(allAccountMapProvider);
+  // Archived ones too: a closed trip wallet keeps its name.
+  final accounts = allAccounts;
   final people = ref.watch(modePeopleProvider(mode.id));
   final balances = ref.watch(tripBalancesProvider(mode.id));
   final persons = ref.watch(allPersonsByIdProvider);
@@ -333,6 +342,18 @@ ModeShare buildModeShare(WidgetRef ref, ModeRow mode) {
   return ModeShare(
     name: mode.name,
     colorValue: mode.colorValue,
+    balances: [
+      for (final l
+          in ref.watch(modeBalancesProvider(mode.id))?.lines ??
+              const <ModeBalanceLine>[])
+        (
+          name: allAccounts[l.accountId]?.name ?? tr('Account'),
+          currencyCode: allAccounts[l.accountId]?.currencyCode,
+          before: l.before,
+          after: l.after,
+          trip: l.trip,
+        ),
+    ],
     groupTotal: hasGroup ? group.total : null,
     members: [
       if (hasGroup)

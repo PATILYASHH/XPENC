@@ -937,6 +937,15 @@ class Modes extends Table {
   IntColumn get walletAmount =>
       integer().map(const MoneyConverter()).nullable()();
 
+  /// Saving up for it beforehand: the goal the money goes into, and the
+  /// Auto rule that puts it there. The rule stops when the trip starts or
+  /// the goal is full. The rule is a plain id, not a foreign key: a restore
+  /// loads modes before rules ([AppDatabase.importAll]);
+  /// [AppDatabase.deleteRecurringRule] clears it.
+  IntColumn get goalAccountId =>
+      integer().nullable().references(Accounts, #id)();
+  IntColumn get savingRuleId => integer().nullable()();
+
   /// Which spending alerts already fired, comma-joined (`budget80`,
   /// `budget100`, `cat12-80`…), so each fires once per mode.
   TextColumn get alerts => text().withDefault(const Constant(''))();

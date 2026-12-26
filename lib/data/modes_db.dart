@@ -348,13 +348,149 @@ extension ModesDb on AppDatabase {
         endedAt: const Value(null),
       ),
     );
+    await _stopTripSaving(mode);
     await update(settings).write(SettingsCompanion(activeModeId: Value(id)));
     await _makeWallet(mode);
   });
 
   Future<void> endMode(int id) => transaction(() => _end(id));
 
+  /// Closes a trip or event for good: it moves to Completed, new spends stop
+  /// joining it and its saving stops. One whose planned end has already
+  /// passed is closed on that day, not on the day someone got round to it.
+  /// [startMode] opens it again.
+  Future<void> completeMode(int id, {DateTime? now}) => transaction(() async {
+    final mode = await modeById(id);
+    if (mode == null) throw ArgumentError(tr('That mode no longer exists.'));
+    await _end(id);
+    final at = now ?? DateTime.now();
+    final end = mode.endDate;
+    final overdue =
+        end != null && end.isBefore(DateTime(at.year, at.month, at.day));
+    await (update(modes)..where((m) => m.id.equals(id))).write(
+      ModesCompanion(
+        endedAt: Value(overdue ? end : at),
+        // Closed ahead of its planned dates without ever being ON: it ran
+        // from its first entry, not from a day still to come.
+        startedAt:
+            mode.startedAt == null &&
+                mode.startDate != null &&
+                mode.startDate!.isAfter(at)
+            ? Value(await _firstEntryDate(id) ?? at)
+            : const Value.absent(),
+      ),
+    );
+  });
+
+  Future<DateTime?> _firstEntryDate(int modeId) async =>
+      (await (select(transactions)
+                ..where((t) => t.modeId.equals(modeId))
+                ..orderBy([(t) => OrderingTerm(expression: t.date)])
+                ..limit(1))
+              .getSingleOrNull())
+          ?.date;
+
+  /// Pauses the Auto rule that was saving for [mode]. The money stays in its
+  /// goal.
+  Future<void> _stopTripSaving(ModeRow mode) async {
+    final rule = mode.savingRuleId;
+    if (rule != null) await setRecurringActive(rule, false);
+  }
+
+  /// Saves up for [modeId] before it starts: a goal for [target] by [by],
+  /// and, with [auto], [monthly] moved into it from [fromAccountId] every
+  /// month from [firstDeposit]. Run again to change the plan: the same goal
+  /// and rule are updated, never doubled. [existingGoalId] uses a goal
+  /// that's already there. Returns the goal's account id.
+  Future<int> saveForMode({
+    required int modeId,
+    required Money target,
+    DateTime? by,
+    int? existingGoalId,
+    bool auto = false,
+    int? fromAccountId,
+    Money? monthly,
+    DateTime? firstDeposit,
+  }) => transaction(() async {
+    final mode = await modeById(modeId);
+    if (mode == null) throw ArgumentError(tr('That mode no longer exists.'));
+    if (!target.isPositive) {
+      throw ArgumentError(tr('Enter how much to save.'));
+    }
+    if (auto) {
+      if (fromAccountId == null) {
+        throw ArgumentError(tr('Choose the account to save from.'));
+      }
+      if (monthly == null || !monthly.isPositive) {
+        throw ArgumentError(tr('Enter how much to save each month.'));
+      }
+    }
+
+    var goalId = existingGoalId ?? mode.goalAccountId;
+    if (goalId != null) {
+      final account = await (select(
+        accounts,
+      )..where((a) => a.id.equals(goalId!))).getSingleOrNull();
+      // Archived since: start a fresh one rather than fill a hidden goal.
+      if (account == null || account.isArchived) goalId = null;
+    }
+    if (goalId == null) {
+      goalId = await addGoal(
+        name: mode.name,
+        targetAmount: target,
+        targetDate: by,
+        colorValue: mode.colorValue,
+        iconKey: mode.iconKey,
+      );
+    } else {
+      // Only the plan: the goal keeps its own name, notes and interest.
+      await (update(
+        goalDetails,
+      )..where((g) => g.accountId.equals(goalId!))).write(
+        GoalDetailsCompanion(targetAmount: Value(target), targetDate: Value(by)),
+      );
+    }
+
+    var ruleId = mode.savingRuleId;
+    if (auto) {
+      final name = tr('Save for {0}', [mode.name]);
+      final short = name.length > 60 ? name.substring(0, 60) : name;
+      final first = firstDeposit ?? DateTime.now();
+      if (ruleId == null) {
+        ruleId = await addRecurringRule(
+          name: short,
+          kind: CategoryKind.expense,
+          amount: monthly!,
+          accountId: fromAccountId!,
+          toAccountId: goalId,
+          frequency: RecurringFrequency.monthly,
+          startsOn: first,
+        );
+      } else {
+        await updateRecurringRule(
+          id: ruleId,
+          name: short,
+          kind: CategoryKind.expense,
+          amount: monthly!,
+          accountId: fromAccountId!,
+          toAccountId: goalId,
+          frequency: RecurringFrequency.monthly,
+          nextDueDate: first,
+        );
+        await setRecurringActive(ruleId, true);
+      }
+    } else if (ruleId != null) {
+      await setRecurringActive(ruleId, false);
+    }
+    await (update(modes)..where((m) => m.id.equals(modeId))).write(
+      ModesCompanion(goalAccountId: Value(goalId), savingRuleId: Value(ruleId)),
+    );
+    return goalId;
+  });
+
   Future<void> _end(int id) async {
+    final mode = await modeById(id);
+    if (mode != null) await _stopTripSaving(mode);
     await (update(modes)..where((m) => m.id.equals(id))).write(
       ModesCompanion(
         status: const Value(ModeStatus.ended),
@@ -446,7 +582,10 @@ extension ModesDb on AppDatabase {
   /// simply stop being in a mode, its own categories become ordinary
   /// archived ones (still naming their transactions), its own tags ordinary
   /// tags. Its templates, limits and planned costs go with it.
+  /// A goal it was saving into stays, but its Auto rule is paused.
   Future<void> deleteMode(int id) => transaction(() async {
+    final mode = await modeById(id);
+    if (mode != null) await _stopTripSaving(mode);
     await (update(transactions)..where((t) => t.modeId.equals(id))).write(
       const TransactionsCompanion(modeId: Value(null)),
     );
@@ -514,7 +653,7 @@ extension ModesDb on AppDatabase {
               settings,
             ).write(const SettingsCompanion(activeModeId: Value(null)));
           } else if (mode.endDate != null && mode.endDate!.isBefore(today)) {
-            await _end(active);
+            await completeMode(active, now: now);
             ended.add(active);
             changed++;
           }

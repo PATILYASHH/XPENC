@@ -380,3 +380,5 @@ Choose Liquid Glass or Glassmorphism, and slide from clear to frosted.
 Share with AI, if you want to
 Settings → CONECTR
 Let AI apps connected to CONECTR read your accounts and suggest entries. It is off until you turn it on, and nothing is added until you accept it.
+Nothing on or planned right now.
+Trips and events you complete are kept here, with their full report.

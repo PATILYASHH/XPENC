@@ -25,6 +25,10 @@ class ModesScreen extends ConsumerWidget {
     final theme = Theme.of(context);
     final modesAsync = ref.watch(modesProvider);
     final modes = modesAsync.valueOrNull ?? const <ModeRow>[];
+    final completed = [
+      for (final m in modes)
+        if (m.status == ModeStatus.ended) m,
+    ]..sort((a, b) => _endOf(b).compareTo(_endOf(a)));
     final sections = [
       (
         tr('ON'),
@@ -40,24 +44,21 @@ class ModesScreen extends ConsumerWidget {
             if (m.status == ModeStatus.planned) m,
         ],
       ),
-      (
-        tr('ENDED'),
-        [
-          for (final m in modes)
-            if (m.status == ModeStatus.ended) m,
-        ],
-      ),
     ];
 
     final view = ref.watch(modesViewModeProvider);
     Widget layout(List<ModeRow> list) => switch (view) {
-      ModesViewMode.grid => GridView.count(
-        crossAxisCount: 2,
+      ModesViewMode.grid => GridView(
+        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: 2,
+          mainAxisSpacing: 10,
+          crossAxisSpacing: 10,
+          // The cover and padding, plus two lines of text at their size.
+          mainAxisExtent: 90 + MediaQuery.textScalerOf(context).scale(42),
+        ),
+        padding: EdgeInsets.zero,
         shrinkWrap: true,
         physics: const NeverScrollableScrollPhysics(),
-        mainAxisSpacing: 10,
-        crossAxisSpacing: 10,
-        childAspectRatio: 1.25,
         children: [for (final m in list) ModeGridCard(mode: m)],
       ),
       ModesViewMode.cards => Column(
@@ -80,56 +81,95 @@ class ModesScreen extends ConsumerWidget {
       ),
     };
 
-    return Scaffold(
-      appBar: AppTopBar(
-        title: const Tr('Trips & events'),
-        actions: [
-          PopupMenuButton<ModesViewMode>(
-            tooltip: tr('View'),
-            icon: AppIcon(_viewIcon(view)),
-            onSelected: (v) => ref.read(dbProvider).setModesViewMode(v),
-            itemBuilder: (_) => [
-              for (final v in ModesViewMode.values)
-                CheckedPopupMenuItem(
-                  value: v,
-                  checked: v == view,
-                  child: Text(_viewLabel(v)),
-                ),
+    return DefaultTabController(
+      length: 2,
+      child: Scaffold(
+        appBar: AppTopBar(
+          bottom: TabBar(
+            tabs: [
+              Tab(text: tr('On & planned')),
+              Tab(
+                text: completed.isEmpty
+                    ? tr('Completed')
+                    : '${tr('Completed')} · ${completed.length}',
+              ),
             ],
           ),
-          IconButton(
-            icon: const AppIcon(Icons.add_rounded),
-            tooltip: tr('New trip or event'),
-            onPressed: () => showNewModeSheet(context),
-          ),
-        ],
-      ),
-      body: modesAsync.isLoading && modes.isEmpty
-          ? const Center(child: CircularProgressIndicator())
-          : ListView(
-              padding: const EdgeInsets.fromLTRB(
-                20,
-                8,
-                20,
-                32,
-              ).plusNavBar(context),
-              children: [
-                if (modes.isEmpty) const _Intro(),
-                for (final (title, list) in sections)
-                  if (list.isNotEmpty) ...[
-                    modeSectionLabel(theme, title),
-                    layout(list),
-                  ],
-                const SizedBox(height: 12),
-                FilledButton.tonalIcon(
-                  onPressed: () => showNewModeSheet(context),
-                  icon: const AppIcon(Icons.add_rounded),
-                  label: const Tr('New trip or event'),
-                ),
+          title: const Tr('Trips & events'),
+          actions: [
+            PopupMenuButton<ModesViewMode>(
+              tooltip: tr('View'),
+              icon: AppIcon(_viewIcon(view)),
+              onSelected: (v) => ref.read(dbProvider).setModesViewMode(v),
+              itemBuilder: (_) => [
+                for (final v in ModesViewMode.values)
+                  CheckedPopupMenuItem(
+                    value: v,
+                    checked: v == view,
+                    child: Text(_viewLabel(v)),
+                  ),
               ],
             ),
+            IconButton(
+              icon: const AppIcon(Icons.add_rounded),
+              tooltip: tr('New trip or event'),
+              onPressed: () => showNewModeSheet(context),
+            ),
+          ],
+        ),
+        body: modesAsync.isLoading && modes.isEmpty
+            ? const Center(child: CircularProgressIndicator())
+            : TabBarView(
+                children: [
+                  ListView(
+                    padding: const EdgeInsets.fromLTRB(
+                      20,
+                      8,
+                      20,
+                      32,
+                    ).plusNavBar(context),
+                    children: [
+                      if (modes.isEmpty)
+                        const _Intro()
+                      else if (completed.length == modes.length)
+                        const _Quiet('Nothing on or planned right now.'),
+                      for (final (title, list) in sections)
+                        if (list.isNotEmpty) ...[
+                          modeSectionLabel(theme, title),
+                          layout(list),
+                        ],
+                      const SizedBox(height: 12),
+                      FilledButton.tonalIcon(
+                        onPressed: () => showNewModeSheet(context),
+                        icon: const AppIcon(Icons.add_rounded),
+                        label: const Tr('New trip or event'),
+                      ),
+                    ],
+                  ),
+                  ListView(
+                    padding: const EdgeInsets.fromLTRB(
+                      20,
+                      16,
+                      20,
+                      32,
+                    ).plusNavBar(context),
+                    children: [
+                      if (completed.isEmpty)
+                        const _Quiet(
+                          'Trips and events you complete are kept here, with their '
+                          'full report.',
+                        )
+                      else
+                        layout(completed),
+                    ],
+                  ),
+                ],
+              ),
+      ),
     );
   }
+
+  static DateTime _endOf(ModeRow m) => m.endedAt ?? m.endDate ?? m.createdAt;
 
   static IconData _viewIcon(ModesViewMode v) => switch (v) {
     ModesViewMode.cards => Icons.view_agenda_outlined,
@@ -142,6 +182,24 @@ class ModesScreen extends ConsumerWidget {
     ModesViewMode.list => tr('List'),
     ModesViewMode.grid => tr('Grid'),
   };
+}
+
+class _Quiet extends StatelessWidget {
+  const _Quiet(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 32, horizontal: 12),
+    child: Text(
+      tr(text),
+      textAlign: TextAlign.center,
+      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+        color: Theme.of(context).colorScheme.onSurfaceVariant,
+      ),
+    ),
+  );
 }
 
 class _Intro extends StatelessWidget {
@@ -192,35 +250,55 @@ class _ModeCard extends ConsumerWidget {
     return AppCard(
       margin: EdgeInsets.zero,
       clipBehavior: Clip.antiAlias,
-      child: AppListTile(
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-        onTap: () => context.push('/mode/${mode.id}'),
-        leading: ModeBadge(mode),
-        title: Text(
-          mode.name,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: theme.textTheme.bodyLarge?.copyWith(
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-        subtitle: Text.rich(
-          TextSpan(
-            children: [
-              TextSpan(text: '${modeStatusLine(mode, DateTime.now())} · '),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          AppListTile(
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 16,
+              vertical: 6,
+            ),
+            onTap: () => context.push('/mode/${mode.id}'),
+            leading: ModeBadge(mode),
+            title: Text(
+              mode.name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.bodyLarge?.copyWith(
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            subtitle: Text.rich(
               TextSpan(
-                text: modeSpentLabel(summary.spent),
-                style: TextStyle(
-                  fontWeight: FontWeight.w600,
-                  color: summary.spent.isZero ? null : AppColors.expense,
+                children: [
+                  TextSpan(text: '${modeStatusLine(mode, DateTime.now())} · '),
+                  TextSpan(
+                    text: modeSpentLabel(summary.spent),
+                    style: TextStyle(
+                      fontWeight: FontWeight.w600,
+                      color: summary.spent.isZero ? null : AppColors.expense,
+                    ),
+                  ),
+                ],
+              ),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
+            trailing: ModeSwitch(mode),
+          ),
+          if (canCompleteMode(mode, DateTime.now()))
+            Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: Padding(
+                padding: const EdgeInsetsDirectional.only(end: 8, bottom: 4),
+                child: TextButton.icon(
+                  onPressed: () => completeModeWithConfirm(context, ref, mode),
+                  icon: const AppIcon(Icons.check_rounded, size: 18),
+                  label: const Tr('Complete'),
                 ),
               ),
-            ],
-          ),
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-        ),
-        trailing: ModeSwitch(mode),
+            ),
+        ],
       ),
     );
   }

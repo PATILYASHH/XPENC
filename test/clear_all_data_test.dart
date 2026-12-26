@@ -31,6 +31,7 @@ void main() {
   const nulledFirst = {
     'settings.quick_add_account_id',
     'settings.active_mode_id',
+    'modes.goal_account_id',
     'modes.wallet_account_id',
     'modes.wallet_source_account_id',
   };

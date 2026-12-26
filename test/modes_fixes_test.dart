@@ -171,9 +171,9 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('modeOrb')));
     await tester.pumpAndSettle();
     expect(find.text('Back to Goa'), findsOneWidget);
-    await tester.tap(find.text('End Goa'));
+    await tester.tap(find.text('Complete Goa'));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(FilledButton, 'End'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Complete'));
     await settle(tester);
     await tester.pumpAndSettle();
     expect(await tester.runAsync(db.activeModeId), isNull);

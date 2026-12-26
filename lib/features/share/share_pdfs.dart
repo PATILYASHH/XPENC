@@ -562,6 +562,32 @@ Future<Uint8List> buildModeSummaryPdf(ModeShare s) async {
             ],
           ),
         ],
+        if (s.balances.isNotEmpty) ...[
+          kit.section('Accounts, before and after'),
+          kit.table(
+            columns: const [
+              PdfColumn('Account', flex: 2.4),
+              PdfColumn('Before', flex: 1.6, numeric: true),
+              PdfColumn('After', flex: 1.6, numeric: true),
+              PdfColumn('On the trip', flex: 1.6, numeric: true),
+            ],
+            rows: [
+              for (final b in s.balances)
+                [
+                  PdfCell(b.name),
+                  for (final v in [b.before, b.after, b.trip])
+                    PdfCell(
+                      kit.money(
+                        v,
+                        b.currencyCode == null
+                            ? currency
+                            : currencyForCode(b.currencyCode),
+                      ),
+                    ),
+                ],
+            ],
+          ),
+        ],
         if (s.members.length > 1) ...[
           kit.section('Who paid what', trailing: 'Split bills'),
           kit.table(

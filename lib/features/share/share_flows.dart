@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/money.dart';
 import '../../data/database.dart';
 import '../../data/providers.dart';
+import '../../data/tables.dart' show ShareFormat;
 import 'share_cards.dart';
 import 'share_files.dart';
 import 'share_models.dart';
@@ -133,9 +134,14 @@ Future<void> _open(BuildContext context, Widget screen) => Navigator.of(
 ).push(MaterialPageRoute<void>(builder: (_) => screen));
 
 /// Share a mode (a trip): its summary as an image card or a PDF report.
-Future<void> shareMode(BuildContext context, ModeShare data) => _open(
+Future<void> shareMode(
+  BuildContext context,
+  ModeShare data, {
+  ShareFormat? format,
+}) => _open(
   context,
   ShareScreen(
+    initialFormat: format,
     title: tr('Share {0}', [data.name]),
     fileStem: shareFileStem('${data.name} summary'),
     subject: tr('{0} · {1} spent', [data.name, MoneyFormat.symbol(data.spent)]),

@@ -681,10 +681,24 @@ class ModeShare {
     required this.lines,
     this.groupTotal,
     this.members = const [],
+    this.balances = const [],
   });
 
   final String name;
   final int colorValue;
+
+  /// Each account before the trip, after it (or now), and what the trip
+  /// itself changed.
+  final List<
+    ({
+      String name,
+      String? currencyCode,
+      Money before,
+      Money after,
+      Money trip,
+    })
+  >
+  balances;
 
   /// What the trip cost everyone together — every split bill, whoever
   /// paid, plus your own spends. Null without people on the trip.

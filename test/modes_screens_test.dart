@@ -160,8 +160,13 @@ void main() {
     expect(find.text('Goa trip'), findsWidgets);
     expect(find.textContaining('1,500'), findsWidgets);
     expect(find.textContaining('left of'), findsOneWidget);
-    expect(find.text('Shack'), findsOneWidget);
-    expect(find.text('Ferry'), findsOneWidget);
+    for (final payee in ['Ferry', 'Shack']) {
+      await tester.scrollUntilVisible(
+        find.text(payee),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+    }
     expect(tester.takeException(), isNull);
     await unmount(tester);
   });

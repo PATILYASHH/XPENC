@@ -3217,7 +3217,7 @@ Map<int, Money> accountBalancesAt({
 
 /// Every account — archived and instruments included — for
 /// [accountBalancesAt]. Null until both streams have landed.
-final _ledgerAccountsProvider = Provider<List<AccountRow>?>((ref) {
+final ledgerAccountsProvider = Provider<List<AccountRow>?>((ref) {
   final active = ref.watch(accountsProvider).valueOrNull;
   final archived = ref.watch(archivedAccountsProvider).valueOrNull;
   if (active == null || archived == null) return null;
@@ -3230,7 +3230,7 @@ final _ledgerAccountsProvider = Provider<List<AccountRow>?>((ref) {
 /// until the ledger has loaded.
 final periodEndAccountBalancesProvider = Provider<Map<int, Money>?>((ref) {
   if (!ref.watch(viewingPastPeriodProvider)) return null;
-  final accounts = ref.watch(_ledgerAccountsProvider);
+  final accounts = ref.watch(ledgerAccountsProvider);
   final txs = ref.watch(allTransactionsProvider).valueOrNull;
   if (accounts == null || txs == null) return null;
   final period = budgetPeriodFor(
@@ -3257,7 +3257,7 @@ final periodNetWorthProvider =
       int
     >((ref, months) {
       final holding = ref.watch(balanceAccountsProvider).valueOrNull;
-      final accounts = ref.watch(_ledgerAccountsProvider);
+      final accounts = ref.watch(ledgerAccountsProvider);
       final txs = ref.watch(allTransactionsProvider).valueOrNull;
       final rates = ref.watch(currencyRatesProvider).valueOrNull;
       if (holding == null || accounts == null || txs == null || rates == null) {

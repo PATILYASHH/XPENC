@@ -1895,6 +1895,31 @@ class $ModesTable extends Modes with TableInfo<$ModesTable, ModeRow> {
         type: DriftSqlType.int,
         requiredDuringInsert: false,
       ).withConverter<Money?>($ModesTable.$converterwalletAmountn);
+  static const VerificationMeta _goalAccountIdMeta = const VerificationMeta(
+    'goalAccountId',
+  );
+  @override
+  late final GeneratedColumn<int> goalAccountId = GeneratedColumn<int>(
+    'goal_account_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES accounts (id)',
+    ),
+  );
+  static const VerificationMeta _savingRuleIdMeta = const VerificationMeta(
+    'savingRuleId',
+  );
+  @override
+  late final GeneratedColumn<int> savingRuleId = GeneratedColumn<int>(
+    'saving_rule_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _alertsMeta = const VerificationMeta('alerts');
   @override
   late final GeneratedColumn<String> alerts = GeneratedColumn<String>(
@@ -1938,6 +1963,8 @@ class $ModesTable extends Modes with TableInfo<$ModesTable, ModeRow> {
     walletAccountId,
     walletSourceAccountId,
     walletAmount,
+    goalAccountId,
+    savingRuleId,
     alerts,
     createdAt,
   ];
@@ -2049,6 +2076,24 @@ class $ModesTable extends Modes with TableInfo<$ModesTable, ModeRow> {
         ),
       );
     }
+    if (data.containsKey('goal_account_id')) {
+      context.handle(
+        _goalAccountIdMeta,
+        goalAccountId.isAcceptableOrUnknown(
+          data['goal_account_id']!,
+          _goalAccountIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('saving_rule_id')) {
+      context.handle(
+        _savingRuleIdMeta,
+        savingRuleId.isAcceptableOrUnknown(
+          data['saving_rule_id']!,
+          _savingRuleIdMeta,
+        ),
+      );
+    }
     if (data.containsKey('alerts')) {
       context.handle(
         _alertsMeta,
@@ -2156,6 +2201,14 @@ class $ModesTable extends Modes with TableInfo<$ModesTable, ModeRow> {
           data['${effectivePrefix}wallet_amount'],
         ),
       ),
+      goalAccountId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}goal_account_id'],
+      ),
+      savingRuleId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}saving_rule_id'],
+      ),
       alerts: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}alerts'],
@@ -2238,6 +2291,14 @@ class ModeRow extends DataClass implements Insertable<ModeRow> {
   final int? walletSourceAccountId;
   final Money? walletAmount;
 
+  /// Saving up for it beforehand: the goal the money goes into, and the
+  /// Auto rule that puts it there. The rule stops when the trip starts or
+  /// the goal is full. The rule is a plain id, not a foreign key: a restore
+  /// loads modes before rules ([AppDatabase.importAll]);
+  /// [AppDatabase.deleteRecurringRule] clears it.
+  final int? goalAccountId;
+  final int? savingRuleId;
+
   /// Which spending alerts already fired, comma-joined (`budget80`,
   /// `budget100`, `cat12-80`…), so each fires once per mode.
   final String alerts;
@@ -2262,6 +2323,8 @@ class ModeRow extends DataClass implements Insertable<ModeRow> {
     this.walletAccountId,
     this.walletSourceAccountId,
     this.walletAmount,
+    this.goalAccountId,
+    this.savingRuleId,
     required this.alerts,
     required this.createdAt,
   });
@@ -2325,6 +2388,12 @@ class ModeRow extends DataClass implements Insertable<ModeRow> {
         $ModesTable.$converterwalletAmountn.toSql(walletAmount),
       );
     }
+    if (!nullToAbsent || goalAccountId != null) {
+      map['goal_account_id'] = Variable<int>(goalAccountId);
+    }
+    if (!nullToAbsent || savingRuleId != null) {
+      map['saving_rule_id'] = Variable<int>(savingRuleId);
+    }
     map['alerts'] = Variable<String>(alerts);
     map['created_at'] = Variable<DateTime>(createdAt);
     return map;
@@ -2377,6 +2446,12 @@ class ModeRow extends DataClass implements Insertable<ModeRow> {
       walletAmount: walletAmount == null && nullToAbsent
           ? const Value.absent()
           : Value(walletAmount),
+      goalAccountId: goalAccountId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(goalAccountId),
+      savingRuleId: savingRuleId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(savingRuleId),
       alerts: Value(alerts),
       createdAt: Value(createdAt),
     );
@@ -2411,6 +2486,8 @@ class ModeRow extends DataClass implements Insertable<ModeRow> {
         json['walletSourceAccountId'],
       ),
       walletAmount: serializer.fromJson<Money?>(json['walletAmount']),
+      goalAccountId: serializer.fromJson<int?>(json['goalAccountId']),
+      savingRuleId: serializer.fromJson<int?>(json['savingRuleId']),
       alerts: serializer.fromJson<String>(json['alerts']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
     );
@@ -2440,6 +2517,8 @@ class ModeRow extends DataClass implements Insertable<ModeRow> {
       'walletAccountId': serializer.toJson<int?>(walletAccountId),
       'walletSourceAccountId': serializer.toJson<int?>(walletSourceAccountId),
       'walletAmount': serializer.toJson<Money?>(walletAmount),
+      'goalAccountId': serializer.toJson<int?>(goalAccountId),
+      'savingRuleId': serializer.toJson<int?>(savingRuleId),
       'alerts': serializer.toJson<String>(alerts),
       'createdAt': serializer.toJson<DateTime>(createdAt),
     };
@@ -2465,6 +2544,8 @@ class ModeRow extends DataClass implements Insertable<ModeRow> {
     Value<int?> walletAccountId = const Value.absent(),
     Value<int?> walletSourceAccountId = const Value.absent(),
     Value<Money?> walletAmount = const Value.absent(),
+    Value<int?> goalAccountId = const Value.absent(),
+    Value<int?> savingRuleId = const Value.absent(),
     String? alerts,
     DateTime? createdAt,
   }) => ModeRow(
@@ -2491,6 +2572,10 @@ class ModeRow extends DataClass implements Insertable<ModeRow> {
         ? walletSourceAccountId.value
         : this.walletSourceAccountId,
     walletAmount: walletAmount.present ? walletAmount.value : this.walletAmount,
+    goalAccountId: goalAccountId.present
+        ? goalAccountId.value
+        : this.goalAccountId,
+    savingRuleId: savingRuleId.present ? savingRuleId.value : this.savingRuleId,
     alerts: alerts ?? this.alerts,
     createdAt: createdAt ?? this.createdAt,
   );
@@ -2529,6 +2614,12 @@ class ModeRow extends DataClass implements Insertable<ModeRow> {
       walletAmount: data.walletAmount.present
           ? data.walletAmount.value
           : this.walletAmount,
+      goalAccountId: data.goalAccountId.present
+          ? data.goalAccountId.value
+          : this.goalAccountId,
+      savingRuleId: data.savingRuleId.present
+          ? data.savingRuleId.value
+          : this.savingRuleId,
       alerts: data.alerts.present ? data.alerts.value : this.alerts,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
     );
@@ -2556,6 +2647,8 @@ class ModeRow extends DataClass implements Insertable<ModeRow> {
           ..write('walletAccountId: $walletAccountId, ')
           ..write('walletSourceAccountId: $walletSourceAccountId, ')
           ..write('walletAmount: $walletAmount, ')
+          ..write('goalAccountId: $goalAccountId, ')
+          ..write('savingRuleId: $savingRuleId, ')
           ..write('alerts: $alerts, ')
           ..write('createdAt: $createdAt')
           ..write(')'))
@@ -2583,6 +2676,8 @@ class ModeRow extends DataClass implements Insertable<ModeRow> {
     walletAccountId,
     walletSourceAccountId,
     walletAmount,
+    goalAccountId,
+    savingRuleId,
     alerts,
     createdAt,
   ]);
@@ -2609,6 +2704,8 @@ class ModeRow extends DataClass implements Insertable<ModeRow> {
           other.walletAccountId == this.walletAccountId &&
           other.walletSourceAccountId == this.walletSourceAccountId &&
           other.walletAmount == this.walletAmount &&
+          other.goalAccountId == this.goalAccountId &&
+          other.savingRuleId == this.savingRuleId &&
           other.alerts == this.alerts &&
           other.createdAt == this.createdAt);
 }
@@ -2633,6 +2730,8 @@ class ModesCompanion extends UpdateCompanion<ModeRow> {
   final Value<int?> walletAccountId;
   final Value<int?> walletSourceAccountId;
   final Value<Money?> walletAmount;
+  final Value<int?> goalAccountId;
+  final Value<int?> savingRuleId;
   final Value<String> alerts;
   final Value<DateTime> createdAt;
   const ModesCompanion({
@@ -2655,6 +2754,8 @@ class ModesCompanion extends UpdateCompanion<ModeRow> {
     this.walletAccountId = const Value.absent(),
     this.walletSourceAccountId = const Value.absent(),
     this.walletAmount = const Value.absent(),
+    this.goalAccountId = const Value.absent(),
+    this.savingRuleId = const Value.absent(),
     this.alerts = const Value.absent(),
     this.createdAt = const Value.absent(),
   });
@@ -2678,6 +2779,8 @@ class ModesCompanion extends UpdateCompanion<ModeRow> {
     this.walletAccountId = const Value.absent(),
     this.walletSourceAccountId = const Value.absent(),
     this.walletAmount = const Value.absent(),
+    this.goalAccountId = const Value.absent(),
+    this.savingRuleId = const Value.absent(),
     this.alerts = const Value.absent(),
     this.createdAt = const Value.absent(),
   }) : name = Value(name),
@@ -2703,6 +2806,8 @@ class ModesCompanion extends UpdateCompanion<ModeRow> {
     Expression<int>? walletAccountId,
     Expression<int>? walletSourceAccountId,
     Expression<int>? walletAmount,
+    Expression<int>? goalAccountId,
+    Expression<int>? savingRuleId,
     Expression<String>? alerts,
     Expression<DateTime>? createdAt,
   }) {
@@ -2727,6 +2832,8 @@ class ModesCompanion extends UpdateCompanion<ModeRow> {
       if (walletSourceAccountId != null)
         'wallet_source_account_id': walletSourceAccountId,
       if (walletAmount != null) 'wallet_amount': walletAmount,
+      if (goalAccountId != null) 'goal_account_id': goalAccountId,
+      if (savingRuleId != null) 'saving_rule_id': savingRuleId,
       if (alerts != null) 'alerts': alerts,
       if (createdAt != null) 'created_at': createdAt,
     });
@@ -2752,6 +2859,8 @@ class ModesCompanion extends UpdateCompanion<ModeRow> {
     Value<int?>? walletAccountId,
     Value<int?>? walletSourceAccountId,
     Value<Money?>? walletAmount,
+    Value<int?>? goalAccountId,
+    Value<int?>? savingRuleId,
     Value<String>? alerts,
     Value<DateTime>? createdAt,
   }) {
@@ -2776,6 +2885,8 @@ class ModesCompanion extends UpdateCompanion<ModeRow> {
       walletSourceAccountId:
           walletSourceAccountId ?? this.walletSourceAccountId,
       walletAmount: walletAmount ?? this.walletAmount,
+      goalAccountId: goalAccountId ?? this.goalAccountId,
+      savingRuleId: savingRuleId ?? this.savingRuleId,
       alerts: alerts ?? this.alerts,
       createdAt: createdAt ?? this.createdAt,
     );
@@ -2853,6 +2964,12 @@ class ModesCompanion extends UpdateCompanion<ModeRow> {
         $ModesTable.$converterwalletAmountn.toSql(walletAmount.value),
       );
     }
+    if (goalAccountId.present) {
+      map['goal_account_id'] = Variable<int>(goalAccountId.value);
+    }
+    if (savingRuleId.present) {
+      map['saving_rule_id'] = Variable<int>(savingRuleId.value);
+    }
     if (alerts.present) {
       map['alerts'] = Variable<String>(alerts.value);
     }
@@ -2884,6 +3001,8 @@ class ModesCompanion extends UpdateCompanion<ModeRow> {
           ..write('walletAccountId: $walletAccountId, ')
           ..write('walletSourceAccountId: $walletSourceAccountId, ')
           ..write('walletAmount: $walletAmount, ')
+          ..write('goalAccountId: $goalAccountId, ')
+          ..write('savingRuleId: $savingRuleId, ')
           ..write('alerts: $alerts, ')
           ..write('createdAt: $createdAt')
           ..write(')'))
@@ -34990,6 +35109,8 @@ typedef $$ModesTableCreateCompanionBuilder =
       Value<int?> walletAccountId,
       Value<int?> walletSourceAccountId,
       Value<Money?> walletAmount,
+      Value<int?> goalAccountId,
+      Value<int?> savingRuleId,
       Value<String> alerts,
       Value<DateTime> createdAt,
     });
@@ -35014,6 +35135,8 @@ typedef $$ModesTableUpdateCompanionBuilder =
       Value<int?> walletAccountId,
       Value<int?> walletSourceAccountId,
       Value<Money?> walletAmount,
+      Value<int?> goalAccountId,
+      Value<int?> savingRuleId,
       Value<String> alerts,
       Value<DateTime> createdAt,
     });
@@ -35074,6 +35197,25 @@ final class $$ModesTableReferences
     final item = $_typedResult.readTableOrNull(
       _walletSourceAccountIdTable($_db),
     );
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
+  static $AccountsTable _goalAccountIdTable(_$AppDatabase db) =>
+      db.accounts.createAlias(
+        $_aliasNameGenerator(db.modes.goalAccountId, db.accounts.id),
+      );
+
+  $$AccountsTableProcessedTableManager? get goalAccountId {
+    final $_column = $_itemColumn<int>('goal_account_id');
+    if ($_column == null) return null;
+    final manager = $$AccountsTableTableManager(
+      $_db,
+      $_db.accounts,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_goalAccountIdTable($_db));
     if (item == null) return manager;
     return ProcessedTableManager(
       manager.$state.copyWith(prefetchedData: [item]),
@@ -35376,6 +35518,11 @@ class $$ModesTableFilterComposer extends Composer<_$AppDatabase, $ModesTable> {
         builder: (column) => ColumnWithTypeConverterFilters(column),
       );
 
+  ColumnFilters<int> get savingRuleId => $composableBuilder(
+    column: $table.savingRuleId,
+    builder: (column) => ColumnFilters(column),
+  );
+
   ColumnFilters<String> get alerts => $composableBuilder(
     column: $table.alerts,
     builder: (column) => ColumnFilters(column),
@@ -35436,6 +35583,29 @@ class $$ModesTableFilterComposer extends Composer<_$AppDatabase, $ModesTable> {
     final $$AccountsTableFilterComposer composer = $composerBuilder(
       composer: this,
       getCurrentColumn: (t) => t.walletSourceAccountId,
+      referencedTable: $db.accounts,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$AccountsTableFilterComposer(
+            $db: $db,
+            $table: $db.accounts,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$AccountsTableFilterComposer get goalAccountId {
+    final $$AccountsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.goalAccountId,
       referencedTable: $db.accounts,
       getReferencedColumn: (t) => t.id,
       builder:
@@ -35795,6 +35965,11 @@ class $$ModesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<int> get savingRuleId => $composableBuilder(
+    column: $table.savingRuleId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get alerts => $composableBuilder(
     column: $table.alerts,
     builder: (column) => ColumnOrderings(column),
@@ -35855,6 +36030,29 @@ class $$ModesTableOrderingComposer
     final $$AccountsTableOrderingComposer composer = $composerBuilder(
       composer: this,
       getCurrentColumn: (t) => t.walletSourceAccountId,
+      referencedTable: $db.accounts,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$AccountsTableOrderingComposer(
+            $db: $db,
+            $table: $db.accounts,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$AccountsTableOrderingComposer get goalAccountId {
+    final $$AccountsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.goalAccountId,
       referencedTable: $db.accounts,
       getReferencedColumn: (t) => t.id,
       builder:
@@ -35945,6 +36143,11 @@ class $$ModesTableAnnotationComposer
         builder: (column) => column,
       );
 
+  GeneratedColumn<int> get savingRuleId => $composableBuilder(
+    column: $table.savingRuleId,
+    builder: (column) => column,
+  );
+
   GeneratedColumn<String> get alerts =>
       $composableBuilder(column: $table.alerts, builder: (column) => column);
 
@@ -36001,6 +36204,29 @@ class $$ModesTableAnnotationComposer
     final $$AccountsTableAnnotationComposer composer = $composerBuilder(
       composer: this,
       getCurrentColumn: (t) => t.walletSourceAccountId,
+      referencedTable: $db.accounts,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$AccountsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.accounts,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$AccountsTableAnnotationComposer get goalAccountId {
+    final $$AccountsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.goalAccountId,
       referencedTable: $db.accounts,
       getReferencedColumn: (t) => t.id,
       builder:
@@ -36290,6 +36516,7 @@ class $$ModesTableTableManager
             bool groupId,
             bool walletAccountId,
             bool walletSourceAccountId,
+            bool goalAccountId,
             bool categoriesRefs,
             bool transactionsRefs,
             bool personEntriesRefs,
@@ -36334,6 +36561,8 @@ class $$ModesTableTableManager
                 Value<int?> walletAccountId = const Value.absent(),
                 Value<int?> walletSourceAccountId = const Value.absent(),
                 Value<Money?> walletAmount = const Value.absent(),
+                Value<int?> goalAccountId = const Value.absent(),
+                Value<int?> savingRuleId = const Value.absent(),
                 Value<String> alerts = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
               }) => ModesCompanion(
@@ -36356,6 +36585,8 @@ class $$ModesTableTableManager
                 walletAccountId: walletAccountId,
                 walletSourceAccountId: walletSourceAccountId,
                 walletAmount: walletAmount,
+                goalAccountId: goalAccountId,
+                savingRuleId: savingRuleId,
                 alerts: alerts,
                 createdAt: createdAt,
               ),
@@ -36380,6 +36611,8 @@ class $$ModesTableTableManager
                 Value<int?> walletAccountId = const Value.absent(),
                 Value<int?> walletSourceAccountId = const Value.absent(),
                 Value<Money?> walletAmount = const Value.absent(),
+                Value<int?> goalAccountId = const Value.absent(),
+                Value<int?> savingRuleId = const Value.absent(),
                 Value<String> alerts = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
               }) => ModesCompanion.insert(
@@ -36402,6 +36635,8 @@ class $$ModesTableTableManager
                 walletAccountId: walletAccountId,
                 walletSourceAccountId: walletSourceAccountId,
                 walletAmount: walletAmount,
+                goalAccountId: goalAccountId,
+                savingRuleId: savingRuleId,
                 alerts: alerts,
                 createdAt: createdAt,
               ),
@@ -36416,6 +36651,7 @@ class $$ModesTableTableManager
                 groupId = false,
                 walletAccountId = false,
                 walletSourceAccountId = false,
+                goalAccountId = false,
                 categoriesRefs = false,
                 transactionsRefs = false,
                 personEntriesRefs = false,
@@ -36492,6 +36728,19 @@ class $$ModesTableTableManager
                                         ._walletSourceAccountIdTable(db),
                                     referencedColumn: $$ModesTableReferences
                                         ._walletSourceAccountIdTable(db)
+                                        .id,
+                                  )
+                                  as T;
+                        }
+                        if (goalAccountId) {
+                          state =
+                              state.withJoin(
+                                    currentTable: table,
+                                    currentColumn: table.goalAccountId,
+                                    referencedTable: $$ModesTableReferences
+                                        ._goalAccountIdTable(db),
+                                    referencedColumn: $$ModesTableReferences
+                                        ._goalAccountIdTable(db)
                                         .id,
                                   )
                                   as T;
@@ -36727,6 +36976,7 @@ typedef $$ModesTableProcessedTableManager =
         bool groupId,
         bool walletAccountId,
         bool walletSourceAccountId,
+        bool goalAccountId,
         bool categoriesRefs,
         bool transactionsRefs,
         bool personEntriesRefs,

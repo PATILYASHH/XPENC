@@ -271,6 +271,178 @@ int? modeDayNumber(ModeRow mode, DateTime now) {
   return today.difference(from).inDays + 1;
 }
 
+/// Whether a mode can be closed as completed: it's ON, or it was planned and
+/// its time has come. One still ahead can only be started or deleted.
+bool canCompleteMode(ModeRow mode, DateTime now) => switch (mode.status) {
+  ModeStatus.active => true,
+  ModeStatus.ended => false,
+  ModeStatus.planned => mode.startDate == null || !mode.startDate!.isAfter(now),
+};
+
+// ── Saving up for a planned trip ───────────────────────────────────────────
+
+/// A trip's goal and the Auto rule that fills it. Null when it isn't saving,
+/// or its goal was archived.
+typedef ModeSavingView = ({GoalProgress goal, RecurringRuleRow? rule});
+
+final modeSavingProvider = Provider.family<ModeSavingView?, int>((ref, modeId) {
+  final mode = ref.watch(modeMapProvider)[modeId];
+  final goalId = mode?.goalAccountId;
+  if (goalId == null) return null;
+  final goal = ref
+      .watch(goalProgressListProvider)
+      .where((g) => g.account.id == goalId)
+      .firstOrNull;
+  if (goal == null) return null;
+  final rules =
+      ref.watch(recurringRulesProvider).valueOrNull ??
+      const <RecurringRuleRow>[];
+  return (
+    goal: goal,
+    rule: rules.where((r) => r.id == mode!.savingRuleId).firstOrNull,
+  );
+});
+
+/// What to suggest saving: the trip's budget, or its planned costs when
+/// those come to more.
+final modeSuggestedSavingProvider = Provider.family<Money?, int>((ref, modeId) {
+  final b = ref.watch(modeBudgetProvider(modeId));
+  final budget = b.budget ?? const Money.zero();
+  final most = b.planned.paise > budget.paise ? b.planned : budget;
+  return most.isPositive ? most : null;
+});
+
+/// How many monthly deposits from [first] land before [by] — the day itself
+/// is too late. Null without a date to be ready by.
+int? tripDepositCount(DateTime first, DateTime? by) {
+  if (by == null) return null;
+  var n = 0;
+  var next = DateTime(first.year, first.month, first.day);
+  while (next.isBefore(by) && n < 1200) {
+    n++;
+    next = AppDatabase.nextOccurrence(
+      RecurringFrequency.monthly,
+      next,
+      dayOfMonth: first.day,
+    );
+  }
+  return n;
+}
+
+/// What to put in each month to have [remaining] in time, rounded up to a
+/// whole rupee. Null with nothing left to save or no time to do it.
+Money? tripMonthlySaving(Money remaining, DateTime first, DateTime? by) {
+  final n = tripDepositCount(first, by);
+  if (n == null || n == 0 || !remaining.isPositive) return null;
+  return Money((remaining.paise / n / 100).ceil() * 100);
+}
+
+// ── What the trip did to its accounts ──────────────────────────────────────
+
+/// One account over a trip: [before] it began, [after] it ended (or now),
+/// [trip] what its own transactions changed, and [other] everything else.
+typedef ModeBalanceLine = ({
+  int accountId,
+  Money before,
+  Money after,
+  Money trip,
+  Money other,
+});
+
+/// [outside]: trip spending dated before it began or after it ended (a
+/// flight booked in advance) — in the total, but not in these balances.
+typedef ModeBalancesView = ({List<ModeBalanceLine> lines, Money outside});
+
+/// The accounts a mode was limited to and every one it used. Null before it
+/// starts, or until the ledger has loaded.
+final modeBalancesProvider = Provider.family<ModeBalancesView?, int>((
+  ref,
+  modeId,
+) {
+  final mode = ref.watch(modeMapProvider)[modeId];
+  final accounts = ref.watch(ledgerAccountsProvider);
+  final txs = ref.watch(allTransactionsProvider).valueOrNull;
+  if (mode == null || accounts == null || txs == null) return null;
+  if (mode.status == ModeStatus.planned) return null;
+  final own = [
+    for (final t in txs)
+      if (t.modeId == modeId) t,
+  ];
+  final start =
+      mode.startedAt ?? mode.startDate ?? summarizeMode(own, const {}).first;
+  if (start == null) return null;
+  return modeBalances(
+    accounts: accounts,
+    txs: txs,
+    own: own,
+    limitedTo: ref.watch(modeConfigProvider(modeId)).accountIds,
+    start: start,
+    end: mode.status == ModeStatus.ended ? mode.endedAt ?? mode.endDate : null,
+  );
+});
+
+/// See [modeBalancesProvider]. The trip runs from the start of [start]'s day
+/// to [end] — the whole of that day when [end] is only a date.
+ModeBalancesView modeBalances({
+  required List<AccountRow> accounts,
+  required List<TransactionRow> txs,
+  required List<TransactionRow> own,
+  required Set<int> limitedTo,
+  required DateTime start,
+  required DateTime? end,
+}) {
+  const instant = Duration(microseconds: 1);
+  final from = DateTime(start.year, start.month, start.day).subtract(instant);
+  final dateOnly = end != null && end == DateTime(end.year, end.month, end.day);
+  final to = dateOnly
+      ? DateTime(end.year, end.month, end.day + 1).subtract(instant)
+      : end;
+  bool during(TransactionRow t) =>
+      t.date.isAfter(from) && (to == null || !t.date.isAfter(to));
+
+  final before = accountBalancesAt(accounts: accounts, txs: txs, cutoff: from);
+  final after = accountBalancesAt(accounts: accounts, txs: txs, cutoff: to);
+  final today = accountBalancesAt(accounts: accounts, txs: const []);
+  // Today's balances with only the trip's own transactions undone: the
+  // difference is what the trip did.
+  final without = accountBalancesAt(
+    accounts: accounts,
+    txs: own.where(during),
+    cutoff: from,
+  );
+
+  final targetOf = {for (final a in accounts) a.id: a.linkedAccountId ?? a.id};
+  final ids = <int>{
+    for (final id in limitedTo) targetOf[id] ?? id,
+    for (final t in own) ...[
+      targetOf[t.accountId] ?? t.accountId,
+      if (t.toAccountId case final to?) targetOf[to] ?? to,
+    ],
+  };
+  const zero = Money.zero();
+  return (
+    lines: [
+      for (final id in ids)
+        if (today.containsKey(id))
+          () {
+            final b = before[id] ?? zero;
+            final a = after[id] ?? zero;
+            final trip = today[id]! - (without[id] ?? zero);
+            return (
+              accountId: id,
+              before: b,
+              after: a,
+              trip: trip,
+              other: a - b - trip,
+            );
+          }(),
+    ],
+    outside: own
+        .where((t) => t.type == TxType.expense && !during(t))
+        .fold(zero, (a, t) => a + t.amount),
+  );
+}
+
 /// How many days the mode covers so far (at least 1) — the divisor of its
 /// per-day average. An ended mode stops counting on its last day.
 int modeDaysElapsed(ModeRow mode, DateTime now) {
