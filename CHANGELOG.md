@@ -8,7 +8,7 @@ Release process: see [docs/RELEASING.md](docs/RELEASING.md).
 
 ## [Unreleased]
 
-## [1.6.8] — 2027-01-01
+## [1.6.8] — 2026-12-26
 
 ### Added
 - **Complete a trip or event.** Tap **Complete** on its card or its page and
