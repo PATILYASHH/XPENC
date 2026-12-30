@@ -12,6 +12,7 @@ import '../../core/connector/friends/connector_friend.dart';
 import '../../core/l10n/l10n.dart';
 import '../../core/widgets/app_surfaces.dart';
 import '../../data/providers.dart';
+import '../investments/live_prices_ui.dart';
 import '../persons/connector_friends.dart';
 import 'ai_suggestion_card.dart';
 
@@ -205,6 +206,26 @@ class ConectrSettingsScreen extends ConsumerWidget {
                     'app and in Persons.',
                     style: muted,
                   ),
+                ),
+                line,
+                AppListTile(
+                  key: const Key('conectrPrices'),
+                  contentPadding: pad,
+                  leading: const AppIcon(Icons.sync_rounded),
+                  title: const Tr('Live prices'),
+                  subtitle: Tr(
+                    'Connector gets which funds and coins you matched, to '
+                    'look up their prices. Never how much you hold.',
+                    style: muted,
+                  ),
+                  trailing: _state(
+                    theme,
+                    ref.watch(livePricesProvider).valueOrNull?.on ?? false
+                        ? tr('On')
+                        : tr('Off'),
+                  ),
+                  onTap: () =>
+                      context.push('/more/settings/advanced/live-prices'),
                 ),
               ],
             ),

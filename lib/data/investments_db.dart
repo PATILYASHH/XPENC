@@ -169,6 +169,44 @@ extension InvestmentsDb on AppDatabase {
     });
   }
 
+  /// What a holding's live price comes from; null for none.
+  Future<void> setPriceMatch(
+    int id, {
+    required String? code,
+    required String? name,
+  }) => (update(holdings)..where((h) => h.id.equals(id))).write(
+    HoldingsCompanion(priceCode: Value(code), priceName: Value(name)),
+  );
+
+  /// A price Connector found, from [asOf]. One entry a day in the history,
+  /// however often it's asked: the day's last.
+  Future<void> setLivePrice(
+    int id,
+    double price, {
+    required DateTime asOf,
+    required DateTime now,
+  }) {
+    // A price for a whole day stands for its end, but never for the future.
+    final end = asOf.hour == 0 && asOf.minute == 0
+        ? DateTime(asOf.year, asOf.month, asOf.day, 23, 59)
+        : asOf;
+    final when = end.isAfter(now) ? now : end;
+    return transaction(() async {
+      final day = DateTime(when.year, when.month, when.day);
+      await (delete(holdingEvents)..where(
+            (e) =>
+                e.holdingId.equals(id) &
+                e.kind.equals('price') &
+                e.date.isBiggerOrEqualValue(day) &
+                e.date.isSmallerThanValue(
+                  DateTime(day.year, day.month, day.day + 1),
+                ),
+          ))
+          .go();
+      await updateHoldingPrice(id, price, at: when);
+    });
+  }
+
   /// Bought [quantity] more at [price] each: the average price becomes the
   /// weighted average of both, and the latest price is this one.
   Future<void> buyMore(

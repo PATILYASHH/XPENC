@@ -43,6 +43,8 @@ import 'core/connector/ai/ai_memory.dart';
 import 'core/connector/ai/ai_requests.dart';
 import 'core/connector/ai/ai_snapshot.dart';
 import 'core/connector/dues/dues_feed.dart';
+import 'core/connector/prices/live_prices.dart';
+import 'features/investments/live_prices_ui.dart' show livePricesProvider;
 
 class XpencApp extends ConsumerStatefulWidget {
   const XpencApp({super.key});
@@ -233,6 +235,19 @@ class _XpencAppState extends ConsumerState<XpencApp>
         // Also starts listening to a Connector installed since.
         if (mounted) ref.invalidate(aiSuggestionsProvider);
       }
+      if (mounted) await _refreshLivePrices();
+    }
+  }
+
+  /// The latest prices of matched investments, when the user turned that on
+  /// and it's been a while. Quiet when it can't: the last prices stay, and
+  /// the Live prices page says when it last worked.
+  Future<void> _refreshLivePrices() async {
+    try {
+      final done = await refreshLivePrices(ref.read(dbProvider));
+      if (done != null && mounted) ref.invalidate(livePricesProvider);
+    } on LivePriceException catch (e) {
+      debugPrint('live prices: ${e.problem.name}');
     }
   }
 

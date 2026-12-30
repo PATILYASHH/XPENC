@@ -186,6 +186,17 @@ List<SearchPage> searchPages({bool indiaTools = true}) => [
         'Bank SMS, messages, auto capture',
       ],
     ),
+  if (PlatformFeatures.connectorFriendsApp)
+    const SearchPage(
+      label: 'Live prices',
+      icon: Icons.sync_rounded,
+      route: '/more/settings/advanced/live-prices',
+      keywords: [
+        'Settings',
+        'Advanced Features',
+        'Connector, investments, mutual fund, NAV, crypto',
+      ],
+    ),
   const SearchPage(
     label: 'Quick Actions',
     icon: Icons.touch_app_rounded,

@@ -29,6 +29,12 @@ Release process: see [docs/RELEASING.md](docs/RELEASING.md).
 - **AI apps can suggest more:** accounts, loans, goals, money lent and
   borrowed, Auto payments, trips, investments and their prices, and renaming
   a payee. They can't delete anything.
+- **Live prices for investments (beta).** Settings → Advanced Features has a
+  new section, **Connector advanced features**. Read what it means, turn on
+  Live prices, and match a holding to its mutual fund or coin: XPENC, still
+  offline, then takes the latest price from the Connector app when you open
+  it. A price that moved more than 40% waits for your word. Stocks and gold
+  stay by hand. Needs an updated Connector app.
 - **Share trips, investments, payees and stats** with AI apps. All four are
   off until you turn them on.
 

@@ -31518,6 +31518,28 @@ class $HoldingsTable extends Holdings
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _priceCodeMeta = const VerificationMeta(
+    'priceCode',
+  );
+  @override
+  late final GeneratedColumn<String> priceCode = GeneratedColumn<String>(
+    'price_code',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _priceNameMeta = const VerificationMeta(
+    'priceName',
+  );
+  @override
+  late final GeneratedColumn<String> priceName = GeneratedColumn<String>(
+    'price_name',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _createdAtMeta = const VerificationMeta(
     'createdAt',
   );
@@ -31544,6 +31566,8 @@ class $HoldingsTable extends Holdings
     realizedPnl,
     isClosed,
     note,
+    priceCode,
+    priceName,
     createdAt,
   ];
   @override
@@ -31641,6 +31665,18 @@ class $HoldingsTable extends Holdings
         note.isAcceptableOrUnknown(data['note']!, _noteMeta),
       );
     }
+    if (data.containsKey('price_code')) {
+      context.handle(
+        _priceCodeMeta,
+        priceCode.isAcceptableOrUnknown(data['price_code']!, _priceCodeMeta),
+      );
+    }
+    if (data.containsKey('price_name')) {
+      context.handle(
+        _priceNameMeta,
+        priceName.isAcceptableOrUnknown(data['price_name']!, _priceNameMeta),
+      );
+    }
     if (data.containsKey('created_at')) {
       context.handle(
         _createdAtMeta,
@@ -31706,6 +31742,14 @@ class $HoldingsTable extends Holdings
         DriftSqlType.string,
         data['${effectivePrefix}note'],
       ),
+      priceCode: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}price_code'],
+      ),
+      priceName: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}price_name'],
+      ),
       createdAt: attachedDatabase.typeMapping.read(
         DriftSqlType.dateTime,
         data['${effectivePrefix}created_at'],
@@ -31745,6 +31789,11 @@ class HoldingRow extends DataClass implements Insertable<HoldingRow> {
   final Money realizedPnl;
   final bool isClosed;
   final String? note;
+
+  /// Live prices: the fund or coin the user matched this to, such as
+  /// `amfi:122639`, and its name. Null means the price is typed by hand.
+  final String? priceCode;
+  final String? priceName;
   final DateTime createdAt;
   const HoldingRow({
     required this.id,
@@ -31759,6 +31808,8 @@ class HoldingRow extends DataClass implements Insertable<HoldingRow> {
     required this.realizedPnl,
     required this.isClosed,
     this.note,
+    this.priceCode,
+    this.priceName,
     required this.createdAt,
   });
   @override
@@ -31784,6 +31835,12 @@ class HoldingRow extends DataClass implements Insertable<HoldingRow> {
     if (!nullToAbsent || note != null) {
       map['note'] = Variable<String>(note);
     }
+    if (!nullToAbsent || priceCode != null) {
+      map['price_code'] = Variable<String>(priceCode);
+    }
+    if (!nullToAbsent || priceName != null) {
+      map['price_name'] = Variable<String>(priceName);
+    }
     map['created_at'] = Variable<DateTime>(createdAt);
     return map;
   }
@@ -31804,6 +31861,12 @@ class HoldingRow extends DataClass implements Insertable<HoldingRow> {
       realizedPnl: Value(realizedPnl),
       isClosed: Value(isClosed),
       note: note == null && nullToAbsent ? const Value.absent() : Value(note),
+      priceCode: priceCode == null && nullToAbsent
+          ? const Value.absent()
+          : Value(priceCode),
+      priceName: priceName == null && nullToAbsent
+          ? const Value.absent()
+          : Value(priceName),
       createdAt: Value(createdAt),
     );
   }
@@ -31826,6 +31889,8 @@ class HoldingRow extends DataClass implements Insertable<HoldingRow> {
       realizedPnl: serializer.fromJson<Money>(json['realizedPnl']),
       isClosed: serializer.fromJson<bool>(json['isClosed']),
       note: serializer.fromJson<String?>(json['note']),
+      priceCode: serializer.fromJson<String?>(json['priceCode']),
+      priceName: serializer.fromJson<String?>(json['priceName']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
     );
   }
@@ -31845,6 +31910,8 @@ class HoldingRow extends DataClass implements Insertable<HoldingRow> {
       'realizedPnl': serializer.toJson<Money>(realizedPnl),
       'isClosed': serializer.toJson<bool>(isClosed),
       'note': serializer.toJson<String?>(note),
+      'priceCode': serializer.toJson<String?>(priceCode),
+      'priceName': serializer.toJson<String?>(priceName),
       'createdAt': serializer.toJson<DateTime>(createdAt),
     };
   }
@@ -31862,6 +31929,8 @@ class HoldingRow extends DataClass implements Insertable<HoldingRow> {
     Money? realizedPnl,
     bool? isClosed,
     Value<String?> note = const Value.absent(),
+    Value<String?> priceCode = const Value.absent(),
+    Value<String?> priceName = const Value.absent(),
     DateTime? createdAt,
   }) => HoldingRow(
     id: id ?? this.id,
@@ -31876,6 +31945,8 @@ class HoldingRow extends DataClass implements Insertable<HoldingRow> {
     realizedPnl: realizedPnl ?? this.realizedPnl,
     isClosed: isClosed ?? this.isClosed,
     note: note.present ? note.value : this.note,
+    priceCode: priceCode.present ? priceCode.value : this.priceCode,
+    priceName: priceName.present ? priceName.value : this.priceName,
     createdAt: createdAt ?? this.createdAt,
   );
   HoldingRow copyWithCompanion(HoldingsCompanion data) {
@@ -31898,6 +31969,8 @@ class HoldingRow extends DataClass implements Insertable<HoldingRow> {
           : this.realizedPnl,
       isClosed: data.isClosed.present ? data.isClosed.value : this.isClosed,
       note: data.note.present ? data.note.value : this.note,
+      priceCode: data.priceCode.present ? data.priceCode.value : this.priceCode,
+      priceName: data.priceName.present ? data.priceName.value : this.priceName,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
     );
   }
@@ -31917,6 +31990,8 @@ class HoldingRow extends DataClass implements Insertable<HoldingRow> {
           ..write('realizedPnl: $realizedPnl, ')
           ..write('isClosed: $isClosed, ')
           ..write('note: $note, ')
+          ..write('priceCode: $priceCode, ')
+          ..write('priceName: $priceName, ')
           ..write('createdAt: $createdAt')
           ..write(')'))
         .toString();
@@ -31936,6 +32011,8 @@ class HoldingRow extends DataClass implements Insertable<HoldingRow> {
     realizedPnl,
     isClosed,
     note,
+    priceCode,
+    priceName,
     createdAt,
   );
   @override
@@ -31954,6 +32031,8 @@ class HoldingRow extends DataClass implements Insertable<HoldingRow> {
           other.realizedPnl == this.realizedPnl &&
           other.isClosed == this.isClosed &&
           other.note == this.note &&
+          other.priceCode == this.priceCode &&
+          other.priceName == this.priceName &&
           other.createdAt == this.createdAt);
 }
 
@@ -31970,6 +32049,8 @@ class HoldingsCompanion extends UpdateCompanion<HoldingRow> {
   final Value<Money> realizedPnl;
   final Value<bool> isClosed;
   final Value<String?> note;
+  final Value<String?> priceCode;
+  final Value<String?> priceName;
   final Value<DateTime> createdAt;
   const HoldingsCompanion({
     this.id = const Value.absent(),
@@ -31984,6 +32065,8 @@ class HoldingsCompanion extends UpdateCompanion<HoldingRow> {
     this.realizedPnl = const Value.absent(),
     this.isClosed = const Value.absent(),
     this.note = const Value.absent(),
+    this.priceCode = const Value.absent(),
+    this.priceName = const Value.absent(),
     this.createdAt = const Value.absent(),
   });
   HoldingsCompanion.insert({
@@ -31999,6 +32082,8 @@ class HoldingsCompanion extends UpdateCompanion<HoldingRow> {
     this.realizedPnl = const Value.absent(),
     this.isClosed = const Value.absent(),
     this.note = const Value.absent(),
+    this.priceCode = const Value.absent(),
+    this.priceName = const Value.absent(),
     this.createdAt = const Value.absent(),
   }) : groupId = Value(groupId),
        name = Value(name),
@@ -32020,6 +32105,8 @@ class HoldingsCompanion extends UpdateCompanion<HoldingRow> {
     Expression<int>? realizedPnl,
     Expression<bool>? isClosed,
     Expression<String>? note,
+    Expression<String>? priceCode,
+    Expression<String>? priceName,
     Expression<DateTime>? createdAt,
   }) {
     return RawValuesInsertable({
@@ -32035,6 +32122,8 @@ class HoldingsCompanion extends UpdateCompanion<HoldingRow> {
       if (realizedPnl != null) 'realized_pnl': realizedPnl,
       if (isClosed != null) 'is_closed': isClosed,
       if (note != null) 'note': note,
+      if (priceCode != null) 'price_code': priceCode,
+      if (priceName != null) 'price_name': priceName,
       if (createdAt != null) 'created_at': createdAt,
     });
   }
@@ -32052,6 +32141,8 @@ class HoldingsCompanion extends UpdateCompanion<HoldingRow> {
     Value<Money>? realizedPnl,
     Value<bool>? isClosed,
     Value<String?>? note,
+    Value<String?>? priceCode,
+    Value<String?>? priceName,
     Value<DateTime>? createdAt,
   }) {
     return HoldingsCompanion(
@@ -32067,6 +32158,8 @@ class HoldingsCompanion extends UpdateCompanion<HoldingRow> {
       realizedPnl: realizedPnl ?? this.realizedPnl,
       isClosed: isClosed ?? this.isClosed,
       note: note ?? this.note,
+      priceCode: priceCode ?? this.priceCode,
+      priceName: priceName ?? this.priceName,
       createdAt: createdAt ?? this.createdAt,
     );
   }
@@ -32112,6 +32205,12 @@ class HoldingsCompanion extends UpdateCompanion<HoldingRow> {
     if (note.present) {
       map['note'] = Variable<String>(note.value);
     }
+    if (priceCode.present) {
+      map['price_code'] = Variable<String>(priceCode.value);
+    }
+    if (priceName.present) {
+      map['price_name'] = Variable<String>(priceName.value);
+    }
     if (createdAt.present) {
       map['created_at'] = Variable<DateTime>(createdAt.value);
     }
@@ -32133,6 +32232,8 @@ class HoldingsCompanion extends UpdateCompanion<HoldingRow> {
           ..write('realizedPnl: $realizedPnl, ')
           ..write('isClosed: $isClosed, ')
           ..write('note: $note, ')
+          ..write('priceCode: $priceCode, ')
+          ..write('priceName: $priceName, ')
           ..write('createdAt: $createdAt')
           ..write(')'))
         .toString();
@@ -63332,6 +63433,8 @@ typedef $$HoldingsTableCreateCompanionBuilder =
       Value<Money> realizedPnl,
       Value<bool> isClosed,
       Value<String?> note,
+      Value<String?> priceCode,
+      Value<String?> priceName,
       Value<DateTime> createdAt,
     });
 typedef $$HoldingsTableUpdateCompanionBuilder =
@@ -63348,6 +63451,8 @@ typedef $$HoldingsTableUpdateCompanionBuilder =
       Value<Money> realizedPnl,
       Value<bool> isClosed,
       Value<String?> note,
+      Value<String?> priceCode,
+      Value<String?> priceName,
       Value<DateTime> createdAt,
     });
 
@@ -63455,6 +63560,16 @@ class $$HoldingsTableFilterComposer
 
   ColumnFilters<String> get note => $composableBuilder(
     column: $table.note,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get priceCode => $composableBuilder(
+    column: $table.priceCode,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get priceName => $composableBuilder(
+    column: $table.priceName,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -63576,6 +63691,16 @@ class $$HoldingsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get priceCode => $composableBuilder(
+    column: $table.priceCode,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get priceName => $composableBuilder(
+    column: $table.priceName,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<DateTime> get createdAt => $composableBuilder(
     column: $table.createdAt,
     builder: (column) => ColumnOrderings(column),
@@ -63653,6 +63778,12 @@ class $$HoldingsTableAnnotationComposer
 
   GeneratedColumn<String> get note =>
       $composableBuilder(column: $table.note, builder: (column) => column);
+
+  GeneratedColumn<String> get priceCode =>
+      $composableBuilder(column: $table.priceCode, builder: (column) => column);
+
+  GeneratedColumn<String> get priceName =>
+      $composableBuilder(column: $table.priceName, builder: (column) => column);
 
   GeneratedColumn<DateTime> get createdAt =>
       $composableBuilder(column: $table.createdAt, builder: (column) => column);
@@ -63746,6 +63877,8 @@ class $$HoldingsTableTableManager
                 Value<Money> realizedPnl = const Value.absent(),
                 Value<bool> isClosed = const Value.absent(),
                 Value<String?> note = const Value.absent(),
+                Value<String?> priceCode = const Value.absent(),
+                Value<String?> priceName = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
               }) => HoldingsCompanion(
                 id: id,
@@ -63760,6 +63893,8 @@ class $$HoldingsTableTableManager
                 realizedPnl: realizedPnl,
                 isClosed: isClosed,
                 note: note,
+                priceCode: priceCode,
+                priceName: priceName,
                 createdAt: createdAt,
               ),
           createCompanionCallback:
@@ -63776,6 +63911,8 @@ class $$HoldingsTableTableManager
                 Value<Money> realizedPnl = const Value.absent(),
                 Value<bool> isClosed = const Value.absent(),
                 Value<String?> note = const Value.absent(),
+                Value<String?> priceCode = const Value.absent(),
+                Value<String?> priceName = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
               }) => HoldingsCompanion.insert(
                 id: id,
@@ -63790,6 +63927,8 @@ class $$HoldingsTableTableManager
                 realizedPnl: realizedPnl,
                 isClosed: isClosed,
                 note: note,
+                priceCode: priceCode,
+                priceName: priceName,
                 createdAt: createdAt,
               ),
           withReferenceMapper: (p0) => p0

@@ -37,6 +37,8 @@ private const val AUTHORITY = "com.yash.xpenc.conectr.friends"
  * - `publishAiSnapshot`, `aiRequests`, `aiAnswer`, `aiSync`: "Share with AI
  *   through CONECTR" — the snapshot AI apps may read, and their suggestions
  *   back — `core/connector/ai/`.
+ * - `prices`, `priceSearch`: prices of funds and coins, which Connector looks
+ *   up on the internet — `core/connector/prices/live_prices.dart`.
  * - `open`: opens Connector.
  *
  * App to app on the device — XPENC still has no INTERNET permission. Dart
@@ -98,6 +100,7 @@ class ConnectorChannel(private val context: Context) {
                 "aiConfirmAccept" -> result.success(
                     aiConfirmAccept(call.argument<String>("id"), call.argument<String>("token")),
                 )
+                "prices", "priceSearch" -> prices(call.method, call.arguments as? String, result)
                 "readPending" -> readPending(result)
                 "confirmImport" -> result.success(
                     confirmImport(
@@ -243,6 +246,22 @@ class ConnectorChannel(private val context: Context) {
         } catch (e: RuntimeException) {
             null
         }
+    }
+
+    /**
+     * Connector goes to the internet for this, so it's asked off the main
+     * thread. Null without a Connector that knows prices.
+     */
+    private fun prices(method: String, request: String?, result: MethodChannel.Result) {
+        if (!installed() || !providerIsConnector()) return result.success(null)
+        Thread {
+            val json = try {
+                call(method, request)?.getString("json")
+            } catch (e: RuntimeException) {
+                null
+            }
+            main.post { result.success(json) }
+        }.start()
     }
 
     /** The waiting backup's bytes — read off the main thread. */

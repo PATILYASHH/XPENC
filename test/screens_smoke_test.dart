@@ -1461,7 +1461,9 @@ void main() {
     await pump(tester, const AdvancedFeaturesScreen());
     expect(tester.takeException(), isNull);
     expect(find.text('Auto money tracking'), findsOneWidget);
-    expect(find.text('BETA'), findsOneWidget);
+    expect(find.text('Connector advanced features'), findsOneWidget);
+    expect(find.text('Live prices'), findsOneWidget);
+    expect(find.text('BETA'), findsNWidgets(2));
     await unmount(tester);
   });
 

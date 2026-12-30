@@ -15,6 +15,7 @@ import '../../data/investments_db.dart';
 import '../../data/providers.dart';
 import 'investment_sheets.dart';
 import 'investments_math.dart';
+import 'live_prices_ui.dart';
 
 /// One holding: what it's worth against what it cost, its price over time
 /// (with the average paid as a line to beat), and every buy, sell and price.
@@ -146,6 +147,7 @@ class HoldingDetailScreen extends ConsumerWidget {
             ],
           ),
           const SizedBox(height: 12),
+          LivePriceCard(holding: h),
           AppCard(
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 4),

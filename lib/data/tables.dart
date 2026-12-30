@@ -2304,6 +2304,11 @@ class Holdings extends Table {
       integer().map(const MoneyConverter()).withDefault(const Constant(0))();
   BoolColumn get isClosed => boolean().withDefault(const Constant(false))();
   TextColumn get note => text().nullable()();
+
+  /// Live prices: the fund or coin the user matched this to, such as
+  /// `amfi:122639`, and its name. Null means the price is typed by hand.
+  TextColumn get priceCode => text().nullable()();
+  TextColumn get priceName => text().nullable()();
   DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
 }
 

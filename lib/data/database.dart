@@ -315,7 +315,7 @@ class AppDatabase extends _$AppDatabase {
   static const decoyDatabaseName = 'money_manager_2';
 
   @override
-  int get schemaVersion => 121;
+  int get schemaVersion => 122;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -1121,6 +1121,11 @@ class AppDatabase extends _$AppDatabase {
           multiBudgetCategories,
           multiBudgetCategories.amount,
         );
+      }
+      if (from < 122) {
+        // The fund or coin a holding's live price comes from.
+        await _addColumnIfMissing(m, holdings, holdings.priceCode);
+        await _addColumnIfMissing(m, holdings, holdings.priceName);
       }
     },
     beforeOpen: (details) async {

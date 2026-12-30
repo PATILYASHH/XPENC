@@ -7,6 +7,7 @@ import '../../core/platform/platform_features.dart';
 import '../../core/widgets/app_surfaces.dart';
 import '../../core/widgets/beta_badge.dart';
 import '../../data/providers.dart';
+import '../investments/live_prices_ui.dart';
 import '../transactions/swipe_actions_screen.dart';
 import 'top_bar_settings_screen.dart';
 
@@ -108,6 +109,62 @@ class AdvancedFeaturesScreen extends ConsumerWidget {
               ],
             ),
           ),
+          // What needs the Connector app: XPENC itself has no internet.
+          if (PlatformFeatures.connectorFriendsApp) ...[
+            const SizedBox(height: 24),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(4, 0, 4, 4),
+              child: Text(
+                tr('Connector advanced features'),
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(4, 0, 4, 12),
+              child: Tr(
+                'XPENC stays offline. These use the Connector app to get '
+                'something from the internet, and each says what that means '
+                'before you turn it on.',
+                style: muted?.copyWith(height: 1.5),
+              ),
+            ),
+            AppCard(
+              child: AppListTile(
+                key: const ValueKey('advanced-live-prices'),
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 4,
+                ),
+                leading: const AppIcon(Icons.sync_rounded),
+                title: Row(
+                  children: [
+                    Flexible(
+                      child: Text(
+                        tr('Live prices'),
+                        style: const TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    const BetaBadge(),
+                  ],
+                ),
+                subtitle: Text(
+                  ref.watch(livePricesProvider).valueOrNull?.on ?? false
+                      ? tr('Prices of your funds and crypto · On')
+                      : tr('Prices of your funds and crypto · Off'),
+                  style: muted,
+                ),
+                trailing: AppIcon(
+                  Icons.chevron_right_rounded,
+                  color: cs.onSurfaceVariant,
+                ),
+                onTap: () =>
+                    context.push('/more/settings/advanced/live-prices'),
+              ),
+            ),
+          ],
         ],
       ),
     );
