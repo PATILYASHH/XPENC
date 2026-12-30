@@ -157,6 +157,195 @@ class _BudgetDesign {
   );
 }
 
+/// `add_categories`: a few new ones — `categories` (`{name, kind?, parentId?,
+/// icon?, color?, limit?}`) — whose limits go in the budget `budgetId`, or in
+/// Monthly without it.
+class _NewCategories {
+  _NewCategories(
+    Map<String, dynamic> p,
+    Iterable<CategoryRow> all,
+    Iterable<MultiBudget> budgets,
+  ) {
+    final raw = p['categories'];
+    if (raw is! List || raw.isEmpty || raw.length > 20) {
+      throw AiApplyException('categories must be a list of 1 to 20');
+    }
+    final budgetId = _optInt(p['budgetId'], 'budgetId');
+    budget = budgets.where((b) => b.budget.id == budgetId).firstOrNull;
+    if (budgetId != null && budget == null) {
+      throw AiApplyException("That budget isn't in XPENC any more");
+    }
+    final seen = <(int?, CategoryKind, String)>{};
+    items = [
+      for (final r in raw)
+        () {
+          if (r is! Map) throw AiApplyException('categories must be objects');
+          final TemplateCategory item;
+          try {
+            // The template reader's checks on the name, icon and colour.
+            item = CategoryTemplateFile.decode(
+              jsonEncode({
+                'format': CategoryTemplateFile.format,
+                'version': CategoryTemplateFile.version,
+                'expense': [
+                  {'name': r['name'], 'icon': r['icon'], 'color': r['color']},
+                ],
+              }),
+            ).expense.single;
+          } on FormatException catch (e) {
+            throw AiApplyException(e.message);
+          }
+          final kind = switch (r['kind']) {
+            null || 'expense' => CategoryKind.expense,
+            'income' => CategoryKind.income,
+            _ => throw AiApplyException('kind must be expense or income'),
+          };
+          final parentId = _optInt(r['parentId'], 'parentId');
+          final parent = all
+              .where((c) => c.id == parentId && !c.isArchived)
+              .firstOrNull;
+          if (parentId != null &&
+              (parent == null ||
+                  parent.parentId != null ||
+                  parent.modeId != null ||
+                  parent.kind != kind)) {
+            throw AiApplyException(
+              "${item.name} can't go under that category",
+            );
+          }
+          final key = _BudgetDesign._key(item.name);
+          final same = all.where(
+            (c) =>
+                c.modeId == null &&
+                c.kind == kind &&
+                c.parentId == parentId &&
+                _BudgetDesign._key(c.name) == key,
+          );
+          if (!seen.add((parentId, kind, key)) ||
+              same.any((c) => !c.isArchived)) {
+            throw AiApplyException('${item.name} is in XPENC already');
+          }
+          final limit = r['limit'] == null ? null : _money(r['limit'], 'limit');
+          if (kind == CategoryKind.income && limit != null) {
+            throw AiApplyException('Budgets only count money out');
+          }
+          if (budget != null && budget!.categoryIds.contains(parentId)) {
+            throw AiApplyException(
+              '${item.name} would already count in ${parent!.name} there',
+            );
+          }
+          return (
+            item: item,
+            kind: kind,
+            parent: parent,
+            archived: same.firstOrNull,
+            limit: limit,
+          );
+        }(),
+    ];
+  }
+
+  late final MultiBudget? budget;
+  late final List<
+    ({
+      TemplateCategory item,
+      CategoryKind kind,
+      CategoryRow? parent,
+      CategoryRow? archived,
+      Money? limit,
+    })
+  >
+  items;
+}
+
+Future<Map<String, Object?>> _applyCategories(
+  AppDatabase db,
+  Map<String, dynamic> p,
+) => db.transaction(() async {
+  final plan = _NewCategories(
+    p,
+    await db.select(db.categories).get(),
+    await db.watchMultiBudgets().first,
+  );
+  final ids = <int>[];
+  final limits = <Map<String, Object?>>[];
+  for (final n in plan.items) {
+    final int id;
+    if (n.archived case final old?) {
+      id = old.id;
+      await db.unarchiveCategory(id);
+    } else {
+      id = await db.addCategory(
+        name: n.item.name,
+        kind: n.kind,
+        colorValue: n.item.colorValue,
+        iconKey: n.item.iconKey,
+        parentId: n.parent?.id,
+      );
+    }
+    ids.add(id);
+    if (n.kind != CategoryKind.expense) continue;
+    if (plan.budget != null) {
+      limits.add({'categoryId': id, 'limit': n.limit?.paise});
+    } else if (n.limit != null) {
+      await db.upsertBudget(categoryId: id, amount: n.limit!);
+    }
+  }
+  final before = plan.budget;
+  if (before != null && limits.isNotEmpty) {
+    final draft = _BudgetDraft(
+      {'categories': limits},
+      before,
+      await db.watchAllCategories().first,
+    );
+    final b = before.budget;
+    await db.saveMultiBudget(
+      id: b.id,
+      name: b.name,
+      amount: draft.amount,
+      categoryIds: draft.categoryIds,
+      limits: draft.limits,
+      iconKey: b.iconKey,
+      colorValue: b.colorValue,
+      startDate: b.startDate,
+      endDate: b.endDate,
+      renewsMonthly: b.renewsMonthly,
+      alertLevels: b.alertLevelsPct,
+      note: b.note,
+    );
+  }
+  return {'categoryIds': ids};
+});
+
+List<(String, String)> _categoryDetails(
+  Map<String, dynamic> p,
+  Iterable<CategoryRow> all,
+  Iterable<MultiBudget> budgets,
+  String Function(Object? raw) amount,
+) {
+  final _NewCategories d;
+  try {
+    d = _NewCategories(p, all, budgets);
+  } on AiApplyException catch (e) {
+    return [(tr('Category'), e.message)];
+  }
+  return [
+    for (final n in d.items)
+      (
+        n.parent == null ? n.item.name : '${n.parent!.name} › ${n.item.name}',
+        [
+          n.archived == null
+              ? tr('New category')
+              : tr('Yours, back from the archive'),
+          if (n.kind == CategoryKind.income) tr('Income'),
+          if (n.limit != null) amount(n.limit!.paise),
+        ].join(' · '),
+      ),
+    if (d.budget != null || d.items.any((n) => n.limit != null))
+      (tr('Budget'), d.budget?.budget.name ?? tr('Monthly')),
+  ];
+}
+
 Future<Map<String, Object?>> _applyDesign(
   AppDatabase db,
   Map<String, dynamic> p,

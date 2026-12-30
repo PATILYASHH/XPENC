@@ -64,6 +64,7 @@ class AiSuggestion {
     'update_budget': AiModule.budgets,
     // A whole one, with its categories — see `ai_budget_design.dart`.
     'design_budget': AiModule.budgets,
+    'add_categories': AiModule.budgets,
     // The rest are in `ai_more_actions.dart`.
     'add_account': AiModule.accounts,
     'add_loan': AiModule.loans,
@@ -382,6 +383,8 @@ Future<Map<String, Object?>> applySuggestion(
       return {'budgetId': id};
     case 'design_budget':
       return _applyDesign(db, p);
+    case 'add_categories':
+      return _applyCategories(db, p);
     default:
       return _applyMore(db, s);
   }
@@ -555,6 +558,8 @@ List<(String, String)> suggestionDetails(
       ];
     case 'design_budget':
       return _designDetails(p, categories.values, amount, day);
+    case 'add_categories':
+      return _categoryDetails(p, categories.values, budgets, amount);
     default:
       return _moreDetails(
         s,

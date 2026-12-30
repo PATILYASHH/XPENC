@@ -1076,7 +1076,106 @@ void main() {
         'set_category_budget',
         'add_budget',
         'update_budget',
+        'add_categories',
       ]);
+    });
+
+    test('adds categories, with limits in Monthly or in a budget', () async {
+      final sub = s('add_categories', {
+        'categories': [
+          {'name': 'Subscriptions', 'icon': 'emoji:📺', 'limit': 199900},
+          {'name': 'Snacks', 'parentId': food},
+          {'name': 'Bonus test', 'kind': 'income'},
+        ],
+      });
+      Future<List<(String, String)>> details(AiSuggestion x) async =>
+          suggestionDetails(
+            x,
+            accounts: const {},
+            categories: {
+              for (final c in await db.select(db.categories).get()) c.id: c,
+            },
+            budgets: await db.watchMultiBudgets().first,
+          );
+      final shown = await details(sub);
+      expect(shown.first.$1, 'Subscriptions');
+      expect(shown.first.$2, contains('1,999'));
+      expect(shown[1].$1, 'Food test › Snacks');
+      expect(shown.last, ('Budget', 'Monthly'));
+
+      final ids =
+          (await applySuggestion(db, sub))['categoryIds']! as List<int>;
+      final all = {
+        for (final c in await db.select(db.categories).get()) c.id: c,
+      };
+      expect(all[ids[0]]!.iconKey, 'emoji:📺');
+      expect(all[ids[1]]!.parentId, food);
+      expect(all[ids[2]]!.kind, CategoryKind.income);
+      final monthly = (await db.watchBudgets().first).single;
+      expect(
+        (monthly.categoryId, monthly.amount),
+        (ids[0], const Money(199900)),
+      );
+      // Again: they're there now.
+      await expectLater(
+        applySuggestion(db, sub),
+        throwsA(isA<AiApplyException>()),
+      );
+      expect((await details(sub)).single.$2, contains('already'));
+
+      final budgetId = await db.saveMultiBudget(
+        name: '2027',
+        amount: null,
+        categoryIds: {food},
+        limits: {food: const Money(100000)},
+        iconKey: 'other',
+        colorValue: 0xFF000000,
+        alertLevels: const [70],
+        note: 'keep',
+      );
+      final made = await applySuggestion(
+        db,
+        s('add_categories', {
+          'budgetId': budgetId,
+          'categories': [
+            {'name': 'Maintenance', 'limit': 50000},
+          ],
+        }),
+      );
+      final b = (await db.watchMultiBudgets().first).single;
+      expect(b.limits, {
+        food: const Money(100000),
+        (made['categoryIds']! as List<int>).single: const Money(50000),
+      });
+      expect(b.budget.amount, const Money(150000));
+      expect((b.budget.alertLevels, b.budget.note), ('70', 'keep'));
+      expect(await db.watchBudgets().first, hasLength(1));
+
+      final count = all.length + 1;
+      for (final (budget, c) in [
+        (null, {'name': ''}),
+        (null, {'name': 'X', 'parentId': ids[1]}),
+        (null, {'name': 'X', 'parentId': salary}),
+        (null, {'name': 'X', 'kind': 'income', 'limit': 5}),
+        (99, {'name': 'X', 'limit': 5}),
+        // Food is in that budget, so this would count twice.
+        (budgetId, {'name': 'X', 'parentId': food, 'limit': 5}),
+        // It has no total, so each category needs a limit.
+        (budgetId, {'name': 'X'}),
+      ]) {
+        await expectLater(
+          applySuggestion(
+            db,
+            s('add_categories', {
+              'budgetId': ?budget,
+              'categories': [c],
+            }),
+          ),
+          throwsA(anyOf(isA<AiApplyException>(), isArgumentError)),
+          reason: '$budget $c',
+        );
+      }
+      expect(await db.select(db.categories).get(), hasLength(count));
     });
 
     test('a category budget keeps its note and alerts', () async {

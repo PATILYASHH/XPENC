@@ -48,7 +48,7 @@ class ConectrSettingsScreen extends ConsumerWidget {
     AiModule.budgets => (
       Icons.pie_chart_outline_rounded,
       tr('Budgets'),
-      tr("Limits and what's spent"),
+      tr("Limits and what's spent. Write also covers categories."),
     ),
     AiModule.autoRules => (
       Icons.autorenew_rounded,

@@ -331,8 +331,10 @@ Map<String, Object?> aiPermissions(AiAccess access) => {
           !AiSuggestion.alwaysAsk.contains(action))
         action,
   ],
-  // This XPENC takes `design_budget`; older ones can only refuse it.
+  // This XPENC takes `design_budget` and `add_categories`; older ones can
+  // only refuse them.
   'canDesign': true,
+  'canAddCategories': true,
   'taps': access.taps.name,
 };
 

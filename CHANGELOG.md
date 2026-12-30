@@ -20,6 +20,8 @@ Release process: see [docs/RELEASING.md](docs/RELEASING.md).
   and widgets, and the one that alerts you, so the same spending doesn't alert
   twice. If it has dates, Monthly stands in before and after them. Other
   budgets of your own still alert if you gave them alert levels.
+- **AI apps can add categories** through CONECTR, with a limit in Monthly or
+  in one of your own budgets. It goes by what you chose for Budgets.
 - **Ask an AI app to design your budget** through CONECTR. One suggestion sets
   up the categories, subcategories and limits, and saves them as a category
   template. It uses the categories you have, moves them with their history,
