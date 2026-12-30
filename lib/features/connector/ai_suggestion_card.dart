@@ -177,7 +177,15 @@ class _AiSuggestionCardState extends ConsumerState<AiSuggestionCard> {
             for (final (label, value) in suggestionDetails(
               s,
               accounts: ref.watch(accountMapProvider),
-              categories: ref.watch(categoryMapProvider),
+              categories: {
+                ...ref.watch(categoryMapProvider),
+                // A budget can still have one that's archived.
+                if (s.module == AiModule.budgets)
+                  for (final c
+                      in ref.watch(archivedCategoriesProvider).valueOrNull ??
+                          const [])
+                    c.id: c,
+              },
               categoryBudgets: s.module == AiModule.budgets
                   ? ref.watch(budgetsProvider).valueOrNull ?? const []
                   : const [],

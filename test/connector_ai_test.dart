@@ -836,6 +836,74 @@ void main() {
       expect(own['categories'], hasLength(2));
     });
 
+    test('a subcategory beside its main category shows as what is saved', () async {
+      final groceries = await db.addCategory(
+        name: 'Groceries test',
+        kind: CategoryKind.expense,
+        colorValue: 0xFF000000,
+        iconKey: 'other',
+        parentId: food,
+      );
+      Future<Map<String, String>> shown(AiSuggestion x) async => {
+        for (final (l, v) in suggestionDetails(
+          x,
+          accounts: const {},
+          categories: {
+            for (final c in await db.watchAllCategories().first) c.id: c,
+          },
+          budgets: await db.watchMultiBudgets().first,
+        ))
+          l: v,
+      };
+      Future<MultiBudget> saved(Object? id) async => (await db
+              .watchMultiBudgets()
+              .first)
+          .singleWhere((b) => b.budget.id == id);
+      Map<String, Object?> limit(int id, int amount) => {
+        'categoryId': id,
+        'limit': amount,
+      };
+
+      final both = s('add_budget', {
+        'name': 'Both',
+        'categories': [limit(food, 800000), limit(groceries, 300000)],
+      });
+      var details = await shown(both);
+      expect(details['Groceries test'], 'Counted in Food test');
+      expect(details['Total limit'], contains('8,000'));
+      final id = (await applySuggestion(db, both))['budgetId'];
+      expect((await saved(id)).budget.amount.paise, 800000);
+      expect((await saved(id)).categoryIds, {food});
+
+      // Added to a budget that has the main one: nothing changes.
+      final add = s('update_budget', {
+        'id': id,
+        'categories': [limit(groceries, 150000)],
+      });
+      details = await shown(add);
+      expect(details['Groceries test'], 'Counted in Food test');
+      expect(details['Total limit'], isNot(contains('→')));
+      await applySuggestion(db, add);
+      expect((await saved(id)).budget.amount.paise, 800000);
+
+      // The other way round, the main one takes its place.
+      final sub = s('add_budget', {
+        'name': 'Sub',
+        'categories': [limit(groceries, 300000)],
+      });
+      final subId = (await applySuggestion(db, sub))['budgetId'];
+      final main = s('update_budget', {
+        'id': subId,
+        'categories': [limit(food, 900000)],
+      });
+      details = await shown(main);
+      expect(details['Groceries test'], 'Counted in Food test');
+      expect(details['Total limit'], endsWith('9,000.00'));
+      await applySuggestion(db, main);
+      expect((await saved(subId)).budget.amount.paise, 900000);
+      expect((await saved(subId)).categoryIds, {food});
+    });
+
     test('a category budget keeps its note and alerts', () async {
       await db.upsertBudget(
         categoryId: food,

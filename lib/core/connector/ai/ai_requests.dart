@@ -172,9 +172,13 @@ List<int>? _levels(Object? v) {
 /// `name`, `amount` (the total; without it, the limits' sum), `categories`
 /// (`{categoryId, limit?}`: added, or given that limit), `removeCategoryIds`,
 /// `startDate` and `endDate` or `everyMonth`, `renewsMonthly`,
-/// `alertLevels`, `note`.
+/// `alertLevels`, `note`. [all] are the user's categories.
 class _BudgetDraft {
-  _BudgetDraft(Map<String, dynamic> p, this.before) {
+  _BudgetDraft(
+    Map<String, dynamic> p,
+    this.before,
+    Iterable<CategoryRow> all,
+  ) {
     final old = before?.budget;
     name = _optText(p['name'], 60) ?? old?.name ?? '';
     limits = {...?before?.limits};
@@ -195,6 +199,9 @@ class _BudgetDraft {
       categoryIds.add(id);
       if (c['limit'] != null) limits[id] = _money(c['limit'], 'limit');
     }
+    counted = countedInMain(categoryIds, all);
+    categoryIds.removeAll(counted.keys);
+    counted.keys.forEach(limits.remove);
     // A total that was only the sum goes on being the sum.
     amount = p['amount'] != null
         ? _money(p['amount'], 'amount')
@@ -222,6 +229,10 @@ class _BudgetDraft {
   late final String name;
   late final Set<int> categoryIds;
   late final Map<int, Money> limits;
+
+  /// Left out, as [MultiBudgetsDb.saveMultiBudget] does: each counts in the
+  /// main category it's given with.
+  late final Map<int, int> counted;
   late final Money? amount;
   late final DateTime? startDate, endDate;
   late final bool renewsMonthly;
@@ -334,7 +345,11 @@ Future<Map<String, Object?>> applySuggestion(
           throw AiApplyException('That budget isn\'t in XPENC any more');
         }
       }
-      final draft = _BudgetDraft(p, before);
+      final draft = _BudgetDraft(
+        p,
+        before,
+        await db.watchAllCategories().first,
+      );
       await _checkBudgetCategories(
         db,
         draft.categoryIds.difference(before?.categoryIds ?? const {}),
@@ -472,7 +487,7 @@ List<(String, String)> suggestionDetails(
       }
       final _BudgetDraft d;
       try {
-        d = _BudgetDraft(p, before);
+        d = _BudgetDraft(p, before, categories.values);
       } on AiApplyException catch (e) {
         return [(tr('Budget'), e.message)];
       }
@@ -501,8 +516,11 @@ List<(String, String)> suggestionDetails(
                 limit(d.limits[id]),
               ),
             ),
+        for (final MapEntry(key: id, value: main) in d.counted.entries)
+          (name(id), tr('Counted in {0}', [name(main)])),
         for (final id in before?.categoryIds ?? const <int>{})
-          if (!d.categoryIds.contains(id)) (name(id), tr('Removed')),
+          if (!d.categoryIds.contains(id) && !d.counted.containsKey(id))
+            (name(id), tr('Removed')),
         (
           tr('Total limit'),
           _change(

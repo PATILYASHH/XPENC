@@ -36,6 +36,14 @@ Set<int> multiBudgetCoverage(Set<int> picked, Iterable<CategoryRow> all) => {
     if (picked.contains(c.parentId)) c.id,
 };
 
+/// The ones in [picked] whose main category is picked too, each with that
+/// main category: they count through it, so a budget doesn't keep them.
+Map<int, int> countedInMain(Set<int> picked, Iterable<CategoryRow> all) => {
+  for (final c in all)
+    if (picked.contains(c.id) && picked.contains(c.parentId))
+      c.id: c.parentId!,
+};
+
 extension MultiBudgetPeriod on MultiBudgetRow {
   /// Runs once over its own dates, rather than every budget month.
   bool get hasDates => startDate != null && endDate != null;
@@ -150,10 +158,10 @@ extension MultiBudgetsDb on AppDatabase {
     if (picked.any((c) => c.kind != CategoryKind.expense)) {
       throw ArgumentError(tr('Budgets only count money-out categories'));
     }
-    // A subcategory is already counted through its main category.
+    final counted = countedInMain(categoryIds, picked);
     final stored = [
       for (final c in picked)
-        if (!categoryIds.contains(c.parentId)) c.id,
+        if (!counted.containsKey(c.id)) c.id,
     ];
     final kept = {
       for (final id in stored) id: ?limits[id],
