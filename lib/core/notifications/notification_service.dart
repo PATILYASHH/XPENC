@@ -226,7 +226,7 @@ class NotificationService {
     final (:start, :end) = budgetPeriodFor(anchor, settings.budgetStartDay);
     final periodKey = AppDatabase.periodKeyOf(anchor);
 
-    await _checkMultiBudgets((start: start, end: end), periodKey);
+    await _checkMultiBudgets(anchor, settings.budgetStartDay, periodKey);
 
     final budgets = await _db.watchBudgets().first;
     if (budgets.isEmpty) return;
@@ -333,16 +333,17 @@ class NotificationService {
   /// level once a period, and once for going over. One with its own dates
   /// has a single period, and stays quiet after its last day.
   Future<void> _checkMultiBudgets(
-    ({DateTime start, DateTime end}) month,
+    DateTime month,
+    int startDay,
     String monthKey,
   ) async {
     final budgets = await _db.watchMultiBudgets().first;
     if (budgets.isEmpty) return;
     final all = await _db.select(_db.categories).get();
     final now = DateTime.now();
-    for (final (:budget, :categoryIds) in budgets) {
+    for (final (:budget, :categoryIds, limits: _) in budgets) {
       if (budget.amount.isZero) continue;
-      final window = budget.hasDates ? budget.dateWindow : month;
+      final window = budget.windowFor(month, startDay);
       if (now.isAfter(window.end)) continue;
       final periodKey = budget.hasDates
           ? '${DateFormat('yyyyMMdd', 'en').format(window.start)}-'

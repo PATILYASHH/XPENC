@@ -614,7 +614,8 @@ class Budgets extends Table {
 /// of these as well.
 ///
 /// With no dates it renews every budget month, like [Budgets]. With both
-/// [startDate] and [endDate] it runs once, over those days.
+/// [startDate] and [endDate] it runs once, over those days — or, with
+/// [renewsMonthly], afresh each budget month between them ("2027").
 @DataClassName('MultiBudgetRow')
 class MultiBudgets extends Table {
   IntColumn get id => integer().autoIncrement()();
@@ -627,6 +628,10 @@ class MultiBudgets extends Table {
   /// that renews every budget month.
   DateTimeColumn get startDate => dateTime().nullable()();
   DateTimeColumn get endDate => dateTime().nullable()();
+
+  /// Whether one with dates starts afresh every budget month between them.
+  BoolColumn get renewsMonthly =>
+      boolean().withDefault(const Constant(false))();
 
   /// Same shape as [Budgets.alertLevels]; empty means only going over.
   TextColumn get alertLevels => text().withDefault(const Constant('80'))();
@@ -644,6 +649,10 @@ class MultiBudgets extends Table {
 class MultiBudgetCategories extends Table {
   IntColumn get budgetId => integer().references(MultiBudgets, #id)();
   IntColumn get categoryId => integer().references(Categories, #id)();
+
+  /// This category's own limit inside the budget, apart from the one in
+  /// [Budgets]; null when it only counts towards the total.
+  IntColumn get amount => integer().map(const MoneyConverter()).nullable()();
 
   @override
   Set<Column> get primaryKey => {budgetId, categoryId};

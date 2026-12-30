@@ -4,12 +4,20 @@ import 'package:flutter/foundation.dart';
 import 'package:intl/intl.dart';
 
 import '../../../data/database.dart';
+import '../../../data/investments_db.dart';
+import '../../../data/modes_db.dart';
+import '../../../data/multi_budgets_db.dart';
 import '../../../data/tables.dart';
 import '../../currency.dart';
 import '../../l10n/l10n.dart';
 import '../../money.dart';
 import 'ai_memory.dart';
 import 'ai_snapshot.dart';
+
+part 'ai_more_actions.dart';
+
+/// The blue a budget made by an AI app starts with, as in the editor.
+const _budgetColour = 0xFF2563EB;
 
 /// A change an AI app suggested through CONECTR, waiting for the user.
 /// Nothing happens until they accept it here.
@@ -20,12 +28,13 @@ class AiSuggestion {
     required this.payload,
     required this.summary,
     this.createdAt,
+    this.fromAi,
   });
 
   final String id;
 
-  /// `add_transaction` or `add_reminder`; anything else is offered as
-  /// "can't do this here" and only rejected.
+  /// One of [applyActions]; anything else is offered as "can't do this
+  /// here" and only rejected.
   final String action;
   final Map<String, dynamic> payload;
 
@@ -33,9 +42,45 @@ class AiSuggestion {
   final String summary;
   final DateTime? createdAt;
 
-  bool get supported => applyActions.contains(action);
+  /// True from an AI app, false from an NFC tag tapped in ORBTR, null from
+  /// a Connector too old to say. Connector's word, never the AI app's.
+  final bool? fromAi;
 
-  static const applyActions = {'add_transaction', 'add_reminder'};
+  bool get supported => module != null;
+
+  /// The part of XPENC it changes, or null for what this XPENC can't do.
+  AiModule? get module => applyActions[action];
+
+  static const applyActions = {
+    'add_transaction': AiModule.transactions,
+    'add_reminder': AiModule.dues,
+    // The single-category budget: `categoryId`, `amount`.
+    'set_category_budget': AiModule.budgets,
+    // One of its own, such as "2027" — see [_BudgetDraft].
+    'add_budget': AiModule.budgets,
+    'update_budget': AiModule.budgets,
+    // The rest are in `ai_more_actions.dart`.
+    'add_account': AiModule.accounts,
+    'add_loan': AiModule.loans,
+    'add_goal': AiModule.goals,
+    'add_person_entry': AiModule.people,
+    'add_auto_rule': AiModule.autoRules,
+    'add_trip': AiModule.trips,
+    'add_holding': AiModule.investments,
+    'update_holding_price': AiModule.investments,
+    'rename_payee': AiModule.payees,
+  };
+
+  /// What the user's choices say happens to this one.
+  AiWrite permission(AiAccess access) {
+    if (fromAi == false) return access.taps;
+    if (!access.suggest) return AiWrite.off;
+    final m = module;
+    if (m == null) return AiWrite.ask;
+    final write = access.writeFor(m);
+    // Only what's surely from an AI app goes in as one.
+    return write == AiWrite.auto && fromAi != true ? AiWrite.ask : write;
+  }
 }
 
 /// Pure: the suggestions in Connector's `requests.json`. Empty when it's
@@ -59,6 +104,11 @@ List<AiSuggestion> parseSuggestions(String? json) {
             payload: (r['payload'] as Map).cast<String, dynamic>(),
             summary: r['summary'] as String,
             createdAt: DateTime.tryParse(r['createdAt']?.toString() ?? ''),
+            fromAi: r['fromAi'] is bool
+                ? r['fromAi'] as bool
+                : r['clientName'] is String
+                ? true
+                : null,
           ),
     ];
   } on FormatException {
@@ -96,6 +146,89 @@ String? _optText(Object? v, int max) {
   final s = v?.toString().trim();
   if (s == null || s.isEmpty) return null;
   return s.length > max ? s.substring(0, max) : s;
+}
+
+Money _money(Object? v, String field) {
+  final minor = _int(v, field);
+  if (minor <= 0) throw AiApplyException('$field must be above zero');
+  return Money(minor);
+}
+
+List<int>? _levels(Object? v) {
+  if (v == null) return null;
+  if (v is! List) throw AiApplyException('alertLevels must be a list');
+  final out = [for (final l in v) _int(l, 'alertLevels')];
+  if (out.any((l) => l < 1 || l > 100)) {
+    throw AiApplyException('alertLevels must be from 1 to 100');
+  }
+  return out..sort();
+}
+
+/// What a budget would be once `add_budget` or `update_budget` is accepted:
+/// the payload laid over the budget as it is now, so whatever the AI app
+/// doesn't name stays. [applySuggestion] saves this, and [suggestionDetails]
+/// shows this.
+///
+/// `name`, `amount` (the total; without it, the limits' sum), `categories`
+/// (`{categoryId, limit?}`: added, or given that limit), `removeCategoryIds`,
+/// `startDate` and `endDate` or `everyMonth`, `renewsMonthly`,
+/// `alertLevels`, `note`.
+class _BudgetDraft {
+  _BudgetDraft(Map<String, dynamic> p, this.before) {
+    final old = before?.budget;
+    name = _optText(p['name'], 60) ?? old?.name ?? '';
+    limits = {...?before?.limits};
+    categoryIds = {...?before?.categoryIds};
+    final remove = p['removeCategoryIds'] ?? const <Object?>[];
+    final change = p['categories'] ?? const <Object?>[];
+    if (remove is! List || change is! List) {
+      throw AiApplyException('categories must be a list');
+    }
+    for (final v in remove) {
+      final id = _int(v, 'removeCategoryIds');
+      categoryIds.remove(id);
+      limits.remove(id);
+    }
+    for (final c in change) {
+      if (c is! Map) throw AiApplyException('categories must be objects');
+      final id = _int(c['categoryId'], 'categoryId');
+      categoryIds.add(id);
+      if (c['limit'] != null) limits[id] = _money(c['limit'], 'limit');
+    }
+    // A total that was only the sum goes on being the sum.
+    amount = p['amount'] != null
+        ? _money(p['amount'], 'amount')
+        : before == null || before!.totalIsSum
+        ? null
+        : old!.amount;
+    if (p['everyMonth'] == true) {
+      startDate = endDate = null;
+    } else if (p['startDate'] != null || p['endDate'] != null) {
+      startDate = _day(p['startDate'], 'startDate');
+      endDate = _day(p['endDate'], 'endDate');
+    } else {
+      startDate = old?.startDate;
+      endDate = old?.endDate;
+    }
+    final renews = p['renewsMonthly'];
+    renewsMonthly =
+        startDate != null &&
+        (renews is bool ? renews : old?.renewsMonthly ?? false);
+    levels = _levels(p['alertLevels']) ?? old?.alertLevelsPct ?? const [];
+    note = p.containsKey('note') ? _optText(p['note'], 200) : old?.note;
+  }
+
+  final MultiBudget? before;
+  late final String name;
+  late final Set<int> categoryIds;
+  late final Map<int, Money> limits;
+  late final Money? amount;
+  late final DateTime? startDate, endDate;
+  late final bool renewsMonthly;
+  late final List<int> levels;
+  late final String? note;
+
+  Money get total => amount ?? sumOfLimits(limits.values);
 }
 
 /// Applies an accepted suggestion with XPENC's own checks, and says what it
@@ -174,8 +307,66 @@ Future<Map<String, Object?>> applySuggestion(
             ),
       );
       return {'reminderId': id};
+    case 'set_category_budget':
+      final categoryId = _int(p['categoryId'], 'categoryId');
+      await _checkBudgetCategories(db, {categoryId});
+      final old = (await db.watchBudgets().first)
+          .where((b) => b.categoryId == categoryId)
+          .firstOrNull;
+      final levels = _levels(p['alertLevels']);
+      await db.upsertBudget(
+        categoryId: categoryId,
+        amount: _money(p['amount'], 'amount'),
+        period: old?.period ?? BudgetPeriod.monthly,
+        alertThresholdPct: old?.alertThresholdPct ?? 80,
+        alertLevels: levels,
+        note: p.containsKey('note') ? _optText(p['note'], 200) : old?.note,
+      );
+      return {'categoryId': categoryId};
+    case 'add_budget' || 'update_budget':
+      MultiBudget? before;
+      if (s.action == 'update_budget') {
+        final id = _int(p['id'], 'id');
+        before = (await db.watchMultiBudgets().first)
+            .where((b) => b.budget.id == id)
+            .firstOrNull;
+        if (before == null) {
+          throw AiApplyException('That budget isn\'t in XPENC any more');
+        }
+      }
+      final draft = _BudgetDraft(p, before);
+      await _checkBudgetCategories(
+        db,
+        draft.categoryIds.difference(before?.categoryIds ?? const {}),
+      );
+      final id = await db.saveMultiBudget(
+        id: before?.budget.id,
+        name: draft.name,
+        amount: draft.amount,
+        categoryIds: draft.categoryIds,
+        limits: draft.limits,
+        iconKey: before?.budget.iconKey ?? 'other',
+        colorValue: before?.budget.colorValue ?? _budgetColour,
+        startDate: draft.startDate,
+        endDate: draft.endDate,
+        renewsMonthly: draft.renewsMonthly,
+        alertLevels: draft.levels,
+        note: draft.note,
+      );
+      return {'budgetId': id};
     default:
-      throw AiApplyException('XPENC can\'t do "${s.action}" yet');
+      return _applyMore(db, s);
+  }
+}
+
+/// Only a money-out category the user still has can get a budget.
+Future<void> _checkBudgetCategories(AppDatabase db, Set<int> ids) async {
+  final open = {
+    for (final c in await db.watchAllCategories().first)
+      if (!c.isArchived && c.kind == CategoryKind.expense) c.id,
+  };
+  if (!open.containsAll(ids)) {
+    throw AiApplyException('A budget needs money-out categories in XPENC');
   }
 }
 
@@ -186,6 +377,10 @@ List<(String, String)> suggestionDetails(
   AiSuggestion s, {
   required Map<int, AccountRow> accounts,
   required Map<int, CategoryRow> categories,
+  List<BudgetRow> categoryBudgets = const [],
+  List<MultiBudget> budgets = const [],
+  Map<int, PersonRow> people = const {},
+  List<HoldingRow> holdings = const [],
 }) {
   final p = s.payload;
   String account(Object? id) => accounts[id]?.name ?? tr('Not in XPENC');
@@ -247,22 +442,139 @@ List<(String, String)> suggestionDetails(
         if (p['amount'] != null) (tr('Amount'), amount(p['amount'])),
         (tr('Due date'), day(p['dueDate'])),
       ];
+    case 'set_category_budget':
+      final old = categoryBudgets
+          .where((b) => b.categoryId == p['categoryId'])
+          .firstOrNull;
+      return [
+        (
+          tr('Category'),
+          categories[p['categoryId']]?.name ?? tr('Not in XPENC'),
+        ),
+        (
+          tr('Budget'),
+          _change(
+            old == null ? null : amount(old.amount.paise),
+            amount(p['amount']),
+          ),
+        ),
+        if (p['alertLevels'] is List)
+          (tr('Alert me at'), _percents(p['alertLevels'] as List)),
+        if (p.containsKey('note'))
+          (tr('Note'), _optText(p['note'], 200) ?? tr('None')),
+      ];
+    case 'add_budget' || 'update_budget':
+      final before = s.action == 'add_budget'
+          ? null
+          : budgets.where((b) => b.budget.id == p['id']).firstOrNull;
+      if (s.action == 'update_budget' && before == null) {
+        return [(tr('Budget'), tr('Not in XPENC'))];
+      }
+      final _BudgetDraft d;
+      try {
+        d = _BudgetDraft(p, before);
+      } on AiApplyException catch (e) {
+        return [(tr('Budget'), e.message)];
+      }
+      String name(int id) => categories[id]?.name ?? tr('Not in XPENC');
+      String limit(Money? m) => m == null ? tr('None') : amount(m.paise);
+      String period(DateTime? from, DateTime? to, bool renews) {
+        if (from == null || to == null) return tr('Every month');
+        final dates = '${day(from)} – ${day(to)}';
+        return renews ? '${tr('Every month')}, $dates' : dates;
+      }
+
+      final old = before?.budget;
+      return [
+        (tr('Budget'), _change(old?.name, d.name)),
+        // Only what changes, for one that's there already.
+        for (final id in d.categoryIds)
+          if (before == null ||
+              !before.categoryIds.contains(id) ||
+              before.limits[id] != d.limits[id])
+            (
+              name(id),
+              _change(
+                before != null && before.categoryIds.contains(id)
+                    ? limit(before.limits[id])
+                    : null,
+                limit(d.limits[id]),
+              ),
+            ),
+        for (final id in before?.categoryIds ?? const <int>{})
+          if (!d.categoryIds.contains(id)) (name(id), tr('Removed')),
+        (
+          tr('Total limit'),
+          _change(
+            old == null ? null : amount(old.amount.paise),
+            amount(d.total.paise),
+          ),
+        ),
+        (
+          tr('Time period'),
+          _change(
+            old == null
+                ? null
+                : period(old.startDate, old.endDate, old.renewsMonthly),
+            period(d.startDate, d.endDate, d.renewsMonthly),
+          ),
+        ),
+        if (p['alertLevels'] != null) (tr('Alert me at'), _percents(d.levels)),
+        if (p.containsKey('note')) (tr('Note'), d.note ?? tr('None')),
+      ];
     default:
-      return const [];
+      return _moreDetails(
+        s,
+        accounts: accounts,
+        categories: categories,
+        people: people,
+        holdings: holdings,
+        amount: amount,
+        day: day,
+      );
   }
 }
 
+/// "₹500 → ₹800", or just the new one when nothing was there or it's the same.
+String _change(String? before, String after) =>
+    before == null || before == after ? after : '$before → $after';
+
+String _percents(List<Object?> levels) =>
+    levels.isEmpty ? tr('None') : levels.map((l) => '$l%').join(', ');
+
 /// [json]'s suggestions still waiting for an answer from this phone. None
-/// while AI apps may not suggest entries; they're back once they may.
+/// about what AI apps may not write; they're back once they may.
 Future<List<AiSuggestion>> waitingSuggestions(String? json) async {
   final all = parseSuggestions(json);
   if (all.isEmpty) return all;
-  if (!(await AiMemory.access()).suggest) return const [];
+  final access = await AiMemory.access();
   final answered = await AiMemory.answered();
   return [
     for (final s in all)
-      if (!answered.contains(s.id)) s,
+      if (!answered.contains(s.id) && s.permission(access) != AiWrite.off) s,
   ];
+}
+
+/// Puts in what the user allowed beforehand out of [waiting], one at a time,
+/// and says how many went in and how many XPENC refused. The choices are read
+/// again before each, so turning Auto off stops the rest; past
+/// [aiAutoDailyLimit] in a day they wait to be asked about.
+Future<({int added, int failed})> autoAcceptSuggestions(
+  AppDatabase db,
+  List<AiSuggestion> waiting,
+) async {
+  var added = 0, failed = 0;
+  for (final s in waiting) {
+    if (s.permission(await AiMemory.access()) != AiWrite.auto) continue;
+    if (await AiMemory.autoCount(DateTime.now()) >= aiAutoDailyLimit) break;
+    // Being accepted by hand this moment, or by another round.
+    if (_answering.contains(s.id)) continue;
+    if ((await AiMemory.answered()).contains(s.id)) continue;
+    final error = await acceptSuggestion(db, s, auto: true);
+    error == null ? added++ : failed++;
+  }
+  if (added > 0) await publishAiSnapshot(db);
+  return (added: added, failed: failed);
 }
 
 /// Accepts [s]: applies it, then tells Connector (and through it the AI
@@ -272,42 +584,48 @@ Future<List<AiSuggestion>> waitingSuggestions(String? json) async {
 /// Once per suggestion, whatever Connector still lists: the answer is
 /// written down before the ledger is touched, so not even closing the app
 /// halfway can lead to a second entry.
-Future<String?> acceptSuggestion(AppDatabase db, AiSuggestion s) async {
+///
+/// [auto] when the user allowed it beforehand: it's kept in the log.
+Future<String?> acceptSuggestion(
+  AppDatabase db,
+  AiSuggestion s, {
+  bool auto = false,
+}) async {
+  AiAnswer say(String status, Map<String, Object?> result) => AiAnswer(
+    s.id,
+    status,
+    result: result,
+    auto: auto,
+    summary: auto ? s.summary : null,
+    at: auto ? DateTime.now() : null,
+  );
   if (!_answering.add(s.id)) return tr('Already answered');
   try {
     if ((await AiMemory.answered()).contains(s.id)) {
       return tr('Already answered');
     }
     await AiMemory.remember(
-      AiAnswer(
-        s.id,
-        'failed',
-        result: const {'error': 'XPENC closed before it finished'},
-      ),
+      say('failed', const {'error': 'XPENC closed before it finished'}),
     );
     AiAnswer answer;
     String? error;
     try {
-      answer = AiAnswer(s.id, 'applied', result: await applySuggestion(db, s));
+      answer = say('applied', await applySuggestion(db, s));
     } on AiApplyException catch (e) {
       error = e.message;
-      answer = AiAnswer(s.id, 'failed', result: {'error': error});
+      answer = say('failed', {'error': error});
     } on ArgumentError catch (e) {
       // XPENC's own validation (a category of the wrong kind, say).
       error = e.message?.toString() ?? 'XPENC refused it';
-      answer = AiAnswer(s.id, 'failed', result: {'error': error});
+      answer = say('failed', {'error': error});
     } catch (e) {
       debugPrint('applying an AI suggestion failed: $e');
       error = tr('Something went wrong');
-      answer = AiAnswer(
-        s.id,
-        'failed',
-        result: const {'error': 'XPENC could not save it'},
-      );
+      answer = say('failed', const {'error': 'XPENC could not save it'});
     }
     await AiMemory.remember(answer);
     await deliverAnswers();
-    if (error == null) await publishAiSnapshot(db);
+    if (error == null && !auto) await publishAiSnapshot(db);
     return error;
   } catch (e) {
     debugPrint('remembering an AI answer failed: $e');

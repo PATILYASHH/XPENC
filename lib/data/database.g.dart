@@ -8355,6 +8355,21 @@ class $MultiBudgetsTable extends MultiBudgets
     type: DriftSqlType.dateTime,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _renewsMonthlyMeta = const VerificationMeta(
+    'renewsMonthly',
+  );
+  @override
+  late final GeneratedColumn<bool> renewsMonthly = GeneratedColumn<bool>(
+    'renews_monthly',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("renews_monthly" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
   static const VerificationMeta _alertLevelsMeta = const VerificationMeta(
     'alertLevels',
   );
@@ -8409,6 +8424,7 @@ class $MultiBudgetsTable extends MultiBudgets
     colorValue,
     startDate,
     endDate,
+    renewsMonthly,
     alertLevels,
     note,
     alertsSent,
@@ -8463,6 +8479,15 @@ class $MultiBudgetsTable extends MultiBudgets
       context.handle(
         _endDateMeta,
         endDate.isAcceptableOrUnknown(data['end_date']!, _endDateMeta),
+      );
+    }
+    if (data.containsKey('renews_monthly')) {
+      context.handle(
+        _renewsMonthlyMeta,
+        renewsMonthly.isAcceptableOrUnknown(
+          data['renews_monthly']!,
+          _renewsMonthlyMeta,
+        ),
       );
     }
     if (data.containsKey('alert_levels')) {
@@ -8531,6 +8556,10 @@ class $MultiBudgetsTable extends MultiBudgets
         DriftSqlType.dateTime,
         data['${effectivePrefix}end_date'],
       ),
+      renewsMonthly: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}renews_monthly'],
+      )!,
       alertLevels: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}alert_levels'],
@@ -8570,6 +8599,9 @@ class MultiBudgetRow extends DataClass implements Insertable<MultiBudgetRow> {
   final DateTime? startDate;
   final DateTime? endDate;
 
+  /// Whether one with dates starts afresh every budget month between them.
+  final bool renewsMonthly;
+
   /// Same shape as [Budgets.alertLevels]; empty means only going over.
   final String alertLevels;
   final String? note;
@@ -8586,6 +8618,7 @@ class MultiBudgetRow extends DataClass implements Insertable<MultiBudgetRow> {
     required this.colorValue,
     this.startDate,
     this.endDate,
+    required this.renewsMonthly,
     required this.alertLevels,
     this.note,
     required this.alertsSent,
@@ -8609,6 +8642,7 @@ class MultiBudgetRow extends DataClass implements Insertable<MultiBudgetRow> {
     if (!nullToAbsent || endDate != null) {
       map['end_date'] = Variable<DateTime>(endDate);
     }
+    map['renews_monthly'] = Variable<bool>(renewsMonthly);
     map['alert_levels'] = Variable<String>(alertLevels);
     if (!nullToAbsent || note != null) {
       map['note'] = Variable<String>(note);
@@ -8631,6 +8665,7 @@ class MultiBudgetRow extends DataClass implements Insertable<MultiBudgetRow> {
       endDate: endDate == null && nullToAbsent
           ? const Value.absent()
           : Value(endDate),
+      renewsMonthly: Value(renewsMonthly),
       alertLevels: Value(alertLevels),
       note: note == null && nullToAbsent ? const Value.absent() : Value(note),
       alertsSent: Value(alertsSent),
@@ -8651,6 +8686,7 @@ class MultiBudgetRow extends DataClass implements Insertable<MultiBudgetRow> {
       colorValue: serializer.fromJson<int>(json['colorValue']),
       startDate: serializer.fromJson<DateTime?>(json['startDate']),
       endDate: serializer.fromJson<DateTime?>(json['endDate']),
+      renewsMonthly: serializer.fromJson<bool>(json['renewsMonthly']),
       alertLevels: serializer.fromJson<String>(json['alertLevels']),
       note: serializer.fromJson<String?>(json['note']),
       alertsSent: serializer.fromJson<String>(json['alertsSent']),
@@ -8668,6 +8704,7 @@ class MultiBudgetRow extends DataClass implements Insertable<MultiBudgetRow> {
       'colorValue': serializer.toJson<int>(colorValue),
       'startDate': serializer.toJson<DateTime?>(startDate),
       'endDate': serializer.toJson<DateTime?>(endDate),
+      'renewsMonthly': serializer.toJson<bool>(renewsMonthly),
       'alertLevels': serializer.toJson<String>(alertLevels),
       'note': serializer.toJson<String?>(note),
       'alertsSent': serializer.toJson<String>(alertsSent),
@@ -8683,6 +8720,7 @@ class MultiBudgetRow extends DataClass implements Insertable<MultiBudgetRow> {
     int? colorValue,
     Value<DateTime?> startDate = const Value.absent(),
     Value<DateTime?> endDate = const Value.absent(),
+    bool? renewsMonthly,
     String? alertLevels,
     Value<String?> note = const Value.absent(),
     String? alertsSent,
@@ -8695,6 +8733,7 @@ class MultiBudgetRow extends DataClass implements Insertable<MultiBudgetRow> {
     colorValue: colorValue ?? this.colorValue,
     startDate: startDate.present ? startDate.value : this.startDate,
     endDate: endDate.present ? endDate.value : this.endDate,
+    renewsMonthly: renewsMonthly ?? this.renewsMonthly,
     alertLevels: alertLevels ?? this.alertLevels,
     note: note.present ? note.value : this.note,
     alertsSent: alertsSent ?? this.alertsSent,
@@ -8711,6 +8750,9 @@ class MultiBudgetRow extends DataClass implements Insertable<MultiBudgetRow> {
           : this.colorValue,
       startDate: data.startDate.present ? data.startDate.value : this.startDate,
       endDate: data.endDate.present ? data.endDate.value : this.endDate,
+      renewsMonthly: data.renewsMonthly.present
+          ? data.renewsMonthly.value
+          : this.renewsMonthly,
       alertLevels: data.alertLevels.present
           ? data.alertLevels.value
           : this.alertLevels,
@@ -8732,6 +8774,7 @@ class MultiBudgetRow extends DataClass implements Insertable<MultiBudgetRow> {
           ..write('colorValue: $colorValue, ')
           ..write('startDate: $startDate, ')
           ..write('endDate: $endDate, ')
+          ..write('renewsMonthly: $renewsMonthly, ')
           ..write('alertLevels: $alertLevels, ')
           ..write('note: $note, ')
           ..write('alertsSent: $alertsSent, ')
@@ -8749,6 +8792,7 @@ class MultiBudgetRow extends DataClass implements Insertable<MultiBudgetRow> {
     colorValue,
     startDate,
     endDate,
+    renewsMonthly,
     alertLevels,
     note,
     alertsSent,
@@ -8765,6 +8809,7 @@ class MultiBudgetRow extends DataClass implements Insertable<MultiBudgetRow> {
           other.colorValue == this.colorValue &&
           other.startDate == this.startDate &&
           other.endDate == this.endDate &&
+          other.renewsMonthly == this.renewsMonthly &&
           other.alertLevels == this.alertLevels &&
           other.note == this.note &&
           other.alertsSent == this.alertsSent &&
@@ -8779,6 +8824,7 @@ class MultiBudgetsCompanion extends UpdateCompanion<MultiBudgetRow> {
   final Value<int> colorValue;
   final Value<DateTime?> startDate;
   final Value<DateTime?> endDate;
+  final Value<bool> renewsMonthly;
   final Value<String> alertLevels;
   final Value<String?> note;
   final Value<String> alertsSent;
@@ -8791,6 +8837,7 @@ class MultiBudgetsCompanion extends UpdateCompanion<MultiBudgetRow> {
     this.colorValue = const Value.absent(),
     this.startDate = const Value.absent(),
     this.endDate = const Value.absent(),
+    this.renewsMonthly = const Value.absent(),
     this.alertLevels = const Value.absent(),
     this.note = const Value.absent(),
     this.alertsSent = const Value.absent(),
@@ -8804,6 +8851,7 @@ class MultiBudgetsCompanion extends UpdateCompanion<MultiBudgetRow> {
     required int colorValue,
     this.startDate = const Value.absent(),
     this.endDate = const Value.absent(),
+    this.renewsMonthly = const Value.absent(),
     this.alertLevels = const Value.absent(),
     this.note = const Value.absent(),
     this.alertsSent = const Value.absent(),
@@ -8820,6 +8868,7 @@ class MultiBudgetsCompanion extends UpdateCompanion<MultiBudgetRow> {
     Expression<int>? colorValue,
     Expression<DateTime>? startDate,
     Expression<DateTime>? endDate,
+    Expression<bool>? renewsMonthly,
     Expression<String>? alertLevels,
     Expression<String>? note,
     Expression<String>? alertsSent,
@@ -8833,6 +8882,7 @@ class MultiBudgetsCompanion extends UpdateCompanion<MultiBudgetRow> {
       if (colorValue != null) 'color_value': colorValue,
       if (startDate != null) 'start_date': startDate,
       if (endDate != null) 'end_date': endDate,
+      if (renewsMonthly != null) 'renews_monthly': renewsMonthly,
       if (alertLevels != null) 'alert_levels': alertLevels,
       if (note != null) 'note': note,
       if (alertsSent != null) 'alerts_sent': alertsSent,
@@ -8848,6 +8898,7 @@ class MultiBudgetsCompanion extends UpdateCompanion<MultiBudgetRow> {
     Value<int>? colorValue,
     Value<DateTime?>? startDate,
     Value<DateTime?>? endDate,
+    Value<bool>? renewsMonthly,
     Value<String>? alertLevels,
     Value<String?>? note,
     Value<String>? alertsSent,
@@ -8861,6 +8912,7 @@ class MultiBudgetsCompanion extends UpdateCompanion<MultiBudgetRow> {
       colorValue: colorValue ?? this.colorValue,
       startDate: startDate ?? this.startDate,
       endDate: endDate ?? this.endDate,
+      renewsMonthly: renewsMonthly ?? this.renewsMonthly,
       alertLevels: alertLevels ?? this.alertLevels,
       note: note ?? this.note,
       alertsSent: alertsSent ?? this.alertsSent,
@@ -8894,6 +8946,9 @@ class MultiBudgetsCompanion extends UpdateCompanion<MultiBudgetRow> {
     if (endDate.present) {
       map['end_date'] = Variable<DateTime>(endDate.value);
     }
+    if (renewsMonthly.present) {
+      map['renews_monthly'] = Variable<bool>(renewsMonthly.value);
+    }
     if (alertLevels.present) {
       map['alert_levels'] = Variable<String>(alertLevels.value);
     }
@@ -8919,6 +8974,7 @@ class MultiBudgetsCompanion extends UpdateCompanion<MultiBudgetRow> {
           ..write('colorValue: $colorValue, ')
           ..write('startDate: $startDate, ')
           ..write('endDate: $endDate, ')
+          ..write('renewsMonthly: $renewsMonthly, ')
           ..write('alertLevels: $alertLevels, ')
           ..write('note: $note, ')
           ..write('alertsSent: $alertsSent, ')
@@ -8963,7 +9019,16 @@ class $MultiBudgetCategoriesTable extends MultiBudgetCategories
     ),
   );
   @override
-  List<GeneratedColumn> get $columns => [budgetId, categoryId];
+  late final GeneratedColumnWithTypeConverter<Money?, int> amount =
+      GeneratedColumn<int>(
+        'amount',
+        aliasedName,
+        true,
+        type: DriftSqlType.int,
+        requiredDuringInsert: false,
+      ).withConverter<Money?>($MultiBudgetCategoriesTable.$converteramountn);
+  @override
+  List<GeneratedColumn> get $columns => [budgetId, categoryId, amount];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -9009,6 +9074,12 @@ class $MultiBudgetCategoriesTable extends MultiBudgetCategories
         DriftSqlType.int,
         data['${effectivePrefix}category_id'],
       )!,
+      amount: $MultiBudgetCategoriesTable.$converteramountn.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.int,
+          data['${effectivePrefix}amount'],
+        ),
+      ),
     );
   }
 
@@ -9016,21 +9087,35 @@ class $MultiBudgetCategoriesTable extends MultiBudgetCategories
   $MultiBudgetCategoriesTable createAlias(String alias) {
     return $MultiBudgetCategoriesTable(attachedDatabase, alias);
   }
+
+  static TypeConverter<Money, int> $converteramount = const MoneyConverter();
+  static TypeConverter<Money?, int?> $converteramountn =
+      NullAwareTypeConverter.wrap($converteramount);
 }
 
 class MultiBudgetCategoryRow extends DataClass
     implements Insertable<MultiBudgetCategoryRow> {
   final int budgetId;
   final int categoryId;
+
+  /// This category's own limit inside the budget, apart from the one in
+  /// [Budgets]; null when it only counts towards the total.
+  final Money? amount;
   const MultiBudgetCategoryRow({
     required this.budgetId,
     required this.categoryId,
+    this.amount,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
     map['budget_id'] = Variable<int>(budgetId);
     map['category_id'] = Variable<int>(categoryId);
+    if (!nullToAbsent || amount != null) {
+      map['amount'] = Variable<int>(
+        $MultiBudgetCategoriesTable.$converteramountn.toSql(amount),
+      );
+    }
     return map;
   }
 
@@ -9038,6 +9123,9 @@ class MultiBudgetCategoryRow extends DataClass
     return MultiBudgetCategoriesCompanion(
       budgetId: Value(budgetId),
       categoryId: Value(categoryId),
+      amount: amount == null && nullToAbsent
+          ? const Value.absent()
+          : Value(amount),
     );
   }
 
@@ -9049,6 +9137,7 @@ class MultiBudgetCategoryRow extends DataClass
     return MultiBudgetCategoryRow(
       budgetId: serializer.fromJson<int>(json['budgetId']),
       categoryId: serializer.fromJson<int>(json['categoryId']),
+      amount: serializer.fromJson<Money?>(json['amount']),
     );
   }
   @override
@@ -9057,14 +9146,19 @@ class MultiBudgetCategoryRow extends DataClass
     return <String, dynamic>{
       'budgetId': serializer.toJson<int>(budgetId),
       'categoryId': serializer.toJson<int>(categoryId),
+      'amount': serializer.toJson<Money?>(amount),
     };
   }
 
-  MultiBudgetCategoryRow copyWith({int? budgetId, int? categoryId}) =>
-      MultiBudgetCategoryRow(
-        budgetId: budgetId ?? this.budgetId,
-        categoryId: categoryId ?? this.categoryId,
-      );
+  MultiBudgetCategoryRow copyWith({
+    int? budgetId,
+    int? categoryId,
+    Value<Money?> amount = const Value.absent(),
+  }) => MultiBudgetCategoryRow(
+    budgetId: budgetId ?? this.budgetId,
+    categoryId: categoryId ?? this.categoryId,
+    amount: amount.present ? amount.value : this.amount,
+  );
   MultiBudgetCategoryRow copyWithCompanion(
     MultiBudgetCategoriesCompanion data,
   ) {
@@ -9073,6 +9167,7 @@ class MultiBudgetCategoryRow extends DataClass
       categoryId: data.categoryId.present
           ? data.categoryId.value
           : this.categoryId,
+      amount: data.amount.present ? data.amount.value : this.amount,
     );
   }
 
@@ -9080,45 +9175,52 @@ class MultiBudgetCategoryRow extends DataClass
   String toString() {
     return (StringBuffer('MultiBudgetCategoryRow(')
           ..write('budgetId: $budgetId, ')
-          ..write('categoryId: $categoryId')
+          ..write('categoryId: $categoryId, ')
+          ..write('amount: $amount')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(budgetId, categoryId);
+  int get hashCode => Object.hash(budgetId, categoryId, amount);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       (other is MultiBudgetCategoryRow &&
           other.budgetId == this.budgetId &&
-          other.categoryId == this.categoryId);
+          other.categoryId == this.categoryId &&
+          other.amount == this.amount);
 }
 
 class MultiBudgetCategoriesCompanion
     extends UpdateCompanion<MultiBudgetCategoryRow> {
   final Value<int> budgetId;
   final Value<int> categoryId;
+  final Value<Money?> amount;
   final Value<int> rowid;
   const MultiBudgetCategoriesCompanion({
     this.budgetId = const Value.absent(),
     this.categoryId = const Value.absent(),
+    this.amount = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   MultiBudgetCategoriesCompanion.insert({
     required int budgetId,
     required int categoryId,
+    this.amount = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : budgetId = Value(budgetId),
        categoryId = Value(categoryId);
   static Insertable<MultiBudgetCategoryRow> custom({
     Expression<int>? budgetId,
     Expression<int>? categoryId,
+    Expression<int>? amount,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
       if (budgetId != null) 'budget_id': budgetId,
       if (categoryId != null) 'category_id': categoryId,
+      if (amount != null) 'amount': amount,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -9126,11 +9228,13 @@ class MultiBudgetCategoriesCompanion
   MultiBudgetCategoriesCompanion copyWith({
     Value<int>? budgetId,
     Value<int>? categoryId,
+    Value<Money?>? amount,
     Value<int>? rowid,
   }) {
     return MultiBudgetCategoriesCompanion(
       budgetId: budgetId ?? this.budgetId,
       categoryId: categoryId ?? this.categoryId,
+      amount: amount ?? this.amount,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -9144,6 +9248,11 @@ class MultiBudgetCategoriesCompanion
     if (categoryId.present) {
       map['category_id'] = Variable<int>(categoryId.value);
     }
+    if (amount.present) {
+      map['amount'] = Variable<int>(
+        $MultiBudgetCategoriesTable.$converteramountn.toSql(amount.value),
+      );
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -9155,6 +9264,7 @@ class MultiBudgetCategoriesCompanion
     return (StringBuffer('MultiBudgetCategoriesCompanion(')
           ..write('budgetId: $budgetId, ')
           ..write('categoryId: $categoryId, ')
+          ..write('amount: $amount, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -43592,6 +43702,7 @@ typedef $$MultiBudgetsTableCreateCompanionBuilder =
       required int colorValue,
       Value<DateTime?> startDate,
       Value<DateTime?> endDate,
+      Value<bool> renewsMonthly,
       Value<String> alertLevels,
       Value<String?> note,
       Value<String> alertsSent,
@@ -43606,6 +43717,7 @@ typedef $$MultiBudgetsTableUpdateCompanionBuilder =
       Value<int> colorValue,
       Value<DateTime?> startDate,
       Value<DateTime?> endDate,
+      Value<bool> renewsMonthly,
       Value<String> alertLevels,
       Value<String?> note,
       Value<String> alertsSent,
@@ -43687,6 +43799,11 @@ class $$MultiBudgetsTableFilterComposer
 
   ColumnFilters<DateTime> get endDate => $composableBuilder(
     column: $table.endDate,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get renewsMonthly => $composableBuilder(
+    column: $table.renewsMonthly,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -43781,6 +43898,11 @@ class $$MultiBudgetsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<bool> get renewsMonthly => $composableBuilder(
+    column: $table.renewsMonthly,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get alertLevels => $composableBuilder(
     column: $table.alertLevels,
     builder: (column) => ColumnOrderings(column),
@@ -43833,6 +43955,11 @@ class $$MultiBudgetsTableAnnotationComposer
 
   GeneratedColumn<DateTime> get endDate =>
       $composableBuilder(column: $table.endDate, builder: (column) => column);
+
+  GeneratedColumn<bool> get renewsMonthly => $composableBuilder(
+    column: $table.renewsMonthly,
+    builder: (column) => column,
+  );
 
   GeneratedColumn<String> get alertLevels => $composableBuilder(
     column: $table.alertLevels,
@@ -43912,6 +44039,7 @@ class $$MultiBudgetsTableTableManager
                 Value<int> colorValue = const Value.absent(),
                 Value<DateTime?> startDate = const Value.absent(),
                 Value<DateTime?> endDate = const Value.absent(),
+                Value<bool> renewsMonthly = const Value.absent(),
                 Value<String> alertLevels = const Value.absent(),
                 Value<String?> note = const Value.absent(),
                 Value<String> alertsSent = const Value.absent(),
@@ -43924,6 +44052,7 @@ class $$MultiBudgetsTableTableManager
                 colorValue: colorValue,
                 startDate: startDate,
                 endDate: endDate,
+                renewsMonthly: renewsMonthly,
                 alertLevels: alertLevels,
                 note: note,
                 alertsSent: alertsSent,
@@ -43938,6 +44067,7 @@ class $$MultiBudgetsTableTableManager
                 required int colorValue,
                 Value<DateTime?> startDate = const Value.absent(),
                 Value<DateTime?> endDate = const Value.absent(),
+                Value<bool> renewsMonthly = const Value.absent(),
                 Value<String> alertLevels = const Value.absent(),
                 Value<String?> note = const Value.absent(),
                 Value<String> alertsSent = const Value.absent(),
@@ -43950,6 +44080,7 @@ class $$MultiBudgetsTableTableManager
                 colorValue: colorValue,
                 startDate: startDate,
                 endDate: endDate,
+                renewsMonthly: renewsMonthly,
                 alertLevels: alertLevels,
                 note: note,
                 alertsSent: alertsSent,
@@ -44017,12 +44148,14 @@ typedef $$MultiBudgetCategoriesTableCreateCompanionBuilder =
     MultiBudgetCategoriesCompanion Function({
       required int budgetId,
       required int categoryId,
+      Value<Money?> amount,
       Value<int> rowid,
     });
 typedef $$MultiBudgetCategoriesTableUpdateCompanionBuilder =
     MultiBudgetCategoriesCompanion Function({
       Value<int> budgetId,
       Value<int> categoryId,
+      Value<Money?> amount,
       Value<int> rowid,
     });
 
@@ -44093,6 +44226,12 @@ class $$MultiBudgetCategoriesTableFilterComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
+  ColumnWithTypeConverterFilters<Money?, Money, int> get amount =>
+      $composableBuilder(
+        column: $table.amount,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
+
   $$MultiBudgetsTableFilterComposer get budgetId {
     final $$MultiBudgetsTableFilterComposer composer = $composerBuilder(
       composer: this,
@@ -44149,6 +44288,11 @@ class $$MultiBudgetCategoriesTableOrderingComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
+  ColumnOrderings<int> get amount => $composableBuilder(
+    column: $table.amount,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$MultiBudgetsTableOrderingComposer get budgetId {
     final $$MultiBudgetsTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -44205,6 +44349,9 @@ class $$MultiBudgetCategoriesTableAnnotationComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
+  GeneratedColumnWithTypeConverter<Money?, int> get amount =>
+      $composableBuilder(column: $table.amount, builder: (column) => column);
+
   $$MultiBudgetsTableAnnotationComposer get budgetId {
     final $$MultiBudgetsTableAnnotationComposer composer = $composerBuilder(
       composer: this,
@@ -44293,20 +44440,24 @@ class $$MultiBudgetCategoriesTableTableManager
               ({
                 Value<int> budgetId = const Value.absent(),
                 Value<int> categoryId = const Value.absent(),
+                Value<Money?> amount = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => MultiBudgetCategoriesCompanion(
                 budgetId: budgetId,
                 categoryId: categoryId,
+                amount: amount,
                 rowid: rowid,
               ),
           createCompanionCallback:
               ({
                 required int budgetId,
                 required int categoryId,
+                Value<Money?> amount = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => MultiBudgetCategoriesCompanion.insert(
                 budgetId: budgetId,
                 categoryId: categoryId,
+                amount: amount,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0

@@ -263,27 +263,109 @@ void main() {
     await unmount(tester);
   });
 
-  testWidgets('Settings: modules appear with the switch, and each one sends '
-      'a new copy', (tester) async {
-    await pump(tester, const ConectrSettingsScreen());
-    expect(find.text('Transactions'), findsNothing);
+  int copies() => calls.where((c) => c.method == 'publishAiSnapshot').length;
+  Map<String, dynamic> lastCopy() =>
+      jsonDecode(
+            calls.lastWhere((c) => c.method == 'publishAiSnapshot').arguments
+                as String,
+          )
+          as Map<String, dynamic>;
+  Finder module(AiModule m) => find.byKey(ValueKey('aiModule-${m.name}'));
 
-    int copies() => calls.where((c) => c.method == 'publishAiSnapshot').length;
-    await tester.tap(find.text('Share with AI through CONECTR'));
-    await settle(tester, () => shows('Transactions') && copies() == 1);
-    await tester.tap(find.text('Transactions'));
+  testWidgets('Settings: the modules come with reading, and each change '
+      'sends a new copy', (tester) async {
+    await pump(tester, const ConectrSettingsScreen());
+    expect(find.text('Share with CONECTR apps'), findsOneWidget);
+    expect(find.text('Share with AI'), findsOneWidget);
+    expect(module(AiModule.transactions), findsNothing);
+
+    await tester.tap(find.text('Let AI apps read'));
+    await settle(
+      tester,
+      () =>
+          module(AiModule.transactions).evaluate().isNotEmpty && copies() == 1,
+    );
+    for (final m in AiModule.values) {
+      expect(module(m), findsOneWidget, reason: m.name);
+    }
+    await tester.tap(module(AiModule.transactions));
+    await settle(tester);
+    await tester.tap(find.byKey(const Key('aiRead')));
     await settle(tester, () => copies() == 2);
     final access = (await tester.runAsync(AiMemory.access))!;
     expect(access.read, isTrue);
     expect(access.modules, isNot(contains(AiModule.transactions)));
-    expect(calls.where((c) => c.method == 'publishAiSnapshot'), hasLength(2));
+    await tester.tapAt(const Offset(20, 20));
+    await settle(tester);
 
-    await tester.tap(find.text('Suggest entries'));
+    await tester.tap(find.text('Let AI apps write'));
     await settle(tester, () => !shows('Review Inbox') && copies() == 3);
-    final copy = calls.lastWhere((c) => c.method == 'publishAiSnapshot');
-    expect(jsonDecode(copy.arguments as String)['canSuggest'], isFalse);
+    expect(lastCopy()['canSuggest'], isFalse);
     expect((await tester.runAsync(AiMemory.access))!.suggest, isFalse);
     expect(find.text('Review Inbox'), findsNothing);
+    await unmount(tester);
+  });
+
+  testWidgets('Settings: Auto says what can go wrong first, and Cancel '
+      'keeps asking', (tester) async {
+    await tester.runAsync(() => AiMemory.setOn(true));
+    await pump(tester, const ConectrSettingsScreen());
+    await tester.tap(module(AiModule.transactions));
+    await settle(tester);
+
+    await tester.tap(find.byKey(const ValueKey('aiWrite-auto')));
+    await settle(tester);
+    expect(find.textContaining('AI makes mistakes'), findsOneWidget);
+    expect(find.textContaining('At most 20 a day'), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await settle(tester);
+    AiWrite now(AiAccess a) => a.writeFor(AiModule.transactions);
+    expect(now((await tester.runAsync(AiMemory.access))!), AiWrite.ask);
+
+    await tester.tap(find.byKey(const ValueKey('aiWrite-auto')));
+    await settle(tester);
+    final before = copies();
+    await tester.tap(find.byKey(const Key('allowAuto')));
+    await settle(tester, () => copies() > before);
+    expect(now((await tester.runAsync(AiMemory.access))!), AiWrite.auto);
+    expect(lastCopy()['without'], ['add_transaction']);
+    await unmount(tester);
+  });
+
+  testWidgets('Settings: a module that needs reading can only be written '
+      'once it is read', (tester) async {
+    await tester.runAsync(() => AiMemory.setOn(true));
+    await pump(tester, const ConectrSettingsScreen());
+    await tester.ensureVisible(module(AiModule.trips));
+    await settle(tester);
+    await tester.tap(module(AiModule.trips));
+    await settle(tester);
+    expect(find.text('Turn on Read first'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('aiWrite-ask')));
+    await settle(tester);
+    expect(
+      (await tester.runAsync(AiMemory.access))!.writeFor(AiModule.trips),
+      AiWrite.off,
+    );
+
+    await tester.tap(find.byKey(const Key('aiRead')));
+    await settle(tester, () => !shows('Turn on Read first'));
+    await tester.tap(find.byKey(const ValueKey('aiWrite-ask')));
+    await settle(tester, () => copies() >= 2);
+    expect(lastCopy()['writes'], containsPair('trips', 'ask'));
+    expect(lastCopy()['trips'], isEmpty);
+    await unmount(tester);
+  });
+
+  testWidgets('Settings: ORBTR has its own choice', (tester) async {
+    await tester.runAsync(() => AiMemory.setOn(true));
+    await pump(tester, const ConectrSettingsScreen());
+    await tester.tap(find.byKey(const Key('conectrTaps')));
+    await settle(tester);
+    await tester.tap(find.byKey(const ValueKey('aiWrite-off')));
+    await settle(tester, () => copies() == 1);
+    expect(lastCopy()['taps'], 'off');
+    expect(lastCopy()['canSuggest'], isTrue);
     await unmount(tester);
   });
 

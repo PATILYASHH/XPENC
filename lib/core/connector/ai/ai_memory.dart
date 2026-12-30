@@ -14,7 +14,37 @@ enum AiModule {
   goals,
   people,
   dues,
+  trips,
+  investments,
+  payees,
+  stats;
+
+  /// Came after sharing did: someone who shared before must turn these on.
+  bool get optIn => index >= trips.index;
+
+  /// Stats are worked out from the entries: there's nothing to write.
+  bool get writable => this != stats;
+
+  /// What an AI app must be able to read before it can write here — it goes
+  /// by the ids in it. A new entry or reminder needs none.
+  bool get writeNeedsRead => this != transactions && this != dues;
 }
+
+/// What happens to a change an AI app (or an NFC tag) sends.
+enum AiWrite {
+  /// It never shows, and CONECTR tells the AI app no.
+  off,
+
+  /// It waits in the Review Inbox for Accept.
+  ask,
+
+  /// It goes in by itself when XPENC is next open.
+  auto,
+}
+
+/// How many changes go in by themselves in a day; any more wait to be asked
+/// about, so an AI app gone wrong can't fill the ledger.
+const aiAutoDailyLimit = 20;
 
 /// What AI apps may do through CONECTR, as set on this phone.
 @immutable
@@ -23,6 +53,8 @@ class AiAccess {
     this.read = false,
     this.suggest = false,
     this.modules = const {},
+    this.writes = const {},
+    this.taps = AiWrite.off,
   });
 
   /// The main switch: whether AI apps get a copy to read at all.
@@ -33,9 +65,32 @@ class AiAccess {
 
   /// What the copy has in it, while [read] is on.
   final Set<AiModule> modules;
+
+  /// What was chosen for each module; see [writeFor] for what counts.
+  final Map<AiModule, AiWrite> writes;
+
+  /// The same for NFC tags tapped in ORBTR, which come the same way.
+  final AiWrite taps;
+
+  /// What AI apps may do in [m] right now.
+  AiWrite writeFor(AiModule m) {
+    if (!suggest || !m.writable) return AiWrite.off;
+    if (m.writeNeedsRead && !modules.contains(m)) return AiWrite.off;
+    final chosen = writes[m] ?? AiWrite.off;
+    // Without sharing nothing new comes in; what still waits is asked about.
+    return chosen == AiWrite.auto && !read ? AiWrite.ask : chosen;
+  }
+
+  /// Everything the copy tells CONECTR, to see whether it changed.
+  String get signature => [
+    read,
+    suggest,
+    taps.name,
+    for (final m in AiModule.values) ...[modules.contains(m), writeFor(m).name],
+  ].join(',');
 }
 
-/// What this phone remembers about "Share with AI through CONECTR", in
+/// What this phone remembers about sharing with AI apps, in
 /// `ai_sharing.json` beside the database — never in a backup: sharing is a
 /// choice per phone.
 ///
@@ -115,31 +170,89 @@ abstract final class AiMemory {
   static Future<AiAccess> access() async {
     try {
       final m = await _read();
-      final hidden = m['hidden'];
+      final hidden = m['hidden'], shown = m['shown'], write = m['write'];
+      bool has(Object? list, AiModule module) =>
+          list is List && list.contains(module.name);
+      AiWrite? named(Object? name) => AiWrite.values.asNameMap()[name];
       return AiAccess(
         read: m['on'] == true,
         suggest: m['suggest'] != false,
         modules: {
           for (final module in AiModule.values)
-            if (hidden is! List || !hidden.contains(module.name)) module,
+            if (module.optIn ? has(shown, module) : !has(hidden, module))
+              module,
         },
+        writes: {
+          for (final module in AiModule.values)
+            module:
+                (write is Map ? named(write[module.name]) : null) ??
+                (_askedFromStart.contains(module) ? AiWrite.ask : AiWrite.off),
+        },
+        taps: named(m['taps']) ?? _tapsBefore(m),
       );
     } catch (_) {
       return const AiAccess();
     }
   }
 
-  static Future<void> setSuggest(bool on) => _change((m) => m['suggest'] = on);
+  static Future<void> setSuggest(bool on) => _change((m) {
+    // From here on NFC tags have their own say.
+    m['taps'] ??= _tapsBefore(m).name;
+    m['suggest'] = on;
+  });
+
+  /// Until it's chosen, what "Suggest entries" said for tags too.
+  static AiWrite _tapsBefore(Map<String, Object?> m) =>
+      m['suggest'] == false ? AiWrite.off : AiWrite.ask;
+
+  /// What "Suggest entries" already covered before each module had its own
+  /// choice; the rest start off.
+  static const _askedFromStart = {
+    AiModule.transactions,
+    AiModule.dues,
+    AiModule.budgets,
+  };
 
   static Future<void> setModule(AiModule module, bool on) => _change((m) {
-    final hidden = m['hidden'];
-    m['hidden'] = [
-      if (hidden is List)
-        for (final name in hidden)
+    final key = module.optIn ? 'shown' : 'hidden';
+    final list = m[key];
+    m[key] = [
+      if (list is List)
+        for (final name in list)
           if (name != module.name) name,
-      if (!on) module.name,
+      if (on == module.optIn) module.name,
     ];
   });
+
+  static Future<void> setWrite(Iterable<AiModule> modules, AiWrite write) =>
+      _change((m) {
+        final old = m['write'];
+        m['write'] = {
+          if (old is Map) ...old.cast<String, Object?>(),
+          for (final module in modules)
+            if (module.writable) module.name: write.name,
+        };
+      });
+
+  static Future<void> setTaps(AiWrite write) =>
+      _change((m) => m['taps'] = write.name);
+
+  /// What went in, or tried to, without asking — newest first.
+  static Future<List<AiAnswer>> autoLog() async => [
+    for (final a in (await _answers()).reversed)
+      if (a.auto) a,
+  ];
+
+  /// How many did on [day].
+  static Future<int> autoCount(DateTime day) async => (await autoLog())
+      .where(
+        (a) =>
+            a.at != null &&
+            a.at!.year == day.year &&
+            a.at!.month == day.month &&
+            a.at!.day == day.day,
+      )
+      .length;
 
   /// Whether Connector may hold a snapshot from this phone.
   static Future<bool> mayBeShared() async {
@@ -190,15 +303,36 @@ abstract final class AiMemory {
 /// What the user did with a suggestion: `applied`, `rejected` or `failed`.
 @immutable
 class AiAnswer {
-  const AiAnswer(this.id, this.status, {this.result, this.delivered = false});
+  const AiAnswer(
+    this.id,
+    this.status, {
+    this.result,
+    this.delivered = false,
+    this.auto = false,
+    this.summary,
+    this.at,
+  });
 
   final String id;
   final String status;
   final Map<String, Object?>? result;
   final bool delivered;
 
-  AiAnswer get asDelivered =>
-      AiAnswer(id, status, result: result, delivered: true);
+  /// XPENC answered by itself, as the user allowed; [summary] and [at] say
+  /// what and when. Only kept on this phone.
+  final bool auto;
+  final String? summary;
+  final DateTime? at;
+
+  AiAnswer get asDelivered => AiAnswer(
+    id,
+    status,
+    result: result,
+    delivered: true,
+    auto: auto,
+    summary: summary,
+    at: at,
+  );
 
   static AiAnswer? _read(Map<Object?, Object?> m) {
     final id = m['id'], status = m['status'], result = m['result'];
@@ -208,6 +342,9 @@ class AiAnswer {
       status,
       result: result is Map ? result.cast<String, Object?>() : null,
       delivered: m['delivered'] == true,
+      auto: m['auto'] == true,
+      summary: m['summary'] is String ? m['summary']! as String : null,
+      at: DateTime.tryParse('${m['at']}'),
     );
   }
 
@@ -216,5 +353,8 @@ class AiAnswer {
     'status': status,
     if (result != null) 'result': result,
     'delivered': delivered,
+    if (auto) 'auto': true,
+    if (summary != null) 'summary': summary,
+    if (at != null) 'at': at!.toIso8601String(),
   };
 }

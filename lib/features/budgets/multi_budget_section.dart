@@ -37,7 +37,7 @@ class MultiBudgetSection extends ConsumerWidget {
           children: [
             Expanded(
               child: Tr(
-                'Across categories',
+                'Your own budgets',
                 style: theme.textTheme.titleSmall?.copyWith(
                   color: cs.onSurfaceVariant,
                 ),
@@ -54,8 +54,8 @@ class MultiBudgetSection extends ConsumerWidget {
         const SizedBox(height: 4),
         if (budgets.isEmpty)
           Tr(
-            'One limit over several categories, like Home for groceries, '
-            'bills and shopping.',
+            'Make a separate budget, like 2027 or Home. It starts empty, '
+            'and the category budgets below stay as they are.',
             style: theme.textTheme.bodySmall?.copyWith(
               color: cs.onSurfaceVariant,
             ),

@@ -5,12 +5,16 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import '../../../data/database.dart';
+import '../../../data/investments_db.dart';
+import '../../../data/modes_db.dart';
+import '../../../data/multi_budgets_db.dart';
 import '../../../data/tables.dart';
 import '../../budget_cycle.dart';
 import '../../money.dart';
 import '../../platform/platform_features.dart';
 import '../dues/dues_feed.dart';
 import 'ai_memory.dart';
+import 'ai_requests.dart';
 
 /// "Share with AI through CONECTR": what XPENC hands the Connector app for
 /// AI apps — Claude, ChatGPT — to read, and the switch for it.
@@ -39,10 +43,16 @@ String _iso(DateTime d) =>
 /// A budget with what's been spent in its current period.
 typedef AiBudget = ({BudgetRow budget, int spent});
 
+/// A budget of its own, such as "2027", with what's been spent in its current
+/// period — in all, and in each of its categories.
+typedef AiOwnBudget = ({MultiBudget budget, int spent, Map<int, int> spentIn});
+
 /// Pure: the snapshot as of [now]. [transactions] newest first.
 ///
 /// Only what's in [modules] goes in. The rest is left empty rather than out:
-/// CONECTR's server needs the lists there. Category names always go, since
+/// CONECTR's server needs the lists there. Only `ownBudgets` is left out: with
+/// it there, the server knows this XPENC shares budgets and takes changes to
+/// them. Category names always go, since
 /// budgets, transactions and suggestions mean nothing without them.
 Map<String, Object?> buildAiSnapshot({
   required DateTime now,
@@ -52,6 +62,7 @@ Map<String, Object?> buildAiSnapshot({
   required List<TransactionRow> transactions,
   Map<int, List<String>> tags = const {},
   List<AiBudget> budgets = const [],
+  List<AiOwnBudget> ownBudgets = const [],
   List<RecurringRuleRow> rules = const [],
   Map<int, LoanDetailRow> loans = const {},
   Map<int, GoalDetailRow> goals = const {},
@@ -59,6 +70,7 @@ Map<String, Object?> buildAiSnapshot({
   List<Object?> dues = const [],
   Set<AiModule> modules = const {...AiModule.values},
   bool canSuggest = true,
+  Map<String, Object?> more = const {},
 }) {
   bool may(AiModule m) => modules.contains(m);
   final open = accounts.where((a) => !a.isArchived).toList();
@@ -84,6 +96,7 @@ Map<String, Object?> buildAiSnapshot({
     // CONECTR's server refuses AI apps' suggestions while this is false,
     // rather than queueing ones XPENC wouldn't show.
     'canSuggest': canSuggest,
+    ...more,
     'accounts': [
       // A loan's or goal's balance is its own module's to show.
       for (final a in open)
@@ -118,6 +131,33 @@ Map<String, Object?> buildAiSnapshot({
             'spent': b.spent,
           },
     ],
+    if (may(AiModule.budgets))
+      'ownBudgets': [
+        for (final (:budget, :spent, :spentIn) in ownBudgets)
+          {
+            'id': budget.budget.id,
+            'name': budget.budget.name,
+            'amount': budget.budget.amount.paise,
+            'spent': spent,
+            if (budget.budget.hasDates) ...{
+              'startDate': _iso(budget.budget.startDate!),
+              'endDate': _iso(budget.budget.endDate!),
+            },
+            'renewsMonthly':
+                !budget.budget.hasDates || budget.budget.renewsMonthly,
+            'alertLevels': budget.budget.alertLevelsPct,
+            if (budget.budget.note != null) 'note': budget.budget.note,
+            'categories': [
+              for (final id in budget.categoryIds)
+                {
+                  'categoryId': id,
+                  if (budget.limits[id] != null)
+                    'limit': budget.limits[id]!.paise,
+                  'spent': spentIn[id] ?? 0,
+                },
+            ],
+          },
+      ],
     'autoRules': [
       for (final r in rules)
         if (may(AiModule.autoRules))
@@ -249,6 +289,155 @@ Future<List<AiBudget>> budgetsWithSpend(AppDatabase db, DateTime now) async {
   return out;
 }
 
+/// The same for the budgets of their own, as Budgets counts them today.
+Future<List<AiOwnBudget>> ownBudgetsWithSpend(
+  AppDatabase db,
+  DateTime now,
+) async {
+  final budgets = await db.watchMultiBudgets().first;
+  if (budgets.isEmpty) return const [];
+  final startDay = (await db.getSettings()).budgetStartDay;
+  final all = await db.select(db.categories).get();
+  final month = budgetPeriodAnchorFor(now, startDay);
+  final out = <AiOwnBudget>[];
+  for (final b in budgets) {
+    final window = b.budget.windowFor(month, startDay);
+    final spend = await db.watchSpendByCategory(window.start, window.end).first;
+    int spentIn(Set<int> picked) => [
+      for (final id in multiBudgetCoverage(picked, all)) spend[id]?.paise ?? 0,
+    ].fold(0, (a, v) => a + v);
+    out.add((
+      budget: b,
+      spent: spentIn(b.categoryIds),
+      spentIn: {for (final id in b.categoryIds) id: spentIn({id})},
+    ));
+  }
+  return out;
+}
+
+/// What each choice in Settings → CONECTR says to CONECTR: `writes`, the
+/// modules AI apps may change and how (the server refuses the others);
+/// `without`, the actions XPENC does without asking, which Connector then
+/// doesn't announce; `taps`, the same for ORBTR's NFC tags.
+Map<String, Object?> aiPermissions(AiAccess access) => {
+  'writes': {
+    for (final m in AiModule.values)
+      if (access.writeFor(m) != AiWrite.off) m.name: access.writeFor(m).name,
+  },
+  'without': [
+    for (final MapEntry(key: action, value: module)
+        in AiSuggestion.applyActions.entries)
+      if (access.writeFor(module) == AiWrite.auto) action,
+  ],
+  'taps': access.taps.name,
+};
+
+/// Trips, investments, payees and stats, as far as they're in [modules]. A
+/// module that isn't has no key at all.
+Future<Map<String, Object?>> aiExtras(
+  AppDatabase db,
+  DateTime now,
+  Set<AiModule> modules,
+) async {
+  final out = <String, Object?>{};
+  if (modules.contains(AiModule.trips)) {
+    final spent = <int, int>{};
+    final inTrips = await (db.select(
+      db.transactions,
+    )..where((t) => t.modeId.isNotNull())).get();
+    for (final t in inTrips) {
+      if (t.type != TxType.expense) continue;
+      spent[t.modeId!] = (spent[t.modeId!] ?? 0) + t.amount.paise;
+    }
+    out['trips'] = [
+      for (final m in await db.watchModes().first)
+        {
+          'id': m.id,
+          'name': m.name,
+          'status': m.status.name,
+          if (m.startDate != null) 'startDate': _iso(m.startDate!),
+          if (m.endDate != null) 'endDate': _iso(m.endDate!),
+          if (m.budget != null) 'budget': m.budget!.paise,
+          'spent': spent[m.id] ?? 0,
+        },
+    ];
+  }
+  if (modules.contains(AiModule.investments)) {
+    final groups = {
+      for (final g in await db.watchInvestmentGroups().first) g.id: g.name,
+    };
+    out['investments'] = [
+      for (final h in await db.watchHoldings().first)
+        {
+          'id': h.id,
+          'group': groups[h.groupId],
+          'name': h.name,
+          if (h.symbol != null) 'symbol': h.symbol,
+          'quantity': h.quantity,
+          'buyPrice': h.buyPrice,
+          'currentPrice': h.currentPrice,
+          'priceUpdatedAt': _iso(h.priceUpdatedAt),
+          'realizedPnl': h.realizedPnl.paise,
+          'closed': h.isClosed,
+        },
+    ];
+  }
+  if (modules.contains(AiModule.payees)) {
+    final by = <String, ({int out, int into, int count, DateTime last})>{};
+    final named = await (db.select(
+      db.transactions,
+    )..where((t) => t.payee.isNotNull())).get();
+    for (final t in named) {
+      if (!t.type.isIncomeOrExpense || t.payee!.isEmpty) continue;
+      final was = by[t.payee!];
+      final expense = t.type == TxType.expense;
+      by[t.payee!] = (
+        out: (was?.out ?? 0) + (expense ? t.amount.paise : 0),
+        into: (was?.into ?? 0) + (expense ? 0 : t.amount.paise),
+        count: (was?.count ?? 0) + 1,
+        last: was == null || t.date.isAfter(was.last) ? t.date : was.last,
+      );
+    }
+    final top = by.entries.toList()
+      ..sort((a, b) => b.value.last.compareTo(a.value.last));
+    out['payees'] = [
+      for (final MapEntry(key: name, value: v) in top.take(300))
+        {
+          'name': name,
+          'paid': v.out,
+          'received': v.into,
+          'count': v.count,
+          'last': _iso(v.last),
+        },
+    ];
+  }
+  if (modules.contains(AiModule.stats)) {
+    final startDay = (await db.getSettings()).budgetStartDay;
+    final month = budgetPeriodAnchorFor(now, startDay);
+    out['stats'] = [
+      for (var i = 0; i < 12; i++)
+        await () async {
+          final p = budgetPeriodFor(
+            DateTime(month.year, month.month - i),
+            startDay,
+          );
+          final t = await db.reportTotals(p.start, p.end);
+          return {
+            'from': _iso(p.start),
+            'to': _iso(p.end),
+            'income': t.income.paise,
+            'expense': t.expense.paise,
+            'byCategory': [
+              for (final e in t.expenseByCategory.entries)
+                {'categoryId': e.key, 'spent': e.value.paise},
+            ],
+          };
+        }(),
+    ];
+  }
+  return out;
+}
+
 /// Keeps Connector in step with the switch — on launch, on resume and going
 /// to the background. On: the snapshot. Off: the "delete it" Connector may
 /// have missed when the switch was turned. Never for the duress decoy (the
@@ -300,6 +489,7 @@ Future<bool> publishAiSnapshot(AppDatabase db) async {
     }
 
     final budgets = await budgetsWithSpend(db, now);
+    final ownBudgets = await ownBudgetsWithSpend(db, now);
 
     final balances = await db.watchAllPersonBalances().first;
     final entries = await db.watchAllPersonEntries().first;
@@ -335,6 +525,7 @@ Future<bool> publishAiSnapshot(AppDatabase db) async {
       transactions: transactions,
       tags: tags,
       budgets: budgets,
+      ownBudgets: ownBudgets,
       rules: rules,
       loans: {
         for (final l in await db.watchLoanDetails().first) l.accountId: l,
@@ -346,6 +537,10 @@ Future<bool> publishAiSnapshot(AppDatabase db) async {
       dues: feed['dues'] as List<Object?>,
       modules: access.modules,
       canSuggest: access.suggest,
+      more: {
+        ...aiPermissions(access),
+        ...await aiExtras(db, now, access.modules),
+      },
     );
     if (!await AiMemory.isOn()) return false;
     await AiMemory.setShared(true);
@@ -353,9 +548,8 @@ Future<bool> publishAiSnapshot(AppDatabase db) async {
     // module turned off meanwhile: start over without it.
     final latest = await AiMemory.access();
     if (!latest.read) return false;
-    if (!setEquals(latest.modules, access.modules) ||
-        latest.suggest != access.suggest) {
-      return publishAiSnapshot(db);
+    if (latest.signature != access.signature) {
+      return await publishAiSnapshot(db);
     }
     return await AiBridge.sendSnapshot(jsonEncode(snapshot));
   } catch (e) {
@@ -364,12 +558,29 @@ Future<bool> publishAiSnapshot(AppDatabase db) async {
   }
 }
 
-/// "Suggest entries" on or off. The copy says so too, so CONECTR's server
+/// "Let AI apps write" on or off. The copy says so too, so CONECTR's server
 /// stops (or starts) taking AI apps' suggestions for XPENC, instead of
 /// queueing ones the Review Inbox wouldn't show. True when Connector took
 /// the new copy, or when nothing is shared.
-Future<bool> setAiSuggest(AppDatabase db, bool on) async {
-  await AiMemory.setSuggest(on);
+Future<bool> setAiSuggest(AppDatabase db, bool on) =>
+    _changeAiWrite(db, () => AiMemory.setSuggest(on));
+
+/// What AI apps may do in [modules]; told on in the same way.
+Future<bool> setAiWrite(
+  AppDatabase db,
+  Iterable<AiModule> modules,
+  AiWrite write,
+) => _changeAiWrite(db, () => AiMemory.setWrite(modules, write));
+
+/// What an NFC tag tapped in ORBTR may do; told on in the same way.
+Future<bool> setAiTaps(AppDatabase db, AiWrite write) =>
+    _changeAiWrite(db, () => AiMemory.setTaps(write));
+
+Future<bool> _changeAiWrite(
+  AppDatabase db,
+  Future<void> Function() change,
+) async {
+  await change();
   if (!await AiMemory.isOn()) return true;
   final sent = await publishAiSnapshot(db);
   if (sent) unawaited(AiBridge.sync());

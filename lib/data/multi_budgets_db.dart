@@ -1,12 +1,30 @@
 import 'package:drift/drift.dart';
 
+import '../core/budget_cycle.dart';
 import '../core/l10n/l10n.dart';
 import '../core/money.dart';
 import 'database.dart';
 import 'tables.dart';
 
-/// A budget over several categories, with the ones it was given.
-typedef MultiBudget = ({MultiBudgetRow budget, Set<int> categoryIds});
+/// A budget over several categories, with the ones it was given and the
+/// [limits] of those that have their own.
+typedef MultiBudget = ({
+  MultiBudgetRow budget,
+  Set<int> categoryIds,
+  Map<int, Money> limits,
+});
+
+extension MultiBudgetTotal on MultiBudget {
+  /// Every category has a limit and the total is just their sum, so it
+  /// follows them when one changes.
+  bool get totalIsSum =>
+      categoryIds.isNotEmpty &&
+      categoryIds.every(limits.containsKey) &&
+      sumOfLimits(limits.values) == budget.amount;
+}
+
+Money sumOfLimits(Iterable<Money> limits) =>
+    limits.fold(const Money.zero(), (sum, m) => sum + m);
 
 /// Every category a budget given [picked] counts: those, and the
 /// subcategories of each — a set, so a subcategory picked beside its main
@@ -35,6 +53,30 @@ extension MultiBudgetPeriod on MultiBudgetRow {
     );
   }
 
+  /// The dates it counts for the budget month [anchor]: that month, its own
+  /// dates, or — with [renewsMonthly] — the part of that month inside them.
+  /// A month before the first or after the last gives the first or the last,
+  /// so next year's budget can be looked at today.
+  ({DateTime start, DateTime end}) windowFor(DateTime anchor, int startDay) {
+    if (!hasDates) return budgetPeriodFor(anchor, startDay);
+    final dates = dateWindow;
+    if (!renewsMonthly) return dates;
+    final first = budgetPeriodAnchorFor(dates.start, startDay);
+    final last = budgetPeriodAnchorFor(dates.end, startDay);
+    final month = budgetPeriodFor(
+      anchor.isBefore(first)
+          ? first
+          : anchor.isAfter(last)
+          ? last
+          : anchor,
+      startDay,
+    );
+    return (
+      start: month.start.isBefore(dates.start) ? dates.start : month.start,
+      end: month.end.isAfter(dates.end) ? dates.end : month.end,
+    );
+  }
+
   List<int> get alertLevelsPct => parseBudgetAlertLevels(alertLevels) ?? const [];
 }
 
@@ -56,35 +98,39 @@ extension MultiBudgetsDb on AppDatabase {
         final link = row.readTableOrNull(multiBudgetCategories);
         final entry = out.putIfAbsent(
           budget.id,
-          () => (budget: budget, categoryIds: <int>{}),
+          () => (budget: budget, categoryIds: <int>{}, limits: <int, Money>{}),
         );
-        if (link != null) entry.categoryIds.add(link.categoryId);
+        if (link == null) continue;
+        entry.categoryIds.add(link.categoryId);
+        if (link.amount case final limit?) {
+          entry.limits[link.categoryId] = limit;
+        }
       }
       return out.values.toList();
     });
   }
 
   /// Creates one, or rewrites [id]. [startDate] and [endDate] go together:
-  /// both, or neither for one that renews every budget month. Throws
-  /// [ArgumentError] with a reason to show.
+  /// both, or neither for one that renews every budget month. [limits] are
+  /// the categories' own; a null [amount] is their sum. Never touches the
+  /// single-category [Budgets]. Throws [ArgumentError] with a reason to show.
   Future<int> saveMultiBudget({
     int? id,
     required String name,
-    required Money amount,
+    required Money? amount,
     required Set<int> categoryIds,
+    Map<int, Money> limits = const {},
     required String iconKey,
     required int colorValue,
     DateTime? startDate,
     DateTime? endDate,
+    bool renewsMonthly = false,
     List<int> alertLevels = const [80],
     String? note,
   }) => transaction(() async {
     final cleanName = name.trim();
     if (cleanName.isEmpty || cleanName.length > 60) {
       throw ArgumentError(tr('Give the budget a name'));
-    }
-    if (!amount.isPositive) {
-      throw ArgumentError(tr('Enter an amount greater than zero'));
     }
     if (categoryIds.isEmpty) {
       throw ArgumentError(tr('Pick at least one category'));
@@ -109,6 +155,27 @@ extension MultiBudgetsDb on AppDatabase {
       for (final c in picked)
         if (!categoryIds.contains(c.parentId)) c.id,
     ];
+    final kept = {
+      for (final id in stored) id: ?limits[id],
+    };
+    if (kept.values.any((m) => !m.isPositive) ||
+        (amount != null && !amount.isPositive)) {
+      throw ArgumentError(tr('Enter an amount greater than zero'));
+    }
+    if (amount == null && kept.length < stored.length) {
+      throw ArgumentError(
+        tr('Give every category a limit, or set one total'),
+      );
+    }
+    final sum = sumOfLimits(kept.values);
+    final total = amount ?? sum;
+    if (sum > total) {
+      throw ArgumentError(
+        tr('The category limits add up to {0}, more than the total', [
+          MoneyFormat.symbol(sum),
+        ]),
+      );
+    }
     final levels = {
       for (final l in alertLevels)
         if (l >= 1 && l <= 100) l,
@@ -116,11 +183,12 @@ extension MultiBudgetsDb on AppDatabase {
     final cleanNote = note?.trim();
     final row = MultiBudgetsCompanion(
       name: Value(cleanName),
-      amount: Value(amount),
+      amount: Value(total),
       iconKey: Value(iconKey),
       colorValue: Value(colorValue),
       startDate: Value(startDate),
       endDate: Value(endDate),
+      renewsMonthly: Value(startDate != null && renewsMonthly),
       alertLevels: Value(levels.join(',')),
       note: Value(cleanNote == null || cleanNote.isEmpty ? null : cleanNote),
     );
@@ -142,6 +210,7 @@ extension MultiBudgetsDb on AppDatabase {
         MultiBudgetCategoriesCompanion.insert(
           budgetId: budgetId,
           categoryId: categoryId,
+          amount: Value(kept[categoryId]),
         ),
       );
     }

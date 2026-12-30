@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/l10n/l10n.dart';
+import '../../core/money.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/widgets/amount_keypad_field.dart';
 import '../../core/widgets/app_surfaces.dart';
@@ -15,8 +16,10 @@ import '../../data/providers.dart';
 import '../../data/tables.dart';
 import 'multi_budget_section.dart';
 
-/// Makes or edits a budget over several categories (GitHub #229): name,
-/// amount, time period, colour and icon, the categories it counts, a note.
+/// Makes or edits a budget of its own (GitHub #229), such as "2027". A new
+/// one starts empty: the user adds only the categories it's for, each with
+/// its own limit, and any of the extras ([_Extra]). The single-category
+/// budgets are never read or changed here.
 class MultiBudgetEditorScreen extends ConsumerStatefulWidget {
   const MultiBudgetEditorScreen({this.budgetId, super.key});
 
@@ -28,20 +31,27 @@ class MultiBudgetEditorScreen extends ConsumerStatefulWidget {
       _MultiBudgetEditorScreenState();
 }
 
+/// What a budget can do without, added from the chips at the bottom.
+enum _Extra { total, alerts, colour, note }
+
 class _MultiBudgetEditorScreenState
     extends ConsumerState<MultiBudgetEditorScreen> {
   final _name = TextEditingController();
   final _note = TextEditingController();
   final _amount = AmountKeypadController();
+  final _keypads = AmountKeypadFieldGroup();
   final _nameFocus = FocusNode();
   final _noteFocus = FocusNode();
 
   var _iconKey = 'other';
   int _colorValue = kSwatchColors[1];
   DateTimeRange? _dates;
-  final _picked = <int>{};
-  final _levels = <int>{80};
-  var _showSubcategories = false;
+  var _renewsMonthly = false;
+
+  /// The categories in it, in the order they were added, with their limits.
+  final _limits = <int, AmountKeypadController>{};
+  final _levels = <int>{};
+  final _extras = <_Extra>{};
   var _loaded = false;
   var _missing = false;
   var _saving = false;
@@ -59,7 +69,6 @@ class _MultiBudgetEditorScreenState
     final found = (await db.watchMultiBudgets().first)
         .where((b) => b.budget.id == widget.budgetId)
         .firstOrNull;
-    final cats = await db.select(db.categories).get();
     if (!mounted) return;
     setState(() {
       _loaded = true;
@@ -70,19 +79,61 @@ class _MultiBudgetEditorScreenState
       final b = found.budget;
       _name.text = b.name;
       _note.text = b.note ?? '';
-      _amount.setAmount(b.amount);
       _iconKey = b.iconKey;
       _colorValue = b.colorValue;
       if (b.hasDates) {
         _dates = DateTimeRange(start: b.startDate!, end: b.endDate!);
+        _renewsMonthly = b.renewsMonthly;
       }
-      _picked.addAll(found.categoryIds);
-      _levels
-        ..clear()
-        ..addAll(b.alertLevelsPct);
-      _showSubcategories = cats.any(
-        (c) => c.parentId != null && _picked.contains(c.id),
-      );
+      for (final id in found.categoryIds) {
+        _addCategory(id, found.limits[id]);
+      }
+      _levels.addAll(b.alertLevelsPct);
+      if (!found.totalIsSum) {
+        _amount.setAmount(b.amount);
+        _extras.add(_Extra.total);
+      }
+      if (_levels.isNotEmpty) _extras.add(_Extra.alerts);
+      if (_note.text.isNotEmpty) _extras.add(_Extra.note);
+    });
+  }
+
+  void _addCategory(int id, [Money? limit]) {
+    if (_limits.containsKey(id)) return;
+    final c = AmountKeypadController()..addListener(_limitChanged);
+    _limits[id] = c;
+    if (limit != null) c.setAmount(limit);
+  }
+
+  void _removeCategory(int id) {
+    final c = _limits.remove(id);
+    if (c == null) return;
+    // Its field goes with this frame, and still listens until then.
+    WidgetsBinding.instance.addPostFrameCallback((_) => c.dispose());
+  }
+
+  /// The sum below the limits follows them.
+  void _limitChanged() {
+    if (mounted) setState(() {});
+  }
+
+  Money get _sum => sumOfLimits([for (final c in _limits.values) c.amount]);
+
+  Future<void> _pickCategories(List<CategoryRow> all) async {
+    FocusScope.of(context).unfocus();
+    _keypads.clear();
+    final picked = await showAppSheet<Set<int>>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (_) => _CategoriesSheet(all: all, picked: {..._limits.keys}),
+    );
+    if (picked == null || !mounted) return;
+    setState(() {
+      for (final id in [..._limits.keys]) {
+        if (!picked.contains(id)) _removeCategory(id);
+      }
+      picked.forEach(_addCategory);
     });
   }
 
@@ -91,6 +142,10 @@ class _MultiBudgetEditorScreenState
     _name.dispose();
     _note.dispose();
     _amount.dispose();
+    for (final c in _limits.values) {
+      c.dispose();
+    }
+    _keypads.dispose();
     _nameFocus.dispose();
     _noteFocus.dispose();
     super.dispose();
@@ -117,12 +172,19 @@ class _MultiBudgetEditorScreenState
           .saveMultiBudget(
             id: widget.budgetId,
             name: _name.text,
-            amount: _amount.amount,
-            categoryIds: {..._picked},
+            amount: _extras.contains(_Extra.total) && _amount.text.isNotEmpty
+                ? _amount.amount
+                : null,
+            categoryIds: {..._limits.keys},
+            limits: {
+              for (final MapEntry(key: id, value: c) in _limits.entries)
+                if (c.text.isNotEmpty) id: c.amount,
+            },
             iconKey: _iconKey,
             colorValue: _colorValue,
             startDate: _dates?.start,
             endDate: _dates?.end,
+            renewsMonthly: _renewsMonthly,
             alertLevels: _levels.toList(),
             note: _note.text,
           );
@@ -165,18 +227,11 @@ class _MultiBudgetEditorScreenState
       ..pop();
   }
 
-  void _toggle(CategoryRow c, bool on, List<CategoryRow> all) => setState(() {
-    if (!on) {
-      _picked.remove(c.id);
-      return;
-    }
-    _picked.add(c.id);
-    // Its subcategories now count through it.
-    _picked.removeAll([
-      for (final s in all)
-        if (s.parentId == c.id) s.id,
-    ]);
-  });
+  /// The year most worth planning now: the next one from October on.
+  static int get _planYear {
+    final now = DateTime.now();
+    return now.month >= 10 ? now.year + 1 : now.year;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -199,17 +254,21 @@ class _MultiBudgetEditorScreenState
       for (final c
           in ref.watch(archivedCategoriesProvider).valueOrNull ??
               const <CategoryRow>[])
-        if (_picked.contains(c.id)) c,
+        if (_limits.containsKey(c.id)) c,
     ];
     final byId = {for (final c in all) c.id: c};
-    final mains = [
-      for (final c in all)
-        if (c.parentId == null) c,
-    ];
-    final subs = [
-      for (final c in all)
-        if (c.parentId != null && !_picked.contains(c.parentId)) c,
-    ];
+    final year = DateTimeRange(
+      start: DateTime(_planYear),
+      end: DateTime(_planYear, 12, 31),
+    );
+    final isYear = _dates == year && _renewsMonthly;
+    // By name on the chips; what isn't in the budget yet is offered there.
+    final extras = {
+      _Extra.total: tr('Total limit'),
+      _Extra.alerts: tr('Alert me at'),
+      _Extra.colour: tr('Colour'),
+      _Extra.note: tr('Note'),
+    };
     final muted = theme.textTheme.bodySmall?.copyWith(
       color: cs.onSurfaceVariant,
     );
@@ -217,15 +276,49 @@ class _MultiBudgetEditorScreenState
       padding: const EdgeInsets.only(top: 24, bottom: 10),
       child: Text(text, style: theme.textTheme.titleSmall),
     );
-    Widget chip(CategoryRow c) {
-      final parent = byId[c.parentId]?.name;
-      return FilterChip(
-        key: ValueKey('budgetCategory-${c.id}'),
-        avatar: KeyIcon(c.iconKey, color: Color(c.colorValue), size: 18),
-        showCheckmark: true,
-        label: Text(parent == null ? c.name : '$parent › ${c.name}'),
-        selected: _picked.contains(c.id),
-        onSelected: (on) => _toggle(c, on, all),
+    Widget line(int id, AmountKeypadController limit) {
+      final c = byId[id];
+      final parent = byId[c?.parentId]?.name;
+      final name = c?.name ?? '';
+      return AppCard(
+        key: ValueKey('budgetLine-$id'),
+        margin: const EdgeInsets.only(bottom: 12),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  if (c != null)
+                    KeyIcon(c.iconKey, color: Color(c.colorValue), size: 20),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      parent == null ? name : '$parent › $name',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.titleMedium,
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: tr('Remove'),
+                    onPressed: () => setState(() => _removeCategory(id)),
+                    icon: const AppIcon(Icons.close_rounded, size: 20),
+                  ),
+                ],
+              ),
+              AmountKeypadField(
+                controller: limit,
+                label: tr('Limit'),
+                group: _keypads,
+                yieldTo: [_nameFocus, _noteFocus],
+                isDense: true,
+                displayKey: ValueKey('budgetLimit-$id'),
+              ),
+            ],
+          ),
+        ),
       );
     }
 
@@ -294,17 +387,6 @@ class _MultiBudgetEditorScreenState
                 ),
               ],
             ),
-            const SizedBox(height: 16),
-            ColorSwatchPicker(
-              selected: _colorValue,
-              onChanged: (c) => setState(() => _colorValue = c),
-            ),
-            const SizedBox(height: 16),
-            AmountKeypadField(
-              controller: _amount,
-              label: tr('Amount'),
-              yieldTo: [_nameFocus, _noteFocus],
-            ),
             label(tr('Time period')),
             Wrap(
               spacing: 8,
@@ -315,84 +397,132 @@ class _MultiBudgetEditorScreenState
                   onSelected: (_) => setState(() => _dates = null),
                 ),
                 ChoiceChip(
+                  key: const Key('budgetYear'),
+                  label: Text('$_planYear'),
+                  selected: isYear,
+                  onSelected: (_) => setState(() {
+                    _dates = year;
+                    _renewsMonthly = true;
+                  }),
+                ),
+                ChoiceChip(
                   label: Text(
-                    _dates == null
+                    _dates == null || isYear
                         ? tr('Set dates')
                         : multiBudgetDatesLabel(_dates!.start, _dates!.end),
                   ),
-                  selected: _dates != null,
+                  selected: _dates != null && !isYear,
                   onSelected: (_) => _pickDates(),
                 ),
               ],
             ),
-            label(tr('Categories')),
-            Text(
-              tr('A main category brings its subcategories with it. Spending '
-                  'inside a mode is never counted.'),
-              style: muted,
-            ),
-            const SizedBox(height: 4),
-            Wrap(
-              children: [
-                TextButton(
-                  onPressed: () => setState(
-                    () => _picked
-                      ..clear()
-                      ..addAll(mains.map((c) => c.id)),
-                  ),
-                  child: const Tr('Select all'),
+            if (_dates != null)
+              AppSwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Tr('Start again every month'),
+                subtitle: Text(
+                  _renewsMonthly
+                      ? tr('The limits are for each month in these dates')
+                      : tr('The limits are for all of these dates together'),
+                  style: muted,
                 ),
-                if (_picked.isNotEmpty)
-                  TextButton(
-                    onPressed: () => setState(_picked.clear),
-                    child: const Tr('Clear'),
-                  ),
-                if (!_showSubcategories && subs.isNotEmpty)
-                  TextButton(
-                    onPressed: () => setState(() => _showSubcategories = true),
-                    child: const Tr('Show subcategories'),
-                  ),
-              ],
+                value: _renewsMonthly,
+                onChanged: (v) => setState(() => _renewsMonthly = v),
+              ),
+            label(tr('Categories')),
+            if (_limits.isEmpty) ...[
+              Text(
+                tr('Add only the ones this budget is for. Your other budgets '
+                    'stay as they are.'),
+                style: muted,
+              ),
+              const SizedBox(height: 12),
+            ],
+            for (final MapEntry(key: id, value: limit) in _limits.entries)
+              line(id, limit),
+            OutlinedButton.icon(
+              key: const Key('addBudgetCategories'),
+              onPressed: () => _pickCategories(all),
+              icon: const AppIcon(Icons.add_rounded, size: 18),
+              label: const Tr('Add categories'),
             ),
-            Wrap(
-              spacing: 8,
-              runSpacing: 4,
-              children: [
-                for (final c in mains) chip(c),
-                if (_showSubcategories)
-                  for (final c in subs) chip(c),
-              ],
-            ),
-            label(tr('Alert me at')),
-            Wrap(
-              spacing: 8,
-              children: [
-                for (final level in {
-                  50,
-                  75,
-                  80,
-                  90,
-                  100,
-                  ..._levels,
-                }.toList()..sort())
-                  FilterChip(
-                    label: Text('$level%'),
-                    selected: _levels.contains(level),
-                    onSelected: (on) => setState(
-                      () => on ? _levels.add(level) : _levels.remove(level),
+            if (_sum.isPositive) ...[
+              const SizedBox(height: 12),
+              Text(
+                tr('Limits add up to {0}', [MoneyFormat.symbol(_sum)]),
+                style: theme.textTheme.titleSmall,
+              ),
+            ],
+            if (_extras.contains(_Extra.total)) ...[
+              const SizedBox(height: 24),
+              AmountKeypadField(
+                controller: _amount,
+                label: extras[_Extra.total],
+                group: _keypads,
+                yieldTo: [_nameFocus, _noteFocus],
+              ),
+              const SizedBox(height: 6),
+              Text(
+                tr('One limit over everything. With it, a category can do '
+                    'without its own.'),
+                style: muted,
+              ),
+            ],
+            if (_extras.contains(_Extra.alerts)) ...[
+              label(extras[_Extra.alerts]!),
+              Wrap(
+                spacing: 8,
+                children: [
+                  for (final level in {
+                    50,
+                    75,
+                    80,
+                    90,
+                    100,
+                    ..._levels,
+                  }.toList()..sort())
+                    FilterChip(
+                      label: Text('$level%'),
+                      selected: _levels.contains(level),
+                      onSelected: (on) => setState(
+                        () => on ? _levels.add(level) : _levels.remove(level),
+                      ),
                     ),
-                  ),
-              ],
-            ),
+                ],
+              ),
+            ],
+            if (_extras.contains(_Extra.colour)) ...[
+              label(extras[_Extra.colour]!),
+              ColorSwatchPicker(
+                selected: _colorValue,
+                onChanged: (c) => setState(() => _colorValue = c),
+              ),
+            ],
+            if (_extras.contains(_Extra.note)) ...[
+              const SizedBox(height: 24),
+              TextField(
+                controller: _note,
+                focusNode: _noteFocus,
+                maxLength: 200,
+                minLines: 1,
+                maxLines: 3,
+                textCapitalization: TextCapitalization.sentences,
+                decoration: InputDecoration(labelText: tr('Note (optional)')),
+              ),
+            ],
             const SizedBox(height: 24),
-            TextField(
-              controller: _note,
-              focusNode: _noteFocus,
-              maxLength: 200,
-              minLines: 1,
-              maxLines: 3,
-              textCapitalization: TextCapitalization.sentences,
-              decoration: InputDecoration(labelText: tr('Note (optional)')),
+            Wrap(
+              spacing: 8,
+              children: [
+                for (final MapEntry(key: extra, value: name) in extras.entries)
+                  if (!_extras.contains(extra))
+                    ActionChip(
+                      key: ValueKey('budgetExtra-${extra.name}'),
+                      avatar: const AppIcon(Icons.add_rounded, size: 18),
+                      label: Text(name),
+                      onPressed: () => setState(() => _extras.add(extra)),
+                    ),
+              ],
             ),
             if (!_isNew)
               TextButton(
@@ -400,6 +530,99 @@ class _MultiBudgetEditorScreenState
                 style: TextButton.styleFrom(foregroundColor: AppColors.expense),
                 child: const Tr('Remove budget'),
               ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Ticks the categories a budget is for. Nothing is ticked to begin with in
+/// a new one. Pops the ones ticked.
+class _CategoriesSheet extends StatefulWidget {
+  const _CategoriesSheet({required this.all, required this.picked});
+
+  final List<CategoryRow> all;
+  final Set<int> picked;
+
+  @override
+  State<_CategoriesSheet> createState() => _CategoriesSheetState();
+}
+
+class _CategoriesSheetState extends State<_CategoriesSheet> {
+  late final _picked = {...widget.picked};
+
+  void _toggle(CategoryRow c, bool on) => setState(() {
+    if (!on) {
+      _picked.remove(c.id);
+      return;
+    }
+    _picked.add(c.id);
+    // Its subcategories now count through it.
+    _picked.removeAll([
+      for (final s in widget.all)
+        if (s.parentId == c.id) s.id,
+    ]);
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final ids = {for (final c in widget.all) c.id};
+    Widget tile(CategoryRow c, {bool sub = false, bool counted = false}) =>
+        CheckboxListTile(
+          key: ValueKey('budgetCategory-${c.id}'),
+          contentPadding: EdgeInsets.only(left: sub ? 44 : 20, right: 12),
+          secondary: KeyIcon(c.iconKey, color: Color(c.colorValue), size: 22),
+          title: Text(c.name),
+          value: counted || _picked.contains(c.id),
+          onChanged: counted ? null : (on) => _toggle(c, on ?? false),
+        );
+    return SafeArea(
+      top: false,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.sizeOf(context).height * 0.8,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
+              child: Text(
+                tr('A main category brings its subcategories with it. Spending '
+                    'inside a mode is never counted.'),
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ),
+            Flexible(
+              child: Material(
+                type: MaterialType.transparency,
+                child: ListView(
+                  shrinkWrap: true,
+                  children: [
+                    for (final c in widget.all)
+                      if (c.parentId == null || !ids.contains(c.parentId)) ...[
+                        tile(c),
+                        for (final s in widget.all)
+                          if (s.parentId == c.id)
+                            tile(s, sub: true, counted: _picked.contains(c.id)),
+                      ],
+                  ],
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+              child: FilledButton(
+                key: const Key('budgetCategoriesDone'),
+                onPressed: () => Navigator.of(context).pop(_picked),
+                child: const Tr('Done'),
+              ),
+            ),
           ],
         ),
       ),

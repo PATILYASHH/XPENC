@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 
 import '../../core/connector/ai/ai_memory.dart';
 import '../../core/connector/ai/ai_snapshot.dart';
@@ -19,9 +20,16 @@ final _aiStopPendingProvider = FutureProvider.autoDispose<bool>(
   (ref) async => !await AiMemory.isOn() && await AiMemory.mayBeShared(),
 );
 
+/// What went in without asking, for "Added by AI".
+final _autoLogProvider = FutureProvider.autoDispose<List<AiAnswer>>((ref) {
+  // Read again when a suggestion is answered.
+  ref.watch(aiSuggestionsProvider);
+  return AiMemory.autoLog();
+});
+
 /// Settings → CONECTR: everything XPENC passes on through the Connector app
-/// on this phone — what AI apps may read, whether they may suggest entries,
-/// and the dues PLANR gets. Android only.
+/// on this phone, in two parts — the CONECTR apps (PLANR, ORBTR), and AI
+/// apps, with what they may read and write in each module. Android only.
 class ConectrSettingsScreen extends ConsumerWidget {
   const ConectrSettingsScreen({super.key});
 
@@ -66,6 +74,48 @@ class ConectrSettingsScreen extends ConsumerWidget {
       tr('Upcoming dues'),
       tr("Reminders and bills, and when they're due"),
     ),
+    AiModule.trips => (
+      Icons.flight_takeoff_rounded,
+      tr('Trips & events'),
+      tr('Names, dates, budget and total spent'),
+    ),
+    AiModule.investments => (
+      Icons.show_chart_rounded,
+      tr('Investments'),
+      tr('What you hold, what it cost and the last price'),
+    ),
+    AiModule.payees => (
+      Icons.storefront_outlined,
+      tr('Payees'),
+      tr('Everyone you paid or who paid you, with totals'),
+    ),
+    AiModule.stats => (
+      Icons.insights_outlined,
+      tr('Stats'),
+      tr('Money in, money out and categories, for 12 months'),
+    ),
+  };
+
+  /// What an AI app can do in [m] once it may write there.
+  static String _canWrite(AiModule m) => switch (m) {
+    AiModule.accounts => tr('Add a cash, bank or prepaid account'),
+    AiModule.transactions => tr('Add money out, money in and transfers'),
+    AiModule.budgets => tr('Add budgets, and change limits and categories'),
+    AiModule.autoRules => tr('Add an Auto payment that repeats'),
+    AiModule.loans => tr('Add a loan'),
+    AiModule.goals => tr('Add a savings goal'),
+    AiModule.people => tr('Add who owes whom, and new people'),
+    AiModule.dues => tr('Add payment reminders'),
+    AiModule.trips => tr('Add a trip or event'),
+    AiModule.investments => tr('Add a holding, and update prices'),
+    AiModule.payees => tr('Rename a payee'),
+    AiModule.stats => tr('Nothing: Stats are worked out from your entries'),
+  };
+
+  static String _writeName(AiWrite w) => switch (w) {
+    AiWrite.off => tr('Off'),
+    AiWrite.ask => tr('Ask me'),
+    AiWrite.auto => tr('Auto'),
   };
 
   @override
@@ -80,6 +130,9 @@ class ConectrSettingsScreen extends ConsumerWidget {
     final access = ref.watch(aiAccessProvider).valueOrNull ?? const AiAccess();
     final stopPending = ref.watch(_aiStopPendingProvider).valueOrNull ?? false;
     final waiting = ref.watch(aiSuggestionsProvider).valueOrNull?.length ?? 0;
+    final log = locked
+        ? const <AiAnswer>[]
+        : ref.watch(_autoLogProvider).valueOrNull ?? const <AiAnswer>[];
     const pad = EdgeInsets.symmetric(horizontal: 16);
     const line = Divider(height: 1, indent: 60);
 
@@ -96,18 +149,89 @@ class ConectrSettingsScreen extends ConsumerWidget {
         children: [
           const _ConnectorStatus(),
           const SizedBox(height: 20),
-          _sectionLabel(theme, tr('AI apps can read')),
+          _sectionHead(
+            theme,
+            tr('Share with CONECTR apps'),
+            tr(
+              'Your other apps on this phone. It goes from app to app '
+              'through Connector.',
+            ),
+          ),
+          AppCard(
+            child: Column(
+              children: [
+                // PLANR is offline too; Connector carries the dues across.
+                AppSwitchListTile(
+                  contentPadding: pad,
+                  secondary: const AppIcon(Icons.event_available_outlined),
+                  title: const Text('PLANR'),
+                  subtitle: Tr(
+                    'Gets your reminders, bills, card bills and money lent, '
+                    'to remind you on time. Only names, amounts and dates — '
+                    'never balances.',
+                    style: muted,
+                  ),
+                  value: ref.watch(shareDuesWithPlanrProvider),
+                  onChanged: locked ? null : (v) => _setDues(context, ref, v),
+                ),
+                line,
+                AppListTile(
+                  key: const Key('conectrTaps'),
+                  contentPadding: pad,
+                  leading: const AppIcon(Icons.nfc_rounded),
+                  title: const Text('ORBTR'),
+                  subtitle: Tr(
+                    access.read
+                        ? 'Gets the names of your accounts and categories, '
+                              'so an NFC tag you tap can add an entry.'
+                        : 'NFC tags that add an entry. Turn on "Let AI apps '
+                              'read" below to use it: ORBTR gets your account '
+                              'names from the same copy.',
+                    style: muted,
+                  ),
+                  trailing: _state(theme, _writeName(access.taps)),
+                  onTap: locked || !access.read
+                      ? null
+                      : () => _openTaps(context, ref),
+                ),
+                line,
+                AppListTile(
+                  contentPadding: pad,
+                  leading: const AppIcon(Icons.hub_outlined),
+                  title: const Text('Connector'),
+                  subtitle: Tr(
+                    'Carries your backups, and entries you share with '
+                    'friends you linked. You choose both in the Connector '
+                    'app and in Persons.',
+                    style: muted,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 8, 4, 0),
+            child: Tr('FITNS and ExoMaps get nothing from XPENC.', style: muted),
+          ),
+          const SizedBox(height: 28),
+          _sectionHead(
+            theme,
+            tr('Share with AI'),
+            tr(
+              'AI apps you connect to CONECTR, like Claude and ChatGPT. What '
+              'they may read leaves this phone.',
+            ),
+          ),
           AppCard(
             child: Column(
               children: [
                 AppSwitchListTile(
                   contentPadding: pad,
                   secondary: const AppIcon(Icons.auto_awesome_outlined),
-                  title: const Tr('Share with AI through CONECTR'),
+                  title: const Tr('Let AI apps read'),
                   subtitle: Tr(
-                    'AI apps you connect to CONECTR, like Claude and ChatGPT, '
-                    'can read what you leave on below, and the names of your '
-                    'categories.',
+                    'They can read what you leave on below, and the names of '
+                    'your categories.',
                     style: muted,
                   ),
                   value: access.read,
@@ -135,30 +259,16 @@ class ConectrSettingsScreen extends ConsumerWidget {
                       child: const Tr('Try again'),
                     ),
                   ),
-                if (access.read)
-                  for (final m in AiModule.values) ...[
-                    line,
-                    _moduleTile(context, ref, m, access, locked, muted),
-                  ],
-              ],
-            ),
-          ),
-          const SizedBox(height: 20),
-          _sectionLabel(theme, tr('AI apps can write')),
-          AppCard(
-            child: Column(
-              children: [
+                line,
                 AppSwitchListTile(
                   contentPadding: pad,
                   secondary: const AppIcon(Icons.edit_note_rounded),
-                  title: const Tr('Suggest entries'),
+                  title: const Tr('Let AI apps write'),
                   subtitle: Tr(
                     access.read
-                        ? 'Transactions and reminders they suggest wait in '
-                              'your Review Inbox. Nothing is added until you '
-                              'accept it. While this is off, AI apps are '
-                              'told no, and any still waiting stay hidden.'
-                        : 'Turn on sharing above first. Without it, AI apps '
+                        ? 'Set each module to ask you first or to add by '
+                              'itself. Off here is off for all of them.'
+                        : 'Turn on reading above first. Without it, AI apps '
                               "can't suggest anything new.",
                     style: muted,
                   ),
@@ -186,28 +296,42 @@ class ConectrSettingsScreen extends ConsumerWidget {
                     onTap: () => context.push('/inbox'),
                   ),
                 ],
+                if (log.isNotEmpty) ...[
+                  line,
+                  AppListTile(
+                    contentPadding: pad,
+                    leading: const AppIcon(Icons.history_rounded),
+                    title: const Tr('Added without asking'),
+                    subtitle: Text(
+                      log.first.summary ?? '',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: muted,
+                    ),
+                    trailing: AppIcon(
+                      Icons.chevron_right_rounded,
+                      color: cs.onSurfaceVariant,
+                    ),
+                    onTap: () => _openLog(context, log),
+                  ),
+                ],
               ],
             ),
           ),
-          const SizedBox(height: 20),
-          _sectionLabel(theme, 'PLANR'),
-          // PLANR is offline too; Connector carries the dues across.
-          AppCard(
-            child: AppSwitchListTile(
-              contentPadding: pad,
-              secondary: const AppIcon(Icons.event_available_outlined),
-              title: const Tr('Send dues to PLANR'),
-              subtitle: Tr(
-                'Reminders, bills, card bills and money lent show up as '
-                'reminders in PLANR, passed on by the Connector app on '
-                'this phone. Only names, amounts and dates — never '
-                'balances.',
-                style: muted,
+          if (access.read) ...[
+            const SizedBox(height: 20),
+            _sectionLabel(theme, tr('What AI can do in each module')),
+            AppCard(
+              child: Column(
+                children: [
+                  for (final m in AiModule.values) ...[
+                    if (m != AiModule.values.first) line,
+                    _moduleTile(context, ref, m, access, locked),
+                  ],
+                ],
               ),
-              value: ref.watch(shareDuesWithPlanrProvider),
-              onChanged: locked ? null : (v) => _setDues(context, ref, v),
             ),
-          ),
+          ],
         ],
       ),
     );
@@ -219,18 +343,80 @@ class ConectrSettingsScreen extends ConsumerWidget {
     AiModule module,
     AiAccess access,
     bool locked,
-    TextStyle? muted,
   ) {
-    final (icon, title, subtitle) = _module(module);
-    return AppSwitchListTile(
+    final (icon, title, _) = _module(module);
+    final theme = Theme.of(context);
+    final read = access.modules.contains(module);
+    final write = access.writeFor(module);
+    return AppListTile(
+      key: ValueKey('aiModule-${module.name}'),
       contentPadding: const EdgeInsets.symmetric(horizontal: 16),
-      secondary: AppIcon(icon),
+      leading: AppIcon(icon),
       title: Text(title),
-      subtitle: Text(subtitle, style: muted),
-      value: access.modules.contains(module),
-      onChanged: locked ? null : (v) => _setModule(context, ref, module, v),
+      // What each one holds is in its sheet: here it has to fit a narrow
+      // phone, twelve rows long.
+      subtitle: Wrap(
+        spacing: 12,
+        children: [
+          _state(theme, tr('Read: {0}', [read ? tr('On') : tr('Off')])),
+          if (module.writable)
+            _state(
+              theme,
+              tr('Write: {0}', [_writeName(write)]),
+              strong: write == AiWrite.auto,
+            ),
+        ],
+      ),
+      trailing: AppIcon(
+        Icons.chevron_right_rounded,
+        color: theme.colorScheme.onSurfaceVariant,
+      ),
+      onTap: locked
+          ? null
+          : () => showAppSheet<void>(
+              context: context,
+              isScrollControlled: true,
+              showDragHandle: true,
+              builder: (_) => _ModuleSheet(
+                module: module,
+                onRead: (v) => _setModule(context, ref, module, v),
+                onWrite: (w) => _setWrite(context, ref, module, w),
+              ),
+            ),
     );
   }
+
+  Widget _state(ThemeData theme, String text, {bool strong = false}) => Text(
+    text,
+    style: theme.textTheme.labelMedium?.copyWith(
+      color: strong
+          ? theme.colorScheme.error
+          : theme.colorScheme.onSurfaceVariant,
+      fontWeight: strong ? FontWeight.w700 : null,
+    ),
+  );
+
+  Widget _sectionHead(ThemeData theme, String title, String about) => Padding(
+    padding: const EdgeInsets.fromLTRB(4, 0, 4, 12),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          title,
+          style: theme.textTheme.titleMedium?.copyWith(
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          about,
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+      ],
+    ),
+  );
 
   Widget _sectionLabel(ThemeData theme, String text) => Padding(
     padding: const EdgeInsets.fromLTRB(4, 0, 4, 10),
@@ -296,6 +482,139 @@ class ConectrSettingsScreen extends ConsumerWidget {
     // A new copy tells CONECTR's server too, and asks for a round.
     final told = await setAiSuggest(ref.read(dbProvider), on);
     if (!context.mounted) return;
+    _writeChanged(context, ref, told);
+  }
+
+  /// False when the user thought better of Auto.
+  Future<bool> _setWrite(
+    BuildContext context,
+    WidgetRef ref,
+    AiModule module,
+    AiWrite write,
+  ) async {
+    if (write == AiWrite.auto) {
+      final (_, title, _) = _module(module);
+      final sure = await _confirmAuto(
+        context,
+        title: tr('Let AI write in {0} without asking?', [title]),
+        can: _canWrite(module),
+        warning: switch (module) {
+          AiModule.autoRules => tr(
+            'An Auto payment goes on adding entries until you stop it.',
+          ),
+          AiModule.payees => tr(
+            "A rename changes every past entry with that payee, and can't be "
+            'undone.',
+          ),
+          AiModule.budgets => tr(
+            'It can change the limits you have now, and which categories a '
+            'budget of your own counts.',
+          ),
+          AiModule.people => tr(
+            'A wrong entry changes what a person owes you, or you them.',
+          ),
+          _ => null,
+        },
+      );
+      if (!sure || !context.mounted) return false;
+    }
+    final told = await setAiWrite(ref.read(dbProvider), [module], write);
+    if (context.mounted) _writeChanged(context, ref, told);
+    return true;
+  }
+
+  Future<void> _openTaps(BuildContext context, WidgetRef ref) =>
+      showAppSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        showDragHandle: true,
+        builder: (_) => _TapsSheet(
+          onChanged: (w) async {
+            if (w == AiWrite.auto &&
+                !await _confirmAuto(
+                  context,
+                  title: tr('Add NFC tag taps without asking?'),
+                  can: tr('Add the entry you set for that tag'),
+                  warning: tr('A tag tapped twice adds it twice.'),
+                  fromAi: false,
+                )) {
+              return;
+            }
+            final told = await setAiTaps(ref.read(dbProvider), w);
+            if (context.mounted) _writeChanged(context, ref, told);
+          },
+        ),
+      );
+
+  /// Says what Auto means before it's on.
+  Future<bool> _confirmAuto(
+    BuildContext context, {
+    required String title,
+    required String can,
+    String? warning,
+    bool fromAi = true,
+  }) async {
+    final points = [
+      can,
+      tr(
+        'It goes in the next time you open XPENC, with what already waits. '
+        'You see it only afterwards.',
+      ),
+      if (fromAi) ...[
+        tr(
+          'AI makes mistakes. A wrong amount, a wrong account or the same '
+          'entry twice changes your balances and stats.',
+        ),
+        tr(
+          'Something an AI app reads elsewhere, like a web page or an '
+          'email, can trick it into adding things.',
+        ),
+      ],
+      ?warning,
+      tr(
+        'At most {0} a day go in like this. The rest wait in the Review '
+        'Inbox.',
+        [aiAutoDailyLimit],
+      ),
+      tr(
+        "It can't delete entries or move real money, and what it adds is "
+        'listed under "Added without asking".',
+      ),
+    ];
+    return await showAppDialog<bool>(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: Text(title),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (final point in points)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: Text('•  $point'),
+                    ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(false),
+                child: const Tr('Cancel'),
+              ),
+              TextButton(
+                key: const Key('allowAuto'),
+                onPressed: () => Navigator.of(context).pop(true),
+                child: const Tr('Allow Auto'),
+              ),
+            ],
+          ),
+        ) ??
+        false;
+  }
+
+  void _writeChanged(BuildContext context, WidgetRef ref, bool told) {
     ref
       ..invalidate(aiAccessProvider)
       ..invalidate(aiSuggestionsProvider);
@@ -308,6 +627,45 @@ class ConectrSettingsScreen extends ConsumerWidget {
       ),
     );
   }
+
+  Future<void> _openLog(BuildContext context, List<AiAnswer> log) =>
+      showAppSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        showDragHandle: true,
+        builder: (context) => SafeArea(
+          top: false,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxHeight: MediaQuery.sizeOf(context).height * 0.7,
+            ),
+            child: Material(
+              type: MaterialType.transparency,
+              child: ListView(
+                shrinkWrap: true,
+                children: [
+                  for (final a in log)
+                    AppListTile(
+                      leading: AppIcon(
+                        a.status == 'applied'
+                            ? Icons.check_rounded
+                            : Icons.error_outline_rounded,
+                      ),
+                      title: Text(a.summary ?? ''),
+                      subtitle: Text(
+                        [
+                          if (a.at case final at?)
+                            DateFormat('d MMM yyyy, h:mm a').format(at),
+                          if (a.status != 'applied') tr('Not added'),
+                        ].join(' · '),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
 
   Future<void> _setDues(BuildContext context, WidgetRef ref, bool on) async {
     final db = ref.read(dbProvider);
@@ -332,6 +690,153 @@ class ConectrSettingsScreen extends ConsumerWidget {
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
         ..showSnackBar(SnackBar(content: Text(message)));
+}
+
+/// Off, Ask or Auto, with what each does.
+class _WriteChoice extends StatelessWidget {
+  const _WriteChoice({required this.value, required this.onChanged});
+
+  final AiWrite value;
+
+  /// Null while it can't be chosen.
+  final ValueChanged<AiWrite>? onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Column(
+      children: [
+        for (final (write, title, about) in [
+          (AiWrite.off, tr('Off'), tr('Nothing can be written here')),
+          (
+            AiWrite.ask,
+            tr('Ask me'),
+            tr('It waits in your Review Inbox until you accept it'),
+          ),
+          (
+            AiWrite.auto,
+            tr('Auto'),
+            tr('It goes in without asking, the next time XPENC is open'),
+          ),
+        ])
+          AppListTile(
+            key: ValueKey('aiWrite-${write.name}'),
+            enabled: onChanged != null,
+            leading: AppIcon(
+              write == value
+                  ? Icons.radio_button_checked_rounded
+                  : Icons.radio_button_off_rounded,
+              color: write == value ? cs.primary : null,
+            ),
+            title: Text(title),
+            subtitle: Text(about),
+            onTap: onChanged == null || write == value
+                ? null
+                : () => onChanged!(write),
+          ),
+      ],
+    );
+  }
+}
+
+/// One module's Read and Write.
+class _ModuleSheet extends ConsumerWidget {
+  const _ModuleSheet({
+    required this.module,
+    required this.onRead,
+    required this.onWrite,
+  });
+
+  final AiModule module;
+  final ValueChanged<bool> onRead;
+  final ValueChanged<AiWrite> onWrite;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final access = ref.watch(aiAccessProvider).valueOrNull ?? const AiAccess();
+    final (_, title, about) = ConectrSettingsScreen._module(module);
+    final read = access.modules.contains(module);
+    final needsRead = module.writeNeedsRead && !read;
+    return _ChoiceSheet(
+      title: title,
+      children: [
+        AppSwitchListTile(
+          key: const Key('aiRead'),
+          title: const Tr('Read'),
+          subtitle: Text(about),
+          value: read,
+          onChanged: onRead,
+        ),
+        AppListTile(
+          title: const Tr('Write'),
+          subtitle: Text(
+            module.writable && !access.suggest
+                ? tr('Turn on "Let AI apps write" first')
+                : module.writable && needsRead
+                ? tr('Turn on Read first')
+                : ConectrSettingsScreen._canWrite(module),
+          ),
+        ),
+        if (module.writable)
+          _WriteChoice(
+            value: access.writeFor(module),
+            onChanged: needsRead || !access.suggest ? null : onWrite,
+          ),
+      ],
+    );
+  }
+}
+
+/// What a tapped NFC tag may do.
+class _TapsSheet extends ConsumerWidget {
+  const _TapsSheet({required this.onChanged});
+
+  final ValueChanged<AiWrite> onChanged;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => _ChoiceSheet(
+    title: tr('NFC tags from ORBTR'),
+    children: [
+      _WriteChoice(
+        value: ref.watch(aiAccessProvider).valueOrNull?.taps ?? AiWrite.off,
+        onChanged: onChanged,
+      ),
+    ],
+  );
+}
+
+class _ChoiceSheet extends StatelessWidget {
+  const _ChoiceSheet({required this.title, required this.children});
+
+  final String title;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => SafeArea(
+    top: false,
+    child: SingleChildScrollView(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: Material(
+        type: MaterialType.transparency,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
+              child: Text(
+                title,
+                style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+            ...children,
+          ],
+        ),
+      ),
+    ),
+  );
 }
 
 /// Whether the Connector app is here and signed in, and the way into it —

@@ -307,23 +307,27 @@
         everything else stay in XPENC. Connector keeps the list in its own storage on the phone
         and gives it to PLANR alone; neither Connector nor PLANR sends it anywhere, and PLANR
         has no internet permission. This is on by default. Turn it off in Settings &rarr;
-        CONECTR &rarr; Send dues to PLANR: Connector deletes the list and PLANR clears
+        CONECTR &rarr; PLANR: Connector deletes the list and PLANR clears
         its XPENC reminders.
       </p>
 
       <p>
         <strong>Sharing with AI apps.</strong> On Android you can turn on Settings &rarr; CONECTR &rarr;
-        Share with AI through CONECTR. It is <strong>off by default</strong>. While it's on, XPENC
+        Let AI apps read. It is <strong>off by default</strong>. While it's on, XPENC
         hands the Connector app a copy of what you leave on there: your open accounts and balances, categories,
         about the last 400 days of transactions (with payees, notes and tags), budgets,
         Auto payments, loans, goals, the people you have a balance with (name, balance,
         due date) and upcoming dues. You can turn each of these off on its own, except
-        the names of your categories. Connector uploads it to your CONECTR account on its
+        the names of your categories. Trips, investments, payees with totals, and 12
+        months of stats are left out unless you turn them on. Connector uploads it to your CONECTR account on its
         server, where the AI apps you connected and approved, such as Claude or ChatGPT,
         can read it. What such an app then does with it is covered by that app's own
         privacy policy. The copy is replaced each time you use XPENC. AI apps can suggest
-        an entry or a reminder; nothing is added until you accept it in XPENC, and your
-        answer goes back to them. You can turn suggestions off there too. Receipt photos, your PIN and the duress ledger are
+        changes, such as an entry, a reminder or a budget; you choose for each part of XPENC whether
+        that's off, asks you first, or goes in by itself. Nothing goes in by itself unless you
+        choose that. What came of each suggestion goes back to them. If you use ORBTR, it reads
+        the names of your accounts and categories from the same copy on your phone, so an NFC tag
+        you tap can add an entry; you can turn that off on the same page. Receipt photos, your PIN and the duress ledger are
         never included. Turning it off asks Connector to delete the server's copy; if
         Connector can't be reached, XPENC says so and asks again each time you open it.
         What an AI app has already read can't be taken back. XPENC itself still has no

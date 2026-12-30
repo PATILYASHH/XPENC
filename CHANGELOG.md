@@ -8,6 +8,30 @@ Release process: see [docs/RELEASING.md](docs/RELEASING.md).
 
 ## [Unreleased]
 
+### Added
+- **Budgets of your own that start empty.** Budgets → **New budget**: name it
+  ("2027"), add only the categories it's for, and give each its own limit.
+  Your category budgets stay as they are, and nothing needs archiving first.
+  Make as many as you like.
+- **A budget for a whole year.** Pick the year, or your own dates, and choose
+  whether the limits start again every month.
+- **AI apps can suggest budget changes** through CONECTR: a new budget, a new
+  limit, or a category added or taken out. The Review Inbox shows what would
+  change, and nothing does until you accept it.
+- **Settings → CONECTR in two parts.** "Share with CONECTR apps" lists which
+  of your apps get something from XPENC, what and why, each with its own
+  switch. "Share with AI" has Read and Write for every module.
+- **Choose how AI apps write, module by module:** Off, Ask me, or Auto. Ask
+  waits in the Review Inbox as before. Auto goes in by itself the next time
+  XPENC is open: XPENC first says what can go wrong, takes at most 20 a day,
+  and lists each one under "Added without asking". Auto is off until you
+  choose it.
+- **AI apps can suggest more:** accounts, loans, goals, money lent and
+  borrowed, Auto payments, trips, investments and their prices, and renaming
+  a payee. They can't delete anything.
+- **Share trips, investments, payees and stats** with AI apps. All four are
+  off until you turn them on.
+
 ## [1.6.8] — 2026-12-26
 
 ### Added

@@ -315,7 +315,7 @@ class AppDatabase extends _$AppDatabase {
   static const decoyDatabaseName = 'money_manager_2';
 
   @override
-  int get schemaVersion => 120;
+  int get schemaVersion => 121;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -1112,6 +1112,15 @@ class AppDatabase extends _$AppDatabase {
         // Saving up for a planned trip: its goal and Auto rule.
         await _addColumnIfMissing(m, modes, modes.goalAccountId);
         await _addColumnIfMissing(m, modes, modes.savingRuleId);
+      }
+      if (from < 121) {
+        // Budgets with a limit per category, and ones for a year.
+        await _addColumnIfMissing(m, multiBudgets, multiBudgets.renewsMonthly);
+        await _addColumnIfMissing(
+          m,
+          multiBudgetCategories,
+          multiBudgetCategories.amount,
+        );
       }
     },
     beforeOpen: (details) async {
@@ -9584,6 +9593,19 @@ class AppDatabase extends _$AppDatabase {
       modeCategories,
     )..where((l) => l.categoryId.equals(fromId))).go();
 
+    // Both in one budget, each with its own limit: the one left gets both.
+    await customUpdate(
+      'UPDATE multi_budget_categories SET amount = amount + ('
+      'SELECT f.amount FROM multi_budget_categories f '
+      'WHERE f.budget_id = multi_budget_categories.budget_id '
+      'AND f.category_id = ?1) '
+      'WHERE category_id = ?2 AND amount IS NOT NULL AND EXISTS ('
+      'SELECT 1 FROM multi_budget_categories f '
+      'WHERE f.budget_id = multi_budget_categories.budget_id '
+      'AND f.category_id = ?1 AND f.amount IS NOT NULL)',
+      variables: [Variable.withInt(fromId), Variable.withInt(intoId)],
+      updates: {multiBudgetCategories},
+    );
     await customUpdate(
       'UPDATE OR IGNORE multi_budget_categories SET category_id = ? '
       'WHERE category_id = ?',

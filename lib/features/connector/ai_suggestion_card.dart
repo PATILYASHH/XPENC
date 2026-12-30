@@ -11,6 +11,7 @@ import '../../core/l10n/l10n.dart';
 import '../../core/platform/platform_features.dart';
 import '../../core/widgets/app_surfaces.dart';
 import '../../data/providers.dart';
+import '../investments/investment_sheets.dart' show holdingsProvider;
 
 /// The AI apps' suggestions Connector holds for XPENC, read again whenever
 /// Connector says they changed. Never any in the duress decoy.
@@ -116,7 +117,7 @@ class _AiSuggestionCardState extends ConsumerState<AiSuggestionCard> {
       ref.read(dbProvider),
       widget.suggestion,
     );
-    if (error == null) return (true, tr('Added'));
+    if (error == null) return (true, tr('Saved'));
     // One that couldn't be applied is answered too; only one that couldn't
     // even be written down stays.
     final answered = await _isAnswered();
@@ -177,6 +178,19 @@ class _AiSuggestionCardState extends ConsumerState<AiSuggestionCard> {
               s,
               accounts: ref.watch(accountMapProvider),
               categories: ref.watch(categoryMapProvider),
+              categoryBudgets: s.module == AiModule.budgets
+                  ? ref.watch(budgetsProvider).valueOrNull ?? const []
+                  : const [],
+              budgets: s.module == AiModule.budgets
+                  ? ref.watch(multiBudgetsProvider).valueOrNull ?? const []
+                  : const [],
+              people: s.module == AiModule.people
+                  ? ref.watch(allPersonsByIdProvider)
+                  : const {},
+              holdings: s.module == AiModule.investments
+                  ? ref.watch(holdingsProvider).valueOrNull ??
+                        const []
+                  : const [],
             ))
               Padding(
                 padding: const EdgeInsets.only(bottom: 4),

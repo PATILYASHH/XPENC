@@ -794,17 +794,20 @@ final _spendBetweenProvider = StreamProvider.autoDispose
     );
 
 /// A budget over several categories joined with what was spent. [categories]
-/// are the ones picked (archived ones included); [window] is the dates it
-/// covers.
+/// are the ones picked (archived ones included), [lines] the same with each
+/// one's own limit and spend; [window] is the dates it covers.
 typedef MultiBudgetProgress = ({
   MultiBudgetRow budget,
   List<CategoryRow> categories,
+  List<MultiBudgetLine> lines,
   ({DateTime start, DateTime end}) window,
   Money spent,
   double fraction,
   bool overspent,
   bool nearingLimit,
 });
+
+typedef MultiBudgetLine = ({CategoryRow category, Money? limit, Money spent});
 
 /// Each one over its own dates, or the month being viewed. Reads the real
 /// spend, not [overflowAdjustedSpendProvider]: Overflow moves an excess
@@ -822,21 +825,20 @@ final multiBudgetProgressProvider =
                 const <CategoryRow>[])
           c.id: c,
       };
-      final month = budgetPeriodFor(
-        ref.watch(selectedMonthProvider),
-        ref.watch(budgetStartDayProvider),
-      );
+      final month = ref.watch(selectedMonthProvider);
+      final startDay = ref.watch(budgetStartDayProvider);
       return [
-        for (final (:budget, :categoryIds) in budgets)
+        for (final (:budget, :categoryIds, :limits) in budgets)
           () {
-            final window = budget.hasDates ? budget.dateWindow : month;
+            final window = budget.windowFor(month, startDay);
             final spend = budget.hasDates
                 ? ref.watch(_spendBetweenProvider(window)).valueOrNull
                 : ref.watch(spendByCategoryProvider).valueOrNull;
-            var spent = const Money.zero();
-            for (final id in multiBudgetCoverage(categoryIds, all.values)) {
-              spent += spend?[id] ?? const Money.zero();
-            }
+            Money spentIn(Set<int> picked) => sumOfLimits([
+              for (final id in multiBudgetCoverage(picked, all.values))
+                ?spend?[id],
+            ]);
+            final spent = spentIn(categoryIds);
             final fraction = budget.amount.isZero || !spent.isPositive
                 ? 0.0
                 : spent.paise / budget.amount.paise;
@@ -846,6 +848,11 @@ final multiBudgetProgressProvider =
               categories: [
                 for (final c in all.values)
                   if (categoryIds.contains(c.id)) c,
+              ],
+              lines: [
+                for (final c in all.values)
+                  if (categoryIds.contains(c.id))
+                    (category: c, limit: limits[c.id], spent: spentIn({c.id})),
               ],
               window: window,
               spent: spent,

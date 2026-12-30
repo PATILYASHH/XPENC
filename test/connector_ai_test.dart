@@ -10,6 +10,9 @@ import 'package:xpenc/core/connector/ai/ai_requests.dart';
 import 'package:xpenc/core/connector/ai/ai_snapshot.dart';
 import 'package:xpenc/core/money.dart';
 import 'package:xpenc/data/database.dart';
+import 'package:xpenc/data/investments_db.dart';
+import 'package:xpenc/data/modes_db.dart';
+import 'package:xpenc/data/multi_budgets_db.dart';
 import 'package:xpenc/data/tables.dart';
 
 /// "Share with AI through CONECTR": the snapshot XPENC hands Connector, and
@@ -376,6 +379,179 @@ void main() {
       expect(await waitingSuggestions(requests()), hasLength(1));
     });
 
+    /// [n] suggestions of ₹1 each, from an AI app unless [fromAi] says not.
+    List<AiSuggestion> many(int n, {bool? fromAi = true}) => [
+      for (var i = 0; i < n; i++)
+        AiSuggestion(
+          id: 'm$i',
+          action: 'add_transaction',
+          summary: 'Add $i',
+          payload: {
+            'type': 'expense',
+            'amount': 100,
+            'accountId': bank,
+            'date': '2026-12-20',
+          },
+          fromAi: fromAi,
+        ),
+    ];
+
+    test('from the start: what was there asks, the rest is off', () async {
+      await AiMemory.setOn(true);
+      final a = await AiMemory.access();
+      for (final m in AiModule.values) {
+        final before = {
+          AiModule.transactions,
+          AiModule.dues,
+          AiModule.budgets,
+        }.contains(m);
+        expect(a.writeFor(m), before ? AiWrite.ask : AiWrite.off, reason: '$m');
+        expect(a.modules.contains(m), !m.optIn, reason: '$m');
+      }
+      expect(a.taps, AiWrite.ask);
+      await publishAiSnapshot(db);
+      expect(lastCopy()['writes'], {
+        'transactions': 'ask',
+        'budgets': 'ask',
+        'dues': 'ask',
+      });
+      expect(lastCopy()['without'], isEmpty);
+      for (final key in ['trips', 'investments', 'payees', 'stats']) {
+        expect(lastCopy().containsKey(key), isFalse, reason: key);
+      }
+    });
+
+    test('trips, investments, payees and stats are in it once shared', () async {
+      final now = DateTime.now();
+      await db.addMode(name: 'Goa', iconKey: 'travel', colorValue: 1);
+      final group = await db.addInvestmentGroup(
+        name: 'Stocks',
+        colorValue: 1,
+        iconKey: 'stocks',
+      );
+      await db.addHolding(
+        groupId: group,
+        name: 'TCS',
+        quantity: 2,
+        buyPrice: 3000.5,
+        boughtAt: now,
+      );
+      await db.addTransaction(
+        type: TxType.expense,
+        amount: const Money(700),
+        accountId: bank,
+        categoryId: food,
+        date: now,
+        payee: 'Zomato',
+      );
+      await AiMemory.setOn(true);
+      for (final m in AiModule.values.where((m) => m.optIn)) {
+        await AiMemory.setModule(m, true);
+      }
+      await publishAiSnapshot(db);
+      final copy = lastCopy();
+      expect((copy['trips']! as List).single['name'], 'Goa');
+      final held = (copy['investments']! as List).single as Map;
+      expect((held['group'], held['buyPrice']), ('Stocks', 3000.5));
+      final payee = (copy['payees']! as List).single as Map;
+      expect((payee['name'], payee['paid']), ('Zomato', 700));
+      expect(
+        (copy['stats']! as List).fold<int>(
+          0,
+          (sum, m) => sum + (m['expense'] as int),
+        ),
+        700,
+      );
+    });
+
+    test('writing needs reading, but for entries and reminders', () async {
+      await AiMemory.setOn(true);
+      await AiMemory.setWrite(AiModule.values, AiWrite.auto);
+      await AiMemory.setModule(AiModule.loans, false);
+      await AiMemory.setModule(AiModule.transactions, false);
+      final a = await AiMemory.access();
+      expect(a.writeFor(AiModule.loans), AiWrite.off);
+      expect(a.writeFor(AiModule.trips), AiWrite.off, reason: 'never shared');
+      expect(a.writeFor(AiModule.transactions), AiWrite.auto);
+      expect(a.writeFor(AiModule.stats), AiWrite.off);
+      await AiMemory.setSuggest(false);
+      final off = await AiMemory.access();
+      expect(
+        AiModule.values.map(off.writeFor),
+        everyElement(AiWrite.off),
+        reason: 'the main switch is off for all',
+      );
+    });
+
+    test('Auto adds by itself, tells the AI app, and is in the log', () async {
+      await AiMemory.setOn(true);
+      expect((await autoAcceptSuggestions(db, many(1))).added, 0);
+      expect(await all(), isEmpty);
+
+      await setAiWrite(db, [AiModule.transactions], AiWrite.auto);
+      expect(lastCopy()['without'], ['add_transaction']);
+      expect((await autoAcceptSuggestions(db, many(1))).added, 1);
+      expect((await autoAcceptSuggestions(db, many(1))).added, 0);
+      expect(await all(), hasLength(1));
+      expect((sent('aiAnswer').last! as Map)['status'], 'applied');
+      AiMemory.debugForget();
+      final log = (await AiMemory.autoLog()).single;
+      expect((log.summary, log.status), ('Add 0', 'applied'));
+    });
+
+    test('Auto is only for what surely came from an AI app; tags have '
+        'their own', () async {
+      await AiMemory.setOn(true);
+      await AiMemory.setWrite([AiModule.transactions], AiWrite.auto);
+      await autoAcceptSuggestions(db, many(1, fromAi: null));
+      await autoAcceptSuggestions(db, many(1, fromAi: false));
+      expect(await all(), isEmpty);
+
+      await AiMemory.setTaps(AiWrite.auto);
+      await autoAcceptSuggestions(db, many(1, fromAi: null));
+      expect(await all(), isEmpty);
+      await autoAcceptSuggestions(db, many(1, fromAi: false));
+      expect(await all(), hasLength(1));
+    });
+
+    test('past a day of 20, the rest wait to be asked about', () async {
+      await AiMemory.setOn(true);
+      await AiMemory.setWrite([AiModule.transactions], AiWrite.auto);
+      final done = await autoAcceptSuggestions(db, many(aiAutoDailyLimit + 5));
+      expect(done.added, aiAutoDailyLimit);
+      expect(await all(), hasLength(aiAutoDailyLimit));
+    });
+
+    test('Auto stops when sharing does', () async {
+      await AiMemory.setWrite([AiModule.transactions], AiWrite.auto);
+      await autoAcceptSuggestions(db, many(1));
+      expect(await all(), isEmpty);
+    });
+
+    test('one that XPENC refuses counts as failed, and is not tried again',
+        () async {
+      await AiMemory.setOn(true);
+      await AiMemory.setWrite([AiModule.transactions], AiWrite.auto);
+      await db.archiveAccount(bank);
+      final done = await autoAcceptSuggestions(db, many(1));
+      expect((done.added, done.failed), (0, 1));
+      expect((await autoAcceptSuggestions(db, many(1))).failed, 0);
+      expect((await AiMemory.autoLog()).single.status, 'failed');
+    });
+
+    test('tags keep what they had when AI writing is switched', () async {
+      await AiMemory.setSuggest(false);
+      expect((await AiMemory.access()).taps, AiWrite.ask);
+      AiMemory.debugForget();
+      // Off before tags had a choice of their own: they were off too.
+      File(
+        '${AiMemory.debugDir!.path}/ai_sharing.json',
+      ).writeAsStringSync('{"suggest":false}');
+      expect((await AiMemory.access()).taps, AiWrite.off);
+      await AiMemory.setSuggest(true);
+      expect((await AiMemory.access()).taps, AiWrite.off);
+    });
+
     test('never turned on: Connector hears nothing', () async {
       await syncAiSharing(db);
       expect(calls, isEmpty);
@@ -592,6 +768,274 @@ void main() {
       expect(r.amount?.paise, 2500000);
       expect(r.dueDate, DateTime(2027, 1, 1));
       expect(r.notifyDaysBefore, 2);
+    });
+
+    test('makes a budget of its own, then changes only what is named', () async {
+      final fuel = await db.addCategory(
+        name: 'Fuel test',
+        kind: CategoryKind.expense,
+        colorValue: 0xFF000000,
+        iconKey: 'other',
+      );
+      await db.upsertBudget(categoryId: food, amount: const Money(100));
+      final made = await applySuggestion(
+        db,
+        s('add_budget', {
+          'name': '2027',
+          'categories': [
+            {'categoryId': food, 'limit': 800000},
+          ],
+          'startDate': '2027-01-01',
+          'endDate': '2027-12-31',
+          'renewsMonthly': true,
+        }),
+      );
+      final before = (await db.watchMultiBudgets().first).single;
+      expect(made['budgetId'], before.budget.id);
+      final change = s('update_budget', {
+        'id': before.budget.id,
+        'categories': [
+          {'categoryId': food, 'limit': 900000},
+          {'categoryId': fuel, 'limit': 100000},
+        ],
+      });
+      final details = {
+        for (final (l, v) in suggestionDetails(
+          change,
+          accounts: const {},
+          categories: {
+            for (final c in await db.watchAllCategories().first) c.id: c,
+          },
+          budgets: [before],
+        ))
+          l: v,
+      };
+      expect(details['Food test'], contains('→'));
+      expect(details['Total limit'], contains('10,000'));
+      await applySuggestion(db, change);
+      final after = (await db.watchMultiBudgets().first).single;
+      expect(after.budget.name, '2027');
+      expect(after.budget.renewsMonthly, isTrue);
+      expect(after.budget.startDate, DateTime(2027));
+      expect(after.budget.amount.paise, 1000000);
+      expect(after.limits[fuel]?.paise, 100000);
+      // The category's own budget is another thing.
+      expect((await db.watchBudgets().first).single.amount.paise, 100);
+
+      final shared = await ownBudgetsWithSpend(db, DateTime(2026, 12, 30));
+      final snapshot = buildAiSnapshot(
+        now: DateTime(2026, 12, 30),
+        currency: 'INR',
+        accounts: const [],
+        categories: const [],
+        transactions: const [],
+        ownBudgets: shared,
+      );
+      final own = (snapshot['ownBudgets'] as List).single as Map;
+      expect(own['name'], '2027');
+      expect(own['categories'], hasLength(2));
+    });
+
+    test('a category budget keeps its note and alerts', () async {
+      await db.upsertBudget(
+        categoryId: food,
+        amount: const Money(100),
+        alertLevels: [50, 90],
+        note: 'Keep',
+      );
+      await applySuggestion(
+        db,
+        s('set_category_budget', {'categoryId': food, 'amount': 700}),
+      );
+      final b = (await db.watchBudgets().first).single;
+      expect(b.amount.paise, 700);
+      expect(b.note, 'Keep');
+      expect(b.alertLevels, '50,90');
+      expect(b.alertThresholdPct, 50);
+    });
+
+    test('refuses a budget that makes no sense', () async {
+      for (final bad in [
+        s('set_category_budget', {'categoryId': salary, 'amount': 700}),
+        s('set_category_budget', {'categoryId': food, 'amount': 0}),
+        s('update_budget', {'id': 99, 'name': 'x'}),
+        s('add_budget', {
+          'name': 'x',
+          'categories': [
+            {'categoryId': 9999, 'limit': 1},
+          ],
+        }),
+      ]) {
+        await expectLater(
+          applySuggestion(db, bad),
+          throwsA(isA<AiApplyException>()),
+        );
+      }
+      await expectLater(
+        applySuggestion(db, s('add_budget', {'name': 'x'})),
+        throwsArgumentError,
+      );
+      expect(await db.watchBudgets().first, isEmpty);
+      expect(await db.watchMultiBudgets().first, isEmpty);
+    });
+
+    test('adds an account, a loan and a goal', () async {
+      final cash = await applySuggestion(
+        db,
+        s('add_account', {'name': 'Wallet', 'type': 'cash', 'balance': 5000}),
+      );
+      final account = await db.watchAccount(cash['accountId']! as int).first;
+      expect((account!.name, account.type), ('Wallet', AccountType.cash));
+      expect(account.openingBalance.paise, 5000);
+
+      await applySuggestion(
+        db,
+        s('add_loan', {
+          'name': 'Car',
+          'principal': 50000000,
+          'emi': 1000000,
+          'ratePct': 9.5,
+          'tenureMonths': 60,
+          'startDate': '2026-12-01',
+        }),
+      );
+      await applySuggestion(
+        db,
+        s('add_goal', {
+          'name': 'Bike',
+          'target': 9000000,
+          'targetDate': '2027-12-01',
+        }),
+      );
+      final accounts = await db.select(db.accounts).get();
+      expect(
+        {for (final a in accounts) a.name: a.type},
+        containsPair('Car', AccountType.loan),
+      );
+      expect(accounts.map((a) => a.name), contains('Bike'));
+      await expectLater(
+        applySuggestion(db, s('add_account', {'name': 'x', 'type': 'loan'})),
+        throwsA(isA<AiApplyException>()),
+      );
+    });
+
+    test('a person entry finds the person, or makes them', () async {
+      Map<String, dynamic> lent(Map<String, dynamic> who) => {
+        ...who,
+        'direction': 'theyOwe',
+        'amount': 50000,
+        'date': '2026-12-20',
+      };
+      final first = await applySuggestion(
+        db,
+        s('add_person_entry', lent({'person': 'Parth'})),
+      );
+      final again = await applySuggestion(
+        db,
+        s('add_person_entry', lent({'person': ' parth '})),
+      );
+      expect(again['personId'], first['personId']);
+      expect(await db.watchPersons().first, hasLength(1));
+      await expectLater(
+        applySuggestion(db, s('add_person_entry', lent({'personId': 99}))),
+        throwsA(isA<AiApplyException>()),
+      );
+    });
+
+    test('an Auto payment starts today or later, never earlier', () async {
+      final now = DateTime.now();
+      String iso(DateTime d) => d.toIso8601String().substring(0, 10);
+      Map<String, dynamic> rent(DateTime from, [int? category]) => {
+        'name': 'Rent',
+        'kind': 'expense',
+        'amount': 1500000,
+        'accountId': bank,
+        'categoryId': category ?? food,
+        'frequency': 'monthly',
+        'startsOn': iso(from),
+      };
+      await applySuggestion(
+        db,
+        s('add_auto_rule', rent(DateTime(now.year, now.month, now.day + 3))),
+      );
+      expect(await db.select(db.recurringRules).get(), hasLength(1));
+      await expectLater(
+        applySuggestion(
+          db,
+          s('add_auto_rule', rent(DateTime(now.year, now.month, now.day - 3))),
+        ),
+        throwsA(isA<AiApplyException>()),
+      );
+      await expectLater(
+        applySuggestion(db, s('add_auto_rule', rent(now, salary))),
+        throwsA(anything),
+      );
+      expect(await db.select(db.recurringRules).get(), hasLength(1));
+    });
+
+    test('adds a trip and a holding, and gives it a new price', () async {
+      await applySuggestion(
+        db,
+        s('add_trip', {
+          'name': 'Goa',
+          'startDate': '2027-02-01',
+          'endDate': '2027-02-05',
+          'budget': 2000000,
+        }),
+      );
+      expect((await db.watchModes().first).single.budget!.paise, 2000000);
+
+      Map<String, dynamic> share(String group) => {
+        'group': group,
+        'name': 'TCS',
+        'quantity': 2,
+        'buyPrice': 3000.5,
+        'boughtAt': '2026-12-01',
+      };
+      final made = await applySuggestion(db, s('add_holding', share('Shares')));
+      await applySuggestion(db, s('add_holding', share('shares')));
+      expect(
+        (await db.watchInvestmentGroups().first).where(
+          (g) => g.name.toLowerCase() == 'shares',
+        ),
+        hasLength(1),
+      );
+      final id = made['holdingId']! as int;
+      final change = s('update_holding_price', {'id': id, 'price': 3100});
+      final details = suggestionDetails(
+        change,
+        accounts: const {},
+        categories: const {},
+        holdings: await db.watchHoldings().first,
+      );
+      expect(details.map((d) => d.$2), contains(contains('3100.0')));
+      await applySuggestion(db, change);
+      final held = (await db.watchHoldings().first).where((h) => h.id == id);
+      expect(held.single.currentPrice, 3100);
+      await expectLater(
+        applySuggestion(db, s('update_holding_price', {'id': 99, 'price': 1})),
+        throwsA(isA<AiApplyException>()),
+      );
+    });
+
+    test('renames a payee on every entry', () async {
+      for (var i = 0; i < 2; i++) {
+        await db.addTransaction(
+          type: TxType.expense,
+          amount: const Money(100),
+          accountId: bank,
+          categoryId: food,
+          date: DateTime(2026, 12, 1 + i),
+          payee: 'ZOMATO LTD',
+        );
+      }
+      final rename = s('rename_payee', {'from': 'ZOMATO LTD', 'to': 'Zomato'});
+      await applySuggestion(db, rename);
+      expect((await all()).map((t) => t.payee), ['Zomato', 'Zomato']);
+      await expectLater(
+        applySuggestion(db, rename),
+        throwsA(isA<AiApplyException>()),
+      );
     });
 
     test('anything else is unsupported', () async {

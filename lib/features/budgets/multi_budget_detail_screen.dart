@@ -70,13 +70,25 @@ class MultiBudgetDetailScreen extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Text(
-                    b.hasDates
+                    b.hasDates && !b.renewsMonthly
                         ? multiBudgetDatesLabel(p.window.start, p.window.end)
-                        : DateFormat('MMMM yyyy').format(month),
+                        : DateFormat('MMMM yyyy').format(
+                            b.hasDates
+                                ? budgetPeriodAnchorFor(
+                                    p.window.start,
+                                    startDay,
+                                  )
+                                : month,
+                          ),
                     style: theme.textTheme.labelLarge?.copyWith(
                       color: cs.onSurfaceVariant,
                     ),
                   ),
+                  if (b.renewsMonthly)
+                    Text(
+                      multiBudgetDatesLabel(b.startDate!, b.endDate!),
+                      style: muted,
+                    ),
                   if (!b.hasDates && startDay != 1)
                     Text(budgetPeriodRangeLabel(month, startDay), style: muted),
                   const SizedBox(height: 16),
@@ -117,6 +129,8 @@ class MultiBudgetDetailScreen extends ConsumerWidget {
           const SizedBox(height: 20),
           if (p.categories.isEmpty)
             Tr('No categories picked', style: muted)
+          else if (p.lines.any((l) => l.limit != null))
+            for (final l in p.lines) _LineTile(line: l)
           else
             Wrap(
               spacing: 8,
@@ -155,6 +169,69 @@ class MultiBudgetDetailScreen extends ConsumerWidget {
           else
             for (final t in txs)
               BudgetTxRow(entry: t, accountName: accounts[t.tx.accountId]?.name),
+        ],
+      ),
+    );
+  }
+}
+
+/// One category of a budget: what was spent of its own limit.
+class _LineTile extends StatelessWidget {
+  const _LineTile({required this.line});
+
+  final MultiBudgetLine line;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final (:category, :limit, :spent) = line;
+    final over = limit != null && spent > limit;
+    final color = Color(category.colorValue);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              KeyIcon(category.iconKey, color: color, size: 20),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  category.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodyLarge,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                limit == null
+                    ? MoneyFormat.symbol(spent)
+                    : tr('{0} of {1}', [
+                        MoneyFormat.symbol(spent),
+                        MoneyFormat.symbol(limit),
+                      ]),
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: over ? AppColors.expense : cs.onSurfaceVariant,
+                  fontFeatures: kTabularFigures,
+                ),
+              ),
+            ],
+          ),
+          if (limit != null) ...[
+            const SizedBox(height: 6),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(6),
+              child: LinearProgressIndicator(
+                value: (spent.paise / limit.paise).clamp(0.0, 1.0),
+                minHeight: 6,
+                backgroundColor: cs.surfaceContainerHighest,
+                color: over ? AppColors.expense : color,
+              ),
+            ),
+          ],
         ],
       ),
     );

@@ -236,6 +236,36 @@ class _XpencAppState extends ConsumerState<XpencApp>
     }
   }
 
+  bool _autoAccepting = false;
+
+  Future<void> _autoAccept(List<AiSuggestion> waiting) async {
+    if (_autoAccepting || ref.read(decoyActiveProvider)) return;
+    _autoAccepting = true;
+    try {
+      final done = await autoAcceptSuggestions(ref.read(dbProvider), waiting);
+      if (!mounted || done.added + done.failed == 0) return;
+      ref.invalidate(aiSuggestionsProvider);
+      // On the lock screen the log has to do.
+      if (_locked) return;
+      showAppSnackBar(
+        done.failed == 0
+            ? tr('{0} added without asking', [done.added])
+            : tr("{0} added without asking, {1} couldn't be", [
+                done.added,
+                done.failed,
+              ]),
+        action: SnackBarAction(
+          label: tr('View'),
+          onPressed: () => appRouter.push('/more/settings/conectr'),
+        ),
+      );
+    } catch (e) {
+      debugPrint('adding without asking failed: $e');
+    } finally {
+      _autoAccepting = false;
+    }
+  }
+
   /// Send a first-time user through onboarding before anything else.
   Future<void> _gateOnboarding() async {
     try {
@@ -633,6 +663,14 @@ class _XpencAppState extends ConsumerState<XpencApp>
     ref.listen(quickAddSummaryProvider, (_, next) {
       ref.read(notificationServiceProvider).updateQuickAddSummary(next);
     });
+    // What AI apps and NFC tags may add without asking (Settings → CONECTR)
+    // goes in as it arrives. The decoy's list is always empty.
+    if (PlatformFeatures.connectorFriendsApp) {
+      ref.listen(aiSuggestionsProvider, (_, next) {
+        final waiting = next.valueOrNull;
+        if (waiting != null && waiting.isNotEmpty) _autoAccept(waiting);
+      });
+    }
     ref.listen(widgetMonthSummaryProvider, (_, next) {
       ref
           .read(homeWidgetServiceProvider)
