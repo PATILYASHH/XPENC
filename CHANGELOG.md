@@ -11,8 +11,19 @@ Release process: see [docs/RELEASING.md](docs/RELEASING.md).
 ### Added
 - **Budgets of your own that start empty.** Budgets → **New budget**: name it
   ("2027"), add only the categories it's for, and give each its own limit.
-  Your category budgets stay as they are, and nothing needs archiving first.
+  Your other budgets stay as they are, and nothing needs archiving first.
   Make as many as you like.
+- **One Budgets page instead of two lists.** Your category limits are now the
+  budget called **Monthly**, next to the ones you make. Pick one at the top and
+  see only that one. No limit was changed.
+- **A main budget.** Tap **Make main**: it's the one on your Dashboard, Stats
+  and widgets, and the one that alerts you, so the same spending doesn't alert
+  twice. If it has dates, Monthly stands in before and after them. Other
+  budgets of your own still alert if you gave them alert levels.
+- **Ask an AI app to design your budget** through CONECTR. One suggestion sets
+  up the categories, subcategories and limits, and saves them as a category
+  template. It uses the categories you have, moves them with their history,
+  and never deletes any. It always waits for you, even on Auto.
 - **A budget for a whole year.** Pick the year, or your own dates, and choose
   whether the limits start again every month.
 - **AI apps can suggest budget changes** through CONECTR: a new budget, a new

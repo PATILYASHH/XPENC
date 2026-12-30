@@ -273,7 +273,7 @@ class StatsModuleTile extends ConsumerWidget {
           null,
         );
       case StatsModule.budgets:
-        final budgets = ref.watch(budgetProgressProvider);
+        final budgets = ref.watch(mainBudgetLinesProvider);
         final ok = budgets.where((b) => !b.overspent).length;
         return (
           budgets.isEmpty ? '—' : '$ok / ${budgets.length}',
@@ -1237,11 +1237,11 @@ class _BudgetsBody extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     return _LedgerGate(
       builder: (context) {
-        final budgets = ref.watch(budgetProgressProvider);
+        final budgets = ref.watch(mainBudgetLinesProvider);
         final month = ref.watch(selectedMonthProvider);
         final limit = budgets.fold(
           const Money.zero(),
-          (s, b) => s + b.effectiveAmount,
+          (s, b) => s + b.amount,
         );
         final spent = budgets.fold(const Money.zero(), (s, b) => s + b.spent);
         final over = budgets.where((b) => b.overspent).length;
@@ -1289,19 +1289,23 @@ class _BudgetsBody extends ConsumerWidget {
                 for (final (i, b) in budgets.indexed)
                   StandingRow(
                     rank: i + 1,
-                    title: b.category.name,
+                    title: b.name,
                     subtitle:
                         tr('{0} of '
                         '{1}'
-                        '{2}', [MoneyFormat.compact(b.spent), MoneyFormat.compact(b.effectiveAmount), b.overspent ? ' · ${tr('over budget')}' : '']),
+                        '{2}', [MoneyFormat.compact(b.spent), MoneyFormat.compact(b.amount), b.overspent ? ' · ${tr('over budget')}' : '']),
                     value: _pct(b.fraction),
                     valueColor: b.overspent ? AppColors.expense : null,
-                    dotColor: Color(b.category.colorValue),
+                    dotColor: Color(b.colorValue),
                     barFraction: b.fraction,
                     barColor: b.overspent
                         ? AppColors.expense
-                        : Color(b.category.colorValue),
-                    onTap: () => context.push('/more/budgets/${b.category.id}'),
+                        : Color(b.colorValue),
+                    onTap: () => context.push(
+                      ref.read(mainBudgetIdProvider) == null
+                          ? '/more/budgets/${b.category!.id}'
+                          : '/more/budgets',
+                    ),
                   ),
               ],
             ),

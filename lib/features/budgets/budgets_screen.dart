@@ -15,7 +15,7 @@ import '../../data/tables.dart';
 import '../../core/widgets/nav_bar_inset.dart';
 import '../modes/mode_sandbox_views.dart';
 import '../../core/l10n/l10n.dart';
-import 'multi_budget_section.dart';
+import 'own_budget_view.dart';
 
 /// A top-level category paired with its live (non-archived) children, in the
 /// tree shape the budgets list renders — see [_categoryTree].
@@ -43,24 +43,58 @@ List<_CategoryNode> _categoryTree(List<CategoryRow> categories) {
   ];
 }
 
-/// Per-category spending limits for the selected month. Only expenses count —
-/// transfers between your own accounts are never budgeted.
+/// One budget at a time, picked at the top: Monthly (a limit per category,
+/// for the selected month) or one the user made. It opens on the main one.
+/// Only expenses count — transfers between your own accounts are never
+/// budgeted.
 ///
+/// [budgetId] opens it on that budget instead.
 /// [embedded] is true when this screen is a bottom-nav tab (GitHub #70) —
 /// `AppShell`'s shared top bar owns the title/actions then. Default `false`
 /// keeps `/more/budgets` exactly as it was.
-class BudgetsScreen extends ConsumerWidget {
-  const BudgetsScreen({this.embedded = false, super.key});
+class BudgetsScreen extends ConsumerStatefulWidget {
+  const BudgetsScreen({this.embedded = false, this.budgetId, super.key});
 
   final bool embedded;
+  final int? budgetId;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<BudgetsScreen> createState() => _BudgetsScreenState();
+}
+
+class _BudgetsScreenState extends ConsumerState<BudgetsScreen> {
+  static const _monthly = 0;
+
+  /// The budget being looked at, [_monthly] for the category limits. Null
+  /// until one is picked: the main one.
+  late int? _viewed = widget.budgetId;
+
+  bool get embedded => widget.embedded;
+
+  /// The editor hands back the id it saved, so a new budget is shown at once.
+  Future<void> _newBudget() async {
+    final id = await appRouter.push<int>('/more/budgets/multi/new');
+    if (id != null && mounted) setState(() => _viewed = id);
+  }
+
+  @override
+  Widget build(BuildContext context) {
     // Inside a mode (a trip), budgets are the mode's own.
     final mode = ref.watch(focusedModeProvider);
     if (mode != null) return ModeBudgetsView(mode: mode, embedded: embedded);
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
+
+    final own = ref.watch(multiBudgetProgressProvider);
+    final viewedId = _viewed ?? ref.watch(mainBudgetIdProvider);
+    // One removed since falls back to Monthly.
+    final viewed = own.where((p) => p.budget.id == viewedId).firstOrNull;
+    final switcher = BudgetSwitcher(
+      budgets: [for (final p in own) p.budget],
+      viewed: viewed?.budget.id,
+      onPick: (id) => setState(() => _viewed = id ?? _monthly),
+      onNew: _newBudget,
+    );
 
     final categoriesAsync = ref.watch(categoriesProvider(CategoryKind.expense));
     final progress = ref.watch(budgetProgressProvider);
@@ -123,6 +157,8 @@ class BudgetsScreen extends ConsumerWidget {
           totalBudgeted,
           totalSpent,
           shortcuts,
+          switcher,
+          viewed,
         ),
       );
     }
@@ -131,11 +167,13 @@ class BudgetsScreen extends ConsumerWidget {
       appBar: AppTopBar(
         title: const Tr('Budgets'),
         actions: [
-          IconButton(
-            icon: const AppIcon(Icons.picture_as_pdf_outlined),
-            tooltip: tr('Download budget statement'),
-            onPressed: () => _downloadBudgetStatement(context, ref),
-          ),
+          // The statement is Monthly's.
+          if (viewed == null)
+            IconButton(
+              icon: const AppIcon(Icons.picture_as_pdf_outlined),
+              tooltip: tr('Download budget statement'),
+              onPressed: () => _downloadBudgetStatement(context, ref),
+            ),
         ],
       ),
       body: categoriesAsync.when(
@@ -159,6 +197,8 @@ class BudgetsScreen extends ConsumerWidget {
           totalBudgeted,
           totalSpent,
           shortcuts,
+          switcher,
+          viewed,
         ),
       ),
     );
@@ -173,6 +213,8 @@ class BudgetsScreen extends ConsumerWidget {
     Money totalBudgeted,
     Money totalSpent,
     List<ModuleShortcut> shortcuts,
+    Widget switcher,
+    MultiBudgetProgress? viewed,
   ) => ListView(
     padding: const EdgeInsets.fromLTRB(
       20,
@@ -181,18 +223,28 @@ class BudgetsScreen extends ConsumerWidget {
       32,
     ).plusNavBar(context).plusTopBar(context),
     children: [
-      _SummaryCard(budgeted: totalBudgeted, spent: totalSpent),
+      switcher,
       const SizedBox(height: 12),
+      if (viewed == null)
+        BudgetSummaryCard(
+          label: tr('This month'),
+          budgeted: totalBudgeted,
+          spent: totalSpent,
+        )
+      else
+        OwnBudgetSummary(viewed),
+      const SizedBox(height: 12),
+      MainBudgetNote(viewed: viewed?.budget),
       ModuleShortcuts(shortcuts, padding: EdgeInsets.zero),
-      const SizedBox(height: 16),
-      const MultiBudgetSection(),
       const SizedBox(height: 16),
       Tr(
         'Categories',
         style: theme.textTheme.titleSmall?.copyWith(color: cs.onSurfaceVariant),
       ),
       const SizedBox(height: 12),
-      if (categories.isEmpty)
+      if (viewed != null)
+        OwnBudgetLines(viewed)
+      else if (categories.isEmpty)
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 24),
           child: Tr(
@@ -281,9 +333,21 @@ class BudgetsScreen extends ConsumerWidget {
   }
 }
 
-/// Total budgeted vs spent this month with an overall progress bar.
-class _SummaryCard extends StatelessWidget {
-  const _SummaryCard({required this.budgeted, required this.spent});
+/// Budgeted vs spent, with an overall progress bar: the same card for every
+/// budget. [sub] is a line under [label], and [below] goes under it all.
+class BudgetSummaryCard extends StatelessWidget {
+  const BudgetSummaryCard({
+    required this.label,
+    required this.budgeted,
+    required this.spent,
+    this.sub,
+    this.below,
+    super.key,
+  });
+
+  final String label;
+  final String? sub;
+  final Widget? below;
 
   final Money budgeted;
   final Money spent;
@@ -304,12 +368,19 @@ class _SummaryCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Tr(
-              'This month',
+            Text(
+              label,
               style: theme.textTheme.labelLarge?.copyWith(
                 color: cs.onSurfaceVariant,
               ),
             ),
+            if (sub != null)
+              Text(
+                sub!,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: cs.onSurfaceVariant,
+                ),
+              ),
             const SizedBox(height: 16),
             Row(
               crossAxisAlignment: CrossAxisAlignment.end,
@@ -341,6 +412,7 @@ class _SummaryCard extends StatelessWidget {
                 color: over ? AppColors.expense : cs.onSurfaceVariant,
               ),
             ),
+            ?below,
           ],
         ),
       ),

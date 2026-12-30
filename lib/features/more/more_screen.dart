@@ -31,7 +31,7 @@ class MoreScreen extends ConsumerWidget {
     // ── Live badges ──────────────────────────────────────────────────────────
     final appMode = ref.watch(appModeProvider);
     final rtaEnabled = ref.watch(rtaEnabledProvider);
-    final progress = ref.watch(budgetProgressProvider);
+    final progress = ref.watch(mainBudgetLinesProvider);
     final overCount = progress.where((p) => p.overspent).length;
     final budgetSubtitle = overCount > 0
         ? tr('{0} over budget', [overCount])

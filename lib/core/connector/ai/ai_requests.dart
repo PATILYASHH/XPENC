@@ -1,8 +1,10 @@
 import 'dart:convert';
 
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter/foundation.dart';
 import 'package:intl/intl.dart';
 
+import '../../../data/category_template_file.dart';
 import '../../../data/database.dart';
 import '../../../data/investments_db.dart';
 import '../../../data/modes_db.dart';
@@ -14,6 +16,7 @@ import '../../money.dart';
 import 'ai_memory.dart';
 import 'ai_snapshot.dart';
 
+part 'ai_budget_design.dart';
 part 'ai_more_actions.dart';
 
 /// The blue a budget made by an AI app starts with, as in the editor.
@@ -59,6 +62,8 @@ class AiSuggestion {
     // One of its own, such as "2027" — see [_BudgetDraft].
     'add_budget': AiModule.budgets,
     'update_budget': AiModule.budgets,
+    // A whole one, with its categories — see `ai_budget_design.dart`.
+    'design_budget': AiModule.budgets,
     // The rest are in `ai_more_actions.dart`.
     'add_account': AiModule.accounts,
     'add_loan': AiModule.loans,
@@ -71,6 +76,9 @@ class AiSuggestion {
     'rename_payee': AiModule.payees,
   };
 
+  /// Asked about even on Auto: it can make and move many categories at once.
+  static const alwaysAsk = {'design_budget'};
+
   /// What the user's choices say happens to this one.
   AiWrite permission(AiAccess access) {
     if (fromAi == false) return access.taps;
@@ -79,7 +87,10 @@ class AiSuggestion {
     if (m == null) return AiWrite.ask;
     final write = access.writeFor(m);
     // Only what's surely from an AI app goes in as one.
-    return write == AiWrite.auto && fromAi != true ? AiWrite.ask : write;
+    return write == AiWrite.auto &&
+            (fromAi != true || alwaysAsk.contains(action))
+        ? AiWrite.ask
+        : write;
   }
 }
 
@@ -369,6 +380,8 @@ Future<Map<String, Object?>> applySuggestion(
         note: draft.note,
       );
       return {'budgetId': id};
+    case 'design_budget':
+      return _applyDesign(db, p);
     default:
       return _applyMore(db, s);
   }
@@ -540,6 +553,8 @@ List<(String, String)> suggestionDetails(
         if (p['alertLevels'] != null) (tr('Alert me at'), _percents(d.levels)),
         if (p.containsKey('note')) (tr('Note'), d.note ?? tr('None')),
       ];
+    case 'design_budget':
+      return _designDetails(p, categories.values, amount, day);
     default:
       return _moreDetails(
         s,

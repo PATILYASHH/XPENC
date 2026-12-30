@@ -8602,7 +8602,8 @@ class MultiBudgetRow extends DataClass implements Insertable<MultiBudgetRow> {
   /// Whether one with dates starts afresh every budget month between them.
   final bool renewsMonthly;
 
-  /// Same shape as [Budgets.alertLevels]; empty means only going over.
+  /// Same shape as [Budgets.alertLevels]. Empty: no alerts, except going
+  /// over while it's the main budget ([Settings.mainBudgetId]).
   final String alertLevels;
   final String? note;
 
@@ -13800,6 +13801,17 @@ class $SettingsTable extends Settings
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _mainBudgetIdMeta = const VerificationMeta(
+    'mainBudgetId',
+  );
+  @override
+  late final GeneratedColumn<int> mainBudgetId = GeneratedColumn<int>(
+    'main_budget_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -13907,6 +13919,7 @@ class $SettingsTable extends Settings
     shareFormat,
     topBarButtons,
     txSwipeActions,
+    mainBudgetId,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -14700,6 +14713,15 @@ class $SettingsTable extends Settings
         ),
       );
     }
+    if (data.containsKey('main_budget_id')) {
+      context.handle(
+        _mainBudgetIdMeta,
+        mainBudgetId.isAcceptableOrUnknown(
+          data['main_budget_id']!,
+          _mainBudgetIdMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -15155,6 +15177,10 @@ class $SettingsTable extends Settings
       txSwipeActions: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}tx_swipe_actions'],
+      ),
+      mainBudgetId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}main_budget_id'],
       ),
     );
   }
@@ -15707,6 +15733,12 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
   /// `tx_swipe_action.dart`) — GitHub #243. Null: Delete on a left swipe,
   /// nothing on a right one.
   final String? txSwipeActions;
+
+  /// The [MultiBudgets] row picked as the main budget: the one the Dashboard
+  /// shows and the only one that alerts by itself. Null: Monthly, the
+  /// category limits in [Budgets]. Outside that budget's dates Monthly
+  /// stands in — see `MultiBudgetsDb.runningMainBudget`.
+  final int? mainBudgetId;
   const SettingRow({
     required this.id,
     required this.currencyCode,
@@ -15813,6 +15845,7 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
     required this.shareFormat,
     this.topBarButtons,
     this.txSwipeActions,
+    this.mainBudgetId,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -16054,6 +16087,9 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
     if (!nullToAbsent || txSwipeActions != null) {
       map['tx_swipe_actions'] = Variable<String>(txSwipeActions);
     }
+    if (!nullToAbsent || mainBudgetId != null) {
+      map['main_budget_id'] = Variable<int>(mainBudgetId);
+    }
     return map;
   }
 
@@ -16228,6 +16264,9 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
       txSwipeActions: txSwipeActions == null && nullToAbsent
           ? const Value.absent()
           : Value(txSwipeActions),
+      mainBudgetId: mainBudgetId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(mainBudgetId),
     );
   }
 
@@ -16421,6 +16460,7 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
       ),
       topBarButtons: serializer.fromJson<String?>(json['topBarButtons']),
       txSwipeActions: serializer.fromJson<String?>(json['txSwipeActions']),
+      mainBudgetId: serializer.fromJson<int?>(json['mainBudgetId']),
     );
   }
   @override
@@ -16584,6 +16624,7 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
       ),
       'topBarButtons': serializer.toJson<String?>(topBarButtons),
       'txSwipeActions': serializer.toJson<String?>(txSwipeActions),
+      'mainBudgetId': serializer.toJson<int?>(mainBudgetId),
     };
   }
 
@@ -16693,6 +16734,7 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
     ShareFormat? shareFormat,
     Value<String?> topBarButtons = const Value.absent(),
     Value<String?> txSwipeActions = const Value.absent(),
+    Value<int?> mainBudgetId = const Value.absent(),
   }) => SettingRow(
     id: id ?? this.id,
     currencyCode: currencyCode ?? this.currencyCode,
@@ -16837,6 +16879,7 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
     txSwipeActions: txSwipeActions.present
         ? txSwipeActions.value
         : this.txSwipeActions,
+    mainBudgetId: mainBudgetId.present ? mainBudgetId.value : this.mainBudgetId,
   );
   SettingRow copyWithCompanion(SettingsCompanion data) {
     return SettingRow(
@@ -17131,6 +17174,9 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
       txSwipeActions: data.txSwipeActions.present
           ? data.txSwipeActions.value
           : this.txSwipeActions,
+      mainBudgetId: data.mainBudgetId.present
+          ? data.mainBudgetId.value
+          : this.mainBudgetId,
     );
   }
 
@@ -17245,7 +17291,8 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
           ..write('showRunningBalance: $showRunningBalance, ')
           ..write('shareFormat: $shareFormat, ')
           ..write('topBarButtons: $topBarButtons, ')
-          ..write('txSwipeActions: $txSwipeActions')
+          ..write('txSwipeActions: $txSwipeActions, ')
+          ..write('mainBudgetId: $mainBudgetId')
           ..write(')'))
         .toString();
   }
@@ -17357,6 +17404,7 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
     shareFormat,
     topBarButtons,
     txSwipeActions,
+    mainBudgetId,
   ]);
   @override
   bool operator ==(Object other) =>
@@ -17469,7 +17517,8 @@ class SettingRow extends DataClass implements Insertable<SettingRow> {
           other.showRunningBalance == this.showRunningBalance &&
           other.shareFormat == this.shareFormat &&
           other.topBarButtons == this.topBarButtons &&
-          other.txSwipeActions == this.txSwipeActions);
+          other.txSwipeActions == this.txSwipeActions &&
+          other.mainBudgetId == this.mainBudgetId);
 }
 
 class SettingsCompanion extends UpdateCompanion<SettingRow> {
@@ -17578,6 +17627,7 @@ class SettingsCompanion extends UpdateCompanion<SettingRow> {
   final Value<ShareFormat> shareFormat;
   final Value<String?> topBarButtons;
   final Value<String?> txSwipeActions;
+  final Value<int?> mainBudgetId;
   const SettingsCompanion({
     this.id = const Value.absent(),
     this.currencyCode = const Value.absent(),
@@ -17684,6 +17734,7 @@ class SettingsCompanion extends UpdateCompanion<SettingRow> {
     this.shareFormat = const Value.absent(),
     this.topBarButtons = const Value.absent(),
     this.txSwipeActions = const Value.absent(),
+    this.mainBudgetId = const Value.absent(),
   });
   SettingsCompanion.insert({
     this.id = const Value.absent(),
@@ -17791,6 +17842,7 @@ class SettingsCompanion extends UpdateCompanion<SettingRow> {
     this.shareFormat = const Value.absent(),
     this.topBarButtons = const Value.absent(),
     this.txSwipeActions = const Value.absent(),
+    this.mainBudgetId = const Value.absent(),
   });
   static Insertable<SettingRow> custom({
     Expression<int>? id,
@@ -17898,6 +17950,7 @@ class SettingsCompanion extends UpdateCompanion<SettingRow> {
     Expression<String>? shareFormat,
     Expression<String>? topBarButtons,
     Expression<String>? txSwipeActions,
+    Expression<int>? mainBudgetId,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -18037,6 +18090,7 @@ class SettingsCompanion extends UpdateCompanion<SettingRow> {
       if (shareFormat != null) 'share_format': shareFormat,
       if (topBarButtons != null) 'top_bar_buttons': topBarButtons,
       if (txSwipeActions != null) 'tx_swipe_actions': txSwipeActions,
+      if (mainBudgetId != null) 'main_budget_id': mainBudgetId,
     });
   }
 
@@ -18146,6 +18200,7 @@ class SettingsCompanion extends UpdateCompanion<SettingRow> {
     Value<ShareFormat>? shareFormat,
     Value<String?>? topBarButtons,
     Value<String?>? txSwipeActions,
+    Value<int?>? mainBudgetId,
   }) {
     return SettingsCompanion(
       id: id ?? this.id,
@@ -18271,6 +18326,7 @@ class SettingsCompanion extends UpdateCompanion<SettingRow> {
       shareFormat: shareFormat ?? this.shareFormat,
       topBarButtons: topBarButtons ?? this.topBarButtons,
       txSwipeActions: txSwipeActions ?? this.txSwipeActions,
+      mainBudgetId: mainBudgetId ?? this.mainBudgetId,
     );
   }
 
@@ -18666,6 +18722,9 @@ class SettingsCompanion extends UpdateCompanion<SettingRow> {
     if (txSwipeActions.present) {
       map['tx_swipe_actions'] = Variable<String>(txSwipeActions.value);
     }
+    if (mainBudgetId.present) {
+      map['main_budget_id'] = Variable<int>(mainBudgetId.value);
+    }
     return map;
   }
 
@@ -18780,7 +18839,8 @@ class SettingsCompanion extends UpdateCompanion<SettingRow> {
           ..write('showRunningBalance: $showRunningBalance, ')
           ..write('shareFormat: $shareFormat, ')
           ..write('topBarButtons: $topBarButtons, ')
-          ..write('txSwipeActions: $txSwipeActions')
+          ..write('txSwipeActions: $txSwipeActions, ')
+          ..write('mainBudgetId: $mainBudgetId')
           ..write(')'))
         .toString();
   }
@@ -48477,6 +48537,7 @@ typedef $$SettingsTableCreateCompanionBuilder =
       Value<ShareFormat> shareFormat,
       Value<String?> topBarButtons,
       Value<String?> txSwipeActions,
+      Value<int?> mainBudgetId,
     });
 typedef $$SettingsTableUpdateCompanionBuilder =
     SettingsCompanion Function({
@@ -48585,6 +48646,7 @@ typedef $$SettingsTableUpdateCompanionBuilder =
       Value<ShareFormat> shareFormat,
       Value<String?> topBarButtons,
       Value<String?> txSwipeActions,
+      Value<int?> mainBudgetId,
     });
 
 final class $$SettingsTableReferences
@@ -49165,6 +49227,11 @@ class $$SettingsTableFilterComposer
     builder: (column) => ColumnFilters(column),
   );
 
+  ColumnFilters<int> get mainBudgetId => $composableBuilder(
+    column: $table.mainBudgetId,
+    builder: (column) => ColumnFilters(column),
+  );
+
   $$AccountsTableFilterComposer get quickAddAccountId {
     final $$AccountsTableFilterComposer composer = $composerBuilder(
       composer: this,
@@ -49718,6 +49785,11 @@ class $$SettingsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<int> get mainBudgetId => $composableBuilder(
+    column: $table.mainBudgetId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$AccountsTableOrderingComposer get quickAddAccountId {
     final $$AccountsTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -50258,6 +50330,11 @@ class $$SettingsTableAnnotationComposer
     builder: (column) => column,
   );
 
+  GeneratedColumn<int> get mainBudgetId => $composableBuilder(
+    column: $table.mainBudgetId,
+    builder: (column) => column,
+  );
+
   $$AccountsTableAnnotationComposer get quickAddAccountId {
     final $$AccountsTableAnnotationComposer composer = $composerBuilder(
       composer: this,
@@ -50419,6 +50496,7 @@ class $$SettingsTableTableManager
                 Value<ShareFormat> shareFormat = const Value.absent(),
                 Value<String?> topBarButtons = const Value.absent(),
                 Value<String?> txSwipeActions = const Value.absent(),
+                Value<int?> mainBudgetId = const Value.absent(),
               }) => SettingsCompanion(
                 id: id,
                 currencyCode: currencyCode,
@@ -50525,6 +50603,7 @@ class $$SettingsTableTableManager
                 shareFormat: shareFormat,
                 topBarButtons: topBarButtons,
                 txSwipeActions: txSwipeActions,
+                mainBudgetId: mainBudgetId,
               ),
           createCompanionCallback:
               ({
@@ -50637,6 +50716,7 @@ class $$SettingsTableTableManager
                 Value<ShareFormat> shareFormat = const Value.absent(),
                 Value<String?> topBarButtons = const Value.absent(),
                 Value<String?> txSwipeActions = const Value.absent(),
+                Value<int?> mainBudgetId = const Value.absent(),
               }) => SettingsCompanion.insert(
                 id: id,
                 currencyCode: currencyCode,
@@ -50743,6 +50823,7 @@ class $$SettingsTableTableManager
                 shareFormat: shareFormat,
                 topBarButtons: topBarButtons,
                 txSwipeActions: txSwipeActions,
+                mainBudgetId: mainBudgetId,
               ),
           withReferenceMapper: (p0) => p0
               .map(

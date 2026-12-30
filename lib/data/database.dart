@@ -315,7 +315,7 @@ class AppDatabase extends _$AppDatabase {
   static const decoyDatabaseName = 'money_manager_2';
 
   @override
-  int get schemaVersion => 122;
+  int get schemaVersion => 123;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -1127,6 +1127,11 @@ class AppDatabase extends _$AppDatabase {
         await _addColumnIfMissing(m, holdings, holdings.priceCode);
         await _addColumnIfMissing(m, holdings, holdings.priceName);
       }
+      if (from < 123) {
+        // One budget is the main one, and only it alerts by itself.
+        await _addColumnIfMissing(m, settings, settings.mainBudgetId);
+        await _keepOverAlerts();
+      }
     },
     beforeOpen: (details) async {
       await customStatement('PRAGMA foreign_keys = ON');
@@ -1659,7 +1664,7 @@ class AppDatabase extends _$AppDatabase {
   /// and templates were missing from both, so a phone with a group could
   /// neither restore a backup nor start fresh).
   ///
-  /// Leaves alone what isn't ledger: settings (only its two pointers at
+  /// Leaves alone what isn't ledger: settings (only its pointers at
   /// ledger rows are cleared), bank-sender rules, custom currencies, backup
   /// records and OCR corrections.
   Future<void> _deleteLedger() async {
@@ -1667,6 +1672,7 @@ class AppDatabase extends _$AppDatabase {
       const SettingsCompanion(
         quickAddAccountId: Value(null),
         activeModeId: Value(null),
+        mainBudgetId: Value(null),
       ),
     );
     // A trip's wallet and goal point at accounts, which go before modes.
@@ -1754,6 +1760,13 @@ class AppDatabase extends _$AppDatabase {
     groups,
     currencyRates,
   ];
+
+  /// Before the main budget (schema 123) every named budget alerted on going
+  /// over, chosen levels or not. One without levels gets 100%, so it still
+  /// speaks up now that such a budget is quiet unless it's the main one.
+  Future<void> _keepOverAlerts() => customStatement(
+    "UPDATE multi_budgets SET alert_levels = '100' WHERE alert_levels = ''",
+  );
 
   // ── Balance mechanics ─────────────────────────────────────────────────────
 
@@ -10627,6 +10640,7 @@ class AppDatabase extends _$AppDatabase {
       await load(transactions, 'transactions');
       await load(budgets, 'budgets');
       await load(multiBudgets, 'multiBudgets');
+      if ((data['schemaVersion'] as int? ?? 0) < 123) await _keepOverAlerts();
       await load(multiBudgetCategories, 'multiBudgetCategories');
       // References accounts and categories, both already loaded above. An
       // older backup simply has no rows for it, so `rows()` yields nothing.

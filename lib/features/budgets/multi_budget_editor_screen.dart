@@ -14,12 +14,12 @@ import '../../data/database.dart';
 import '../../data/multi_budgets_db.dart';
 import '../../data/providers.dart';
 import '../../data/tables.dart';
-import 'multi_budget_section.dart';
+import 'own_budget_view.dart';
 
 /// Makes or edits a budget of its own (GitHub #229), such as "2027". A new
 /// one starts empty: the user adds only the categories it's for, each with
-/// its own limit, and any of the extras ([_Extra]). The single-category
-/// budgets are never read or changed here.
+/// its own limit, and any of the extras ([_Extra]). Monthly, the category
+/// limits, is never read or changed here. Pops the saved budget's id.
 class MultiBudgetEditorScreen extends ConsumerStatefulWidget {
   const MultiBudgetEditorScreen({this.budgetId, super.key});
 
@@ -167,7 +167,7 @@ class _MultiBudgetEditorScreenState
     final messenger = ScaffoldMessenger.of(context);
     final navigator = Navigator.of(context);
     try {
-      await ref
+      final id = await ref
           .read(dbProvider)
           .saveMultiBudget(
             id: widget.budgetId,
@@ -188,7 +188,7 @@ class _MultiBudgetEditorScreenState
             alertLevels: _levels.toList(),
             note: _note.text,
           );
-      navigator.pop();
+      navigator.pop(id);
     } on ArgumentError catch (e) {
       messenger.showSnackBar(
         SnackBar(
@@ -221,10 +221,7 @@ class _MultiBudgetEditorScreenState
     if (sure != true || !mounted) return;
     final navigator = Navigator.of(context);
     await ref.read(dbProvider).deleteMultiBudget(widget.budgetId!);
-    // Past the budget's own page too: there's nothing left to show there.
-    navigator
-      ..pop()
-      ..pop();
+    navigator.pop();
   }
 
   /// The year most worth planning now: the next one from October on.
@@ -470,6 +467,12 @@ class _MultiBudgetEditorScreenState
             ],
             if (_extras.contains(_Extra.alerts)) ...[
               label(extras[_Extra.alerts]!),
+              Text(
+                tr('With none picked, it only alerts you while it is your main '
+                    'budget, when you go over.'),
+                style: muted,
+              ),
+              const SizedBox(height: 10),
               Wrap(
                 spacing: 8,
                 children: [

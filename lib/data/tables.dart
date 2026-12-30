@@ -633,7 +633,8 @@ class MultiBudgets extends Table {
   BoolColumn get renewsMonthly =>
       boolean().withDefault(const Constant(false))();
 
-  /// Same shape as [Budgets.alertLevels]; empty means only going over.
+  /// Same shape as [Budgets.alertLevels]. Empty: no alerts, except going
+  /// over while it's the main budget ([Settings.mainBudgetId]).
   TextColumn get alertLevels => text().withDefault(const Constant('80'))();
   TextColumn get note => text().nullable()();
 
@@ -1769,6 +1770,12 @@ class Settings extends Table {
   /// `tx_swipe_action.dart`) — GitHub #243. Null: Delete on a left swipe,
   /// nothing on a right one.
   TextColumn get txSwipeActions => text().nullable()();
+
+  /// The [MultiBudgets] row picked as the main budget: the one the Dashboard
+  /// shows and the only one that alerts by itself. Null: Monthly, the
+  /// category limits in [Budgets]. Outside that budget's dates Monthly
+  /// stands in — see `MultiBudgetsDb.runningMainBudget`.
+  IntColumn get mainBudgetId => integer().nullable()();
 
   @override
   Set<Column> get primaryKey => {id};

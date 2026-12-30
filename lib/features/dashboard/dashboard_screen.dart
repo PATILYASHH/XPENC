@@ -2205,7 +2205,7 @@ class _BudgetsSection extends ConsumerWidget {
     if (ref.watch(appModeProvider) == AppMode.basic) {
       return const SizedBox.shrink();
     }
-    final progress = ref.watch(budgetProgressProvider);
+    final progress = ref.watch(mainBudgetLinesProvider);
 
     if (progress.isEmpty) {
       return _NudgeCard(
@@ -2216,7 +2216,10 @@ class _BudgetsSection extends ConsumerWidget {
       );
     }
 
-    final rtaOn = ref.watch(rtaEnabledProvider);
+    // Envelopes fund the category limits, not a named budget.
+    final rtaOn =
+        ref.watch(rtaEnabledProvider) &&
+        ref.watch(mainBudgetIdProvider) == null;
     const me = DashboardWidget.budgets;
     final bars = ref.dashOption(me, 'style') == 'bars';
     final ordered = ref.dashOption(me, 'order') == 'fullest'
@@ -2234,15 +2237,13 @@ class _BudgetsSection extends ConsumerWidget {
         children: [
           for (final p in ordered)
             _ProgressTile(
-              icon: AppIcons.resolve(p.category.iconKey),
-              color: p.overspent
-                  ? AppColors.expense
-                  : Color(p.category.colorValue),
-              title: p.category.name,
+              icon: AppIcons.resolve(p.iconKey),
+              color: p.overspent ? AppColors.expense : Color(p.colorValue),
+              title: p.name,
               amount: p.spent,
               fraction: p.fraction.clamp(0.0, 1.0),
               footnote: '${_percent(p.fraction)} of',
-              of: p.effectiveAmount,
+              of: p.amount,
               onTap: () => context.push('/more/budgets'),
             ),
         ],
@@ -2271,14 +2272,14 @@ class _BudgetsSection extends ConsumerWidget {
                   slices: [
                     for (final p in ordered)
                       (
-                        label: p.category.name,
-                        budget: p.effectiveAmount,
+                        label: p.name,
+                        budget: p.amount,
                         spent: p.spent,
-                        color: Color(p.category.colorValue),
+                        color: Color(p.colorValue),
                         fundingColor: rtaOn
                             ? _fundingColor(
                                 ref.watch(
-                                  categoryFundingStateProvider(p.category.id),
+                                  categoryFundingStateProvider(p.category!.id),
                                 ),
                               )
                             : null,

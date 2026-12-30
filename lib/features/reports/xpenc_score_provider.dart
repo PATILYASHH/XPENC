@@ -47,7 +47,7 @@ final xpencScoreInputProvider = Provider<XpencScoreInput>((ref) {
   final loans = ref.watch(loanProgressListProvider);
   final balances = ref.watch(personBalancesProvider).valueOrNull ?? const {};
   final entries = ref.watch(allPersonEntriesProvider).valueOrNull ?? const [];
-  final budgets = ref.watch(budgetProgressProvider);
+  final budgets = ref.watch(mainBudgetLinesProvider);
 
   var liquid = const Money.zero();
   var revolving = const Money.zero();

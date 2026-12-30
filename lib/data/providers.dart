@@ -888,23 +888,118 @@ final multiBudgetTransactionsProvider = Provider.autoDispose
       );
     });
 
+/// The main budget's id in the month being viewed; null for Monthly, also
+/// when the one picked doesn't run in that month — see [runningMainBudget].
+final mainBudgetIdProvider = Provider<int?>((ref) {
+  final picked = ref.watch(settingsProvider).valueOrNull?.mainBudgetId;
+  if (picked == null) return null;
+  final (:start, :end) = budgetPeriodFor(
+    ref.watch(selectedMonthProvider),
+    ref.watch(budgetStartDayProvider),
+  );
+  return runningMainBudget(
+    ref.watch(multiBudgetsProvider).valueOrNull ?? const [],
+    picked,
+    start,
+    end,
+  )?.budget.id;
+});
+
+/// One limit of the main budget. [category] is null for a named budget
+/// shown whole, because it has a total of its own.
+typedef MainBudgetLine = ({
+  CategoryRow? category,
+  String name,
+  int colorValue,
+  String iconKey,
+  Money spent,
+  Money amount,
+  double fraction,
+  bool overspent,
+  bool nearingLimit,
+});
+
+/// The main budget's limits, fullest first: what the Dashboard, Stats, More,
+/// the score and the home-screen widgets show. Only the Budgets page shows
+/// the others.
+final mainBudgetLinesProvider = Provider<List<MainBudgetLine>>((ref) {
+  final id = ref.watch(mainBudgetIdProvider);
+  if (id == null) {
+    return [
+      for (final p in ref.watch(budgetProgressProvider))
+        (
+          category: p.category,
+          name: p.category.name,
+          colorValue: p.category.colorValue,
+          iconKey: p.category.iconKey,
+          spent: p.spent,
+          amount: p.effectiveAmount,
+          fraction: p.fraction,
+          overspent: p.overspent,
+          nearingLimit: p.nearingLimit,
+        ),
+    ];
+  }
+  final p = ref
+      .watch(multiBudgetProgressProvider)
+      .where((p) => p.budget.id == id)
+      .firstOrNull;
+  if (p == null) return const [];
+  final b = p.budget;
+  final limits = [for (final l in p.lines) ?l.limit];
+  if (limits.length < p.lines.length || sumOfLimits(limits) != b.amount) {
+    return [
+      (
+        category: null,
+        name: b.name,
+        colorValue: b.colorValue,
+        iconKey: b.iconKey,
+        spent: p.spent,
+        amount: b.amount,
+        fraction: p.fraction,
+        overspent: p.overspent,
+        nearingLimit: p.nearingLimit,
+      ),
+    ];
+  }
+  final near = (b.alertLevelsPct.firstOrNull ?? 80) / 100;
+  final lines = <MainBudgetLine>[
+    for (final (:category, :limit, :spent) in p.lines)
+      () {
+        final fraction = spent.isPositive ? spent.paise / limit!.paise : 0.0;
+        return (
+          category: category,
+          name: category.name,
+          colorValue: category.colorValue,
+          iconKey: category.iconKey,
+          spent: spent,
+          amount: limit!,
+          fraction: fraction,
+          overspent: fraction > 1.0,
+          nearingLimit: fraction >= near && fraction <= 1.0,
+        );
+      }(),
+  ]..sort((a, b) => b.fraction.compareTo(a.fraction));
+  return lines;
+});
+
 /// The Budgets home-screen widget's content — the same most-pressing-first
-/// order [budgetProgressProvider] already sorts into, capped to however
+/// order [mainBudgetLinesProvider] already sorts into, capped to however
 /// many rows the widget's static layout has. See `HomeWidgetService`.
 final widgetBudgetSummaryProvider = Provider<List<WidgetBudgetLine>>((ref) {
-  final progress = ref.watch(budgetProgressProvider);
+  final progress = ref.watch(mainBudgetLinesProvider);
   return [
     for (final p in progress.take(HomeWidgetService.maxBudgetLines))
       _widgetBudgetLine(p),
   ];
 });
 
-WidgetBudgetLine _widgetBudgetLine(BudgetProgress p) => (
-  name: p.category.name,
-  color: Color(p.category.colorValue),
-  icon: AppIcons.resolve(p.category.iconKey),
+WidgetBudgetLine _widgetBudgetLine(MainBudgetLine p) => (
+  name: p.name,
+  color: Color(p.colorValue),
+  icon: AppIcons.resolve(p.iconKey),
   spent: p.spent,
-  limit: p.effectiveAmount,
+  limit: p.amount,
 );
 
 /// The Budget ring widget's arcs (GitHub #256): every budget not inside
@@ -912,14 +1007,15 @@ WidgetBudgetLine _widgetBudgetLine(BudgetProgress p) => (
 /// Budgets screen), in the categories' own order so the arcs don't swap
 /// places as spending changes.
 final widgetBudgetRingProvider = Provider<List<WidgetBudgetLine>>((ref) {
-  final progress = ref.watch(budgetProgressProvider);
-  final budgeted = {for (final p in progress) p.category.id};
+  final progress = ref.watch(mainBudgetLinesProvider);
+  final budgeted = {for (final p in progress) ?p.category?.id};
   final top = [
     for (final p in progress)
-      if (p.category.parentId == null ||
-          !budgeted.contains(p.category.parentId))
-        p,
-  ]..sort((a, b) => a.category.sortOrder.compareTo(b.category.sortOrder));
+      if (!budgeted.contains(p.category?.parentId)) p,
+  ]..sort(
+      (a, b) =>
+          (a.category?.sortOrder ?? 0).compareTo(b.category?.sortOrder ?? 0),
+    );
   return [for (final p in top) _widgetBudgetLine(p)];
 });
 

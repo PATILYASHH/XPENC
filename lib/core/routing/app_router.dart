@@ -17,7 +17,6 @@ import '../../features/auto/auto_rule_detail_screen.dart';
 import '../../features/auto/auto_screen.dart';
 import '../../features/budgets/budget_detail_screen.dart';
 import '../../features/budgets/budgets_screen.dart';
-import '../../features/budgets/multi_budget_detail_screen.dart';
 import '../../features/budgets/multi_budget_editor_screen.dart';
 import '../../features/budgets/ready_to_assign_screen.dart';
 import '../../features/calendar/calendar_screen.dart';
@@ -230,7 +229,7 @@ final appRouter = GoRouter(
                     GoRoute(
                       path: 'multi/:id',
                       parentNavigatorKey: _rootKey,
-                      builder: (_, state) => MultiBudgetDetailScreen(
+                      builder: (_, state) => BudgetsScreen(
                         budgetId: int.parse(state.pathParameters['id']!),
                       ),
                     ),

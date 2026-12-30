@@ -85,7 +85,45 @@ extension MultiBudgetPeriod on MultiBudgetRow {
     );
   }
 
+  /// Whether it counts anything between [start] and [end]. One without dates
+  /// always does.
+  bool runsDuring(DateTime start, DateTime end) =>
+      !hasDates ||
+      (!dateWindow.start.isAfter(end) && !dateWindow.end.isBefore(start));
+
   List<int> get alertLevelsPct => parseBudgetAlertLevels(alertLevels) ?? const [];
+}
+
+/// The main budget ([Settings.mainBudgetId]) if it runs between [start] and
+/// [end], else null: Monthly, the category limits. So next year's budget can
+/// be made the main one today without this month going unwatched.
+MultiBudget? runningMainBudget(
+  Iterable<MultiBudget> budgets,
+  int? mainId,
+  DateTime start,
+  DateTime end,
+) => budgets
+    .where((b) => b.budget.id == mainId && b.budget.runsDuring(start, end))
+    .firstOrNull;
+
+/// Who alerts at [now]: the main budget always, a named one also when it has
+/// alert levels of its own. Monthly only while it's the main one, so the
+/// same spending doesn't alert twice by itself.
+({bool monthly, List<MultiBudget> named}) budgetsThatAlert(
+  List<MultiBudget> budgets,
+  int? mainId,
+  DateTime now,
+) {
+  final main = runningMainBudget(budgets, mainId, now, now);
+  return (
+    monthly: main == null,
+    named: [
+      for (final b in budgets)
+        if (b.budget.id == main?.budget.id ||
+            b.budget.alertLevelsPct.isNotEmpty)
+          b,
+    ],
+  );
 }
 
 /// Budgets that span several categories (GitHub #229) — see [MultiBudgets].
@@ -225,8 +263,23 @@ extension MultiBudgetsDb on AppDatabase {
     return budgetId;
   });
 
-  /// Only the budget goes — its categories and their transactions stay.
+  /// Makes [id] the main budget, or Monthly with null.
+  Future<void> setMainBudget(int? id) => transaction(() async {
+    if (id != null) {
+      final found = await (select(
+        multiBudgets,
+      )..where((b) => b.id.equals(id))).getSingleOrNull();
+      if (found == null) throw ArgumentError(tr('Budget not found'));
+    }
+    await update(settings).write(SettingsCompanion(mainBudgetId: Value(id)));
+  });
+
+  /// Only the budget goes — its categories and their transactions stay. If
+  /// it was the main one, Monthly is again.
   Future<void> deleteMultiBudget(int id) => transaction(() async {
+    await (update(settings)..where((s) => s.mainBudgetId.equals(id))).write(
+      const SettingsCompanion(mainBudgetId: Value(null)),
+    );
     await (delete(
       multiBudgetCategories,
     )..where((l) => l.budgetId.equals(id))).go();

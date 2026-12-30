@@ -327,8 +327,12 @@ Map<String, Object?> aiPermissions(AiAccess access) => {
   'without': [
     for (final MapEntry(key: action, value: module)
         in AiSuggestion.applyActions.entries)
-      if (access.writeFor(module) == AiWrite.auto) action,
+      if (access.writeFor(module) == AiWrite.auto &&
+          !AiSuggestion.alwaysAsk.contains(action))
+        action,
   ],
+  // This XPENC takes `design_budget`; older ones can only refuse it.
+  'canDesign': true,
   'taps': access.taps.name,
 };
 

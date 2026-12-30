@@ -11,9 +11,8 @@ import 'package:xpenc/data/database.dart';
 import 'package:xpenc/data/multi_budgets_db.dart';
 import 'package:xpenc/data/providers.dart';
 import 'package:xpenc/data/tables.dart';
-import 'package:xpenc/features/budgets/multi_budget_detail_screen.dart';
+import 'package:xpenc/features/budgets/budgets_screen.dart';
 import 'package:xpenc/features/budgets/multi_budget_editor_screen.dart';
-import 'package:xpenc/features/budgets/multi_budget_section.dart';
 
 /// Budgets over several categories (GitHub #229).
 void main() {
@@ -207,7 +206,12 @@ void main() {
     expect(b.totalIsSum, isFalse);
   });
 
-  Future<int> plan(Map<int, int> rupees, {Money? total, int year = 2027}) =>
+  Future<int> plan(
+    Map<int, int> rupees, {
+    Money? total,
+    int year = 2027,
+    List<int> levels = const [80],
+  }) =>
       db.saveMultiBudget(
         name: '$year',
         amount: total,
@@ -220,6 +224,7 @@ void main() {
         startDate: DateTime(year),
         endDate: DateTime(year, 12, 31),
         renewsMonthly: true,
+        alertLevels: levels,
       );
 
   test('limits of its own: the total is their sum, and the category budgets '
@@ -315,6 +320,143 @@ void main() {
     expect(await db.claimMultiBudgetAlerts(id, '2027-01', {'80'}), isTrue);
   });
 
+  test('the main budget: one in its dates, else Monthly; gone with it', () async {
+    final food = await cat('Meals');
+    final now = DateTime.now();
+    final id = await plan(
+      {food: 100},
+      year: now.year + 1,
+      levels: const [],
+    );
+    expect(() => db.setMainBudget(99), throwsArgumentError);
+    await db.setMainBudget(id);
+    expect((await db.getSettings()).mainBudgetId, id);
+    final all = await db.watchMultiBudgets().first;
+
+    // Until it starts, Monthly still alerts, and it doesn't.
+    var who = budgetsThatAlert(all, id, now);
+    expect(who.monthly, isTrue);
+    expect(who.named, isEmpty);
+    who = budgetsThatAlert(all, id, DateTime(now.year + 1, 1, 1));
+    expect(who.monthly, isFalse);
+    expect(who.named.single.budget.id, id);
+    who = budgetsThatAlert(all, id, DateTime(now.year + 1, 12, 31, 23));
+    expect(who.monthly, isFalse);
+    expect(budgetsThatAlert(all, id, DateTime(now.year + 2)).monthly, isTrue);
+
+    await db.deleteMultiBudget(id);
+    expect((await db.getSettings()).mainBudgetId, isNull);
+  });
+
+  test('one with its own levels alerts without being the main one', () async {
+    await db.saveMultiBudget(
+      name: 'Home',
+      amount: Money.fromRupees(10),
+      categoryIds: {await cat('Meals')},
+      iconKey: 'other',
+      colorValue: 0xFF000000,
+      alertLevels: const [80],
+    );
+    final all = await db.watchMultiBudgets().first;
+    final who = budgetsThatAlert(all, null, DateTime.now());
+    expect((who.monthly, who.named.length), (true, 1));
+  });
+
+  test('the main budget is what the dashboard and widgets show', () async {
+    final food = await cat('Meals');
+    final fuel = await cat('Petrol');
+    await db.upsertBudget(categoryId: food, amount: Money.fromRupees(999));
+    await spend(food, 30);
+    final now = DateTime.now();
+    final id = await plan({food: 100, fuel: 50}, year: now.year);
+    final c = container();
+    c.listen(mainBudgetLinesProvider, (_, _) {});
+    Future<List<MainBudgetLine>> lines(
+      bool Function(List<MainBudgetLine>) until,
+    ) async {
+      for (var i = 0; i < 100; i++) {
+        final l = c.read(mainBudgetLinesProvider);
+        if (until(l)) return l;
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+      fail('never settled: ${c.read(mainBudgetLinesProvider)}');
+    }
+
+    final monthly = await lines((l) => l.isNotEmpty && l.first.fraction > 0);
+    expect(monthly.single.amount, Money.fromRupees(999));
+
+    await db.setMainBudget(id);
+    final own = await lines((l) => l.length == 2 && l.first.fraction > 0);
+    expect(own.first.name, 'Meals');
+    expect(own.first.amount, Money.fromRupees(100));
+    expect(own.first.spent, Money.fromRupees(30));
+
+    // With a total apart from the limits, it's one line.
+    await db.saveMultiBudget(
+      id: id,
+      name: 'All',
+      amount: Money.fromRupees(400),
+      categoryIds: {food, fuel},
+      iconKey: 'other',
+      colorValue: 0xFF000000,
+    );
+    final whole = await lines((l) => l.length == 1 && l.first.name == 'All');
+    expect(whole.single.amount, Money.fromRupees(400));
+
+    // Back a month before its dates, Monthly is shown.
+    await db.saveMultiBudget(
+      id: id,
+      name: 'Later',
+      amount: Money.fromRupees(400),
+      categoryIds: {food},
+      iconKey: 'other',
+      colorValue: 0xFF000000,
+      startDate: DateTime(now.year + 1),
+      endDate: DateTime(now.year + 1, 12, 31),
+    );
+    await lines((l) => l.length == 1 && l.first.category?.id == food);
+  });
+
+  test('schema 123: one that only alerted on going over still does', () async {
+    final dir = Directory.systemTemp.createTempSync('xpenc_multi_');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final file = File('${dir.path}/v122.sqlite');
+    final old = AppDatabase(NativeDatabase(file));
+    final food = (await old.watchCategories(CategoryKind.expense).first).first;
+    for (final levels in [<int>[], [50]]) {
+      await old.saveMultiBudget(
+        name: 'Home',
+        amount: Money.fromRupees(900),
+        categoryIds: {food.id},
+        iconKey: 'other',
+        colorValue: 0xFF000000,
+        alertLevels: levels,
+      );
+    }
+    final backup = await old.exportAll()..['schemaVersion'] = 122;
+    await old.customStatement('ALTER TABLE settings DROP COLUMN main_budget_id');
+    await old.customStatement('PRAGMA user_version = 122');
+    await old.close();
+
+    final upgraded = AppDatabase(NativeDatabase(file));
+    addTearDown(upgraded.close);
+    Future<List<List<int>>> levels(AppDatabase d) async => [
+      for (final b in await d.watchMultiBudgets().first)
+        b.budget.alertLevelsPct,
+    ];
+    expect(await levels(upgraded), [
+      [100],
+      [50],
+    ]);
+    expect((await upgraded.getSettings()).mainBudgetId, isNull);
+
+    await db.importAll(backup);
+    expect(await levels(db), [
+      [100],
+      [50],
+    ]);
+  });
+
   testWidgets('make one, see it, then remove it', (tester) async {
     tester.view.physicalSize = const Size(1080, 4200);
     tester.view.devicePixelRatio = 3.0;
@@ -327,18 +469,14 @@ void main() {
       routes: [
         GoRoute(
           path: '/list',
-          builder: (_, _) => const Scaffold(body: MultiBudgetSection()),
+          builder: (_, _) => const BudgetsScreen(),
         ),
         GoRoute(
           path: '/new',
           builder: (_, _) => const MultiBudgetEditorScreen(),
         ),
         GoRoute(
-          path: '/detail',
-          builder: (_, _) => const MultiBudgetDetailScreen(budgetId: 1),
-        ),
-        GoRoute(
-          path: '/more/budgets/multi/1/edit',
+          path: '/edit',
           builder: (_, _) => const MultiBudgetEditorScreen(budgetId: 1),
         ),
       ],
@@ -401,16 +539,33 @@ void main() {
     }
     await tester.tap(find.byKey(const Key('saveMultiBudget')));
     await settle();
-    expect(find.text('Home'), findsOneWidget);
-    expect(find.text('Meals, Utilities'), findsOneWidget);
+    // One budget at a time: Monthly until Home is picked.
+    final home = find.byKey(const ValueKey('budgetChip-1'));
+    expect(home, findsOneWidget);
+    expect(find.text('This month'), findsOneWidget);
+    expect(find.byKey(const Key('editMultiBudget')), findsNothing);
+    await tester.tap(home);
+    await settle();
+    expect(find.text('This month'), findsNothing);
+    expect(find.text('Meals'), findsOneWidget);
+    expect(find.text('Utilities'), findsOneWidget);
+    expect(find.text('Rent'), findsNothing);
+    expect(find.byKey(const Key('editMultiBudget')), findsOneWidget);
+    // Made the main one: it says from when.
+    await tester.tap(find.byKey(const Key('makeMainBudget')));
+    await settle();
+    expect(find.byKey(const Key('makeMainBudget')), findsNothing);
+    expect(find.textContaining('main budget'), findsOneWidget);
+    expect(
+      (await tester.runAsync(() => db.getSettings()))!.mainBudgetId,
+      1,
+    );
     final saved = (await tester.runAsync(only))!;
     expect(saved.budget.amount, Money.fromRupees(10));
     expect(saved.limits, {for (final id in ids) id: Money.fromRupees(5)});
     expect(saved.budget.renewsMonthly, isTrue);
 
-    router.push('/detail');
-    await settle();
-    await tester.tap(find.byTooltip('Edit budget'));
+    router.push('/edit');
     await settle();
     await tester.ensureVisible(find.text('Remove budget'));
     await tester.tap(find.text('Remove budget'));
@@ -419,6 +574,9 @@ void main() {
     await settle();
     expect(find.text('New budget'), findsOneWidget);
     expect(find.text('Home'), findsNothing);
+    // Back to Monthly, and the main one again.
+    expect(find.text('This month'), findsOneWidget);
+    expect(find.byKey(const Key('makeMainBudget')), findsNothing);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(Duration.zero);

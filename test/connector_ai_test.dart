@@ -904,6 +904,181 @@ void main() {
       expect((await saved(subId)).categoryIds, {food});
     });
 
+    test('a designed budget: categories, limits and a template', () async {
+      Future<CategoryRow?> named(String n) async =>
+          (await db.select(db.categories).get())
+              .where((c) => c.name == n)
+              .firstOrNull;
+      final rent = (await named('Rent'))!;
+      final gone = await db.addCategory(
+        name: 'Old hobby',
+        kind: CategoryKind.expense,
+        colorValue: 0xFF000000,
+        iconKey: 'other',
+      );
+      await db.archiveCategory(gone);
+      final before = await db.watchAllCategories().first;
+      final design = s('design_budget', {
+        'name': '50/30/20',
+        'categories': [
+          {
+            'name': 'Needs',
+            'icon': 'emoji:🏠',
+            'color': '#2563EB',
+            'children': [
+              {'name': 'rent', 'limit': 1500000},
+              {'name': 'Medicine', 'limit': 200000},
+            ],
+          },
+          {'name': 'Food test', 'limit': 800000},
+          {'name': 'Old hobby', 'limit': 50000},
+        ],
+      });
+
+      final shown = suggestionDetails(
+        design,
+        accounts: const {},
+        categories: {
+          for (final c in await db.select(db.categories).get()) c.id: c,
+        },
+      );
+      String line(String label) => shown.firstWhere((d) => d.$1 == label).$2;
+      expect(line('Needs'), 'New category');
+      expect(line('› rent'), startsWith('Yours, moved here'));
+      expect(line('› Medicine'), startsWith('New category'));
+      expect(line('Food test'), startsWith('You have it'));
+      expect(line('Old hobby'), startsWith('Yours, back'));
+      expect(line('Total limit'), contains('25,500'));
+
+      final made = await applySuggestion(db, design);
+      expect(made['categoriesCreated'], 2);
+      final needs = (await named('Needs'))!;
+      final movedRent = (await named('Rent'))!;
+      // The same category, so its history came along, under its own name.
+      expect((movedRent.id, movedRent.parentId), (rent.id, needs.id));
+      expect(movedRent.iconKey, rent.iconKey);
+      // Nothing the user had is gone.
+      final after = {
+        for (final c in await db.watchAllCategories().first) c.id,
+      };
+      expect(after, containsAll([for (final c in before) c.id, gone]));
+
+      final b = (await db.watchMultiBudgets().first).single;
+      expect(b.budget.name, '50/30/20');
+      expect(b.budget.amount, const Money(2550000));
+      expect(b.limits, hasLength(4));
+      expect(b.limits[rent.id], const Money(1500000));
+      expect(b.categoryIds, isNot(contains(needs.id)));
+
+      // Switching to the template keeps the money-in categories.
+      final template = (await db.watchCategoryTemplates().first).single;
+      expect(template.id, made['templateId']);
+      await db.applyCategoryTemplate(template.id);
+      final live = {
+        for (final c in await db.watchAllCategories().first) c.name,
+      };
+      expect(live, {
+        for (final c in before)
+          if (c.kind == CategoryKind.income) c.name,
+        'Needs',
+        'Rent',
+        'Medicine',
+        'Food test',
+        'Old hobby',
+      });
+    });
+
+    test('a design that makes no sense changes nothing', () async {
+      final before = await db.select(db.categories).get();
+      final sub = await db.addCategory(
+        name: 'Snacks',
+        kind: CategoryKind.expense,
+        colorValue: 0xFF000000,
+        iconKey: 'other',
+        parentId: food,
+      );
+      for (final categories in <Object?>[
+        null,
+        <Object?>[],
+        [
+          {'name': 'Needs'},
+        ],
+        [
+          {'name': 'Needs', 'limit': 1},
+          {'name': 'needs ', 'limit': 1},
+        ],
+        [
+          {'name': 'Needs', 'limit': -5},
+        ],
+        [
+          {
+            'name': 'Needs',
+            'limit': 5,
+            'children': [
+              {'name': 'A', 'limit': 5},
+            ],
+          },
+        ],
+        // Only some of its subcategories have one.
+        [
+          {
+            'name': 'Needs',
+            'children': [
+              {'name': 'A', 'limit': 5},
+              {'name': 'B'},
+            ],
+          },
+        ],
+        // It has a subcategory, so it can't become one.
+        [
+          {
+            'name': 'Needs',
+            'children': [
+              {'name': 'Food test', 'limit': 5},
+            ],
+          },
+        ],
+      ]) {
+        await expectLater(
+          applySuggestion(
+            db,
+            s('design_budget', {'name': 'X', 'categories': categories}),
+          ),
+          throwsA(anyOf(isA<AiApplyException>(), isArgumentError)),
+          reason: '$categories',
+        );
+      }
+      expect(
+        [for (final c in await db.select(db.categories).get()) c.id],
+        [for (final c in before) c.id, sub],
+      );
+      expect(await db.watchMultiBudgets().first, isEmpty);
+      expect(await db.watchCategoryTemplates().first, isEmpty);
+    });
+
+    test('a design is asked about even on Auto', () {
+      const design = AiSuggestion(
+        id: '1',
+        action: 'design_budget',
+        payload: {},
+        summary: '',
+        fromAi: true,
+      );
+      const auto = AiAccess(
+        read: true,
+        suggest: true,
+        modules: {...AiModule.values},
+        writes: {AiModule.budgets: AiWrite.auto},
+      );
+      expect(auto.writeFor(AiModule.budgets), AiWrite.auto);
+      expect(design.permission(auto), AiWrite.ask);
+      expect(aiPermissions(auto)['without'], [
+        'set_category_budget',
+        'add_budget',
+        'update_budget',
+      ]);
+    });
+
     test('a category budget keeps its note and alerts', () async {
       await db.upsertBudget(
         categoryId: food,
