@@ -9789,6 +9789,62 @@ class AppDatabase extends _$AppDatabase {
         return templateId;
       });
 
+  /// The saved template with the same categories as [file], if there is
+  /// one — also called [name], when that's given.
+  Future<int?> _templateLike(CategoryTemplateFile file, {String? name}) async {
+    final query = select(categoryTemplates)
+      ..orderBy([(t) => OrderingTerm(expression: t.id)]);
+    if (name != null) query.where((t) => t.name.equals(name));
+    for (final t in await query.get()) {
+      final saved = await exportCategoryTemplate(t.id);
+      if (saved.sameCategoriesAs(file)) return t.id;
+    }
+    return null;
+  }
+
+  /// Saves [file] as a template, unless that very template is saved already:
+  /// a file opened twice is still one template.
+  Future<int> addTemplateFile(CategoryTemplateFile file) => transaction(
+    () async =>
+        await _templateLike(file, name: file.name) ??
+        await importCategoryTemplate(file),
+  );
+
+  /// Saves [file] as a template and switches to it, first keeping the
+  /// categories in use as a template called [keepAs] — unless they're saved
+  /// already — so there's always a way back.
+  ///
+  /// Returns the template to switch to for that, or null when [file] is what
+  /// was in use, or nothing was.
+  Future<int?> switchToTemplateFile(
+    CategoryTemplateFile file, {
+    required String keepAs,
+  }) => transaction(() async {
+    final active = await (select(
+      categories,
+    )..where((c) => c.isArchived.equals(false))).get();
+    final inUse = CategoryTemplateFile.fromItems(keepAs, [
+      for (final c in active)
+        CategoryTemplateItemRow(
+          id: c.id,
+          templateId: 0,
+          name: c.name,
+          kind: c.kind,
+          colorValue: c.colorValue,
+          iconKey: c.iconKey,
+          sortOrder: c.sortOrder,
+          parentItemId: c.parentId,
+        ),
+    ]);
+    int? before;
+    if (inUse.categoryCount > 0 && !inUse.sameCategoriesAs(file)) {
+      before =
+          await _templateLike(inUse) ?? await saveCategoriesAsTemplate(keepAs);
+    }
+    await applyCategoryTemplate(await addTemplateFile(file));
+    return before;
+  });
+
   /// [templateId] as a file to share — see [CategoryTemplateFile].
   Future<CategoryTemplateFile> exportCategoryTemplate(int templateId) async {
     final template = await (select(

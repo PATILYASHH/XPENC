@@ -42,6 +42,11 @@ Release process: see [docs/RELEASING.md](docs/RELEASING.md).
 - **AI apps can suggest more:** accounts, loans, goals, money lent and
   borrowed, Auto payments, trips, investments and their prices, and renaming
   a payee. They can't delete anything.
+- **Budget templates open by themselves.** Tap a category template file, or
+  Apply in ExoStore, and XPENC shows what's in it and asks: **Switch**, **Just
+  add it** or Cancel. Before switching it saves the categories you use now as a
+  template ("Before Student"), so **Undo** brings them back, and so does
+  switching back later. Opening the same file twice adds it once.
 - **Live prices for investments (beta).** Settings → Advanced Features has a
   new section, **Connector advanced features**. Read what it means, turn on
   Live prices, and match a holding to its mutual fund or coin: XPENC, still
@@ -50,6 +55,11 @@ Release process: see [docs/RELEASING.md](docs/RELEASING.md).
   stay by hand. Needs an updated Connector app.
 - **Share trips, investments, payees and stats** with AI apps. All four are
   off until you turn them on.
+
+### Fixed
+- **A file you opened, or a message you shared, no longer comes back** when
+  Android reopens XPENC from Recents. It could apply a theme again, or crash
+  if the file was gone.
 
 ## [1.6.8] — 2026-12-26
 

@@ -42,6 +42,27 @@ class CategoryTemplateFile {
   final List<TemplateCategory> income;
   final List<TemplateCategory> expense;
 
+  /// Whether [text] says it is a template — so a broken one gets a
+  /// template's own error, not "that isn't a language pack". Anywhere in the
+  /// file: one written by hand may start with its name.
+  static bool looksLikeOne(String text) => text.contains('"$format"');
+
+  /// Whether [other] has the very same categories — names, colours, icons
+  /// and nesting — in whatever order, and whatever either is called.
+  bool sameCategoriesAs(CategoryTemplateFile other) {
+    final mine = _shape(), theirs = other._shape();
+    return mine.length == theirs.length && mine.containsAll(theirs);
+  }
+
+  Set<(bool, String?, String, int, String)> _shape() => {
+    for (final (isIncome, top) in [(true, income), (false, expense)])
+      for (final p in top) ...{
+        (isIncome, null, p.name, p.colorValue & 0xFFFFFF, p.iconKey),
+        for (final c in p.children)
+          (isIncome, p.name, c.name, c.colorValue & 0xFFFFFF, c.iconKey),
+      },
+  };
+
   int get categoryCount =>
       [...income, ...expense].fold(0, (n, c) => n + 1 + c.children.length);
 

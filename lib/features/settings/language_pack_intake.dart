@@ -8,8 +8,8 @@ import '../../core/theme/theme_pack.dart';
 import '../../data/category_template_file.dart';
 
 /// What a JSON file opened with XPENC turned out to be (GitHub #191): a
-/// language pack from xpenc.in/languages, or something else, with a pointer
-/// to where that does belong.
+/// language pack from xpenc.in/languages, another kind of add-on, or something
+/// else, with a pointer to where that does belong.
 sealed class OpenedFile {
   const OpenedFile();
 }
@@ -29,6 +29,13 @@ class OpenedIconPack extends OpenedFile {
 class OpenedThemePack extends OpenedFile {
   const OpenedThemePack(this.pack);
   final ThemePack pack;
+}
+
+/// A category template: ExoStore's budget templates, xpenc.in/templates, or
+/// one someone shared.
+class OpenedTemplate extends OpenedFile {
+  const OpenedTemplate(this.file);
+  final CategoryTemplateFile file;
 }
 
 class OpenedOtherFile extends OpenedFile {
@@ -86,22 +93,29 @@ OpenedFile classifyOpenedFile(String text, {bool truncated = false}) {
       return OpenedOtherFile(e.message);
     }
   }
+  if (!truncated && CategoryTemplateFile.looksLikeOne(text)) {
+    try {
+      return OpenedTemplate(CategoryTemplateFile.decode(text));
+    } on FormatException catch (e) {
+      return OpenedOtherFile(e.message);
+    }
+  }
   if (!truncated) {
     try {
       return OpenedLanguagePack(LanguagePack.decode(text));
     } on FormatException catch (e) {
-      final other = _elsewhere(text, truncated: false);
+      final other = _elsewhere(text);
       if (other != null) return other;
       return OpenedOtherFile(e.message);
     }
   }
-  return _elsewhere(text, truncated: true) ??
+  return _elsewhere(text) ??
       OpenedOtherFile(tr("That isn't an XPENC language pack."));
 }
 
-/// A backup or a category template opened by mistake — XPENC's own files,
-/// imported from their own screens.
-OpenedOtherFile? _elsewhere(String text, {required bool truncated}) {
+/// A backup opened by mistake — XPENC's own file, imported from its own
+/// screen.
+OpenedOtherFile? _elsewhere(String text) {
   // A backup starts with these keys (AppDatabase.exportAll), so the
   // first bytes are enough even for one too big to read whole.
   final head = text.length > 512 ? text.substring(0, 512) : text;
@@ -112,20 +126,6 @@ OpenedOtherFile? _elsewhere(String text, {required bool truncated}) {
         'and tap Import from file.',
       ),
     );
-  }
-  if (truncated) return null;
-  try {
-    final json = jsonDecode(text);
-    if (json is Map && json['format'] == CategoryTemplateFile.format) {
-      return OpenedOtherFile(
-        tr(
-          'That is a category template. To add it, open Categories → '
-          'Templates and tap Import from file.',
-        ),
-      );
-    }
-  } catch (_) {
-    // Not JSON at all — the pack's own message says so.
   }
   return null;
 }

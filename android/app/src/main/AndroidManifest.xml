@@ -117,10 +117,11 @@
                 <data android:mimeType="text/plain"/>
                 <data android:mimeType="image/*"/>
             </intent-filter>
-            <!-- "Open with XPENC" on a .json file — a language pack downloaded
-                 from xpenc.in/languages (GitHub #191): XPENC installs it and
-                 switches to that language. See language_pack_intake.dart.
-                 Any other JSON gets a pointer to where it does belong. -->
+            <!-- "Open with XPENC" on a .json file, or Apply in ExoStore — an
+                 add-on: a language pack (GitHub #191), logos, a theme or a
+                 category template. XPENC installs it and switches to it (a
+                 template asks first). See language_pack_intake.dart. Any
+                 other JSON gets a pointer to where it does belong. -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW"/>
                 <category android:name="android.intent.category.DEFAULT"/>

@@ -9,8 +9,8 @@ import 'package:xpenc/core/routing/app_router.dart';
 import 'package:xpenc/data/category_template_file.dart';
 import 'package:xpenc/features/settings/language_pack_intake.dart';
 
-/// "Open with XPENC" on a downloaded file (GitHub #191): a language pack is
-/// recognised; XPENC's other JSON files get pointed to their own screens.
+/// "Open with XPENC" on a downloaded file (GitHub #191): a language pack or a
+/// category template is recognised; a backup gets pointed to its own screen.
 void main() {
   const pack = {
     'xpencLanguagePack': 1,
@@ -42,14 +42,32 @@ void main() {
       expect((opened as OpenedOtherFile).message, contains('Backup & Restore'));
     });
 
-    test('a category template points to Categories → Templates', () {
+    test('a category template', () {
+      const file = CategoryTemplateFile(
+        name: 'Student',
+        income: [],
+        expense: [
+          TemplateCategory(name: 'Mess', colorValue: 0xFF000000, iconKey: 'x'),
+        ],
+      );
+      final opened = classifyOpenedFile(file.encode());
+      expect(opened, isA<OpenedTemplate>());
+      expect((opened as OpenedTemplate).file.name, 'Student');
+      expect(opened.file.categoryCount, 1);
+    });
+
+    test('a damaged category template says why', () {
       final template = jsonEncode({
         'format': CategoryTemplateFile.format,
+        'version': 1,
         'name': 'Student',
       });
       final opened = classifyOpenedFile(template);
       expect(opened, isA<OpenedOtherFile>());
-      expect((opened as OpenedOtherFile).message, contains('Categories'));
+      expect(
+        (opened as OpenedOtherFile).message,
+        'That template has no categories.',
+      );
     });
 
     test("any other JSON — or not JSON at all — isn't a pack", () {
@@ -164,6 +182,22 @@ void main() {
       ).hasMatch(manifest),
       isTrue,
     );
+  });
+
+  // Android hands an activity its launch intent again when it brings XPENC
+  // back (from Recents, or after closing it for memory). The sharing plugin
+  // reads it during super.onCreate — and asking a second time, or crashing on
+  // a file XPENC may no longer read, must not happen.
+  test('MainActivity drops a file it was given before', () {
+    final activity = File(
+      'android/app/src/main/kotlin/com/yash/xpenc/MainActivity.kt',
+    ).readAsStringSync();
+    final onCreate = activity.substring(
+      activity.indexOf('override fun onCreate('),
+    );
+    final drop = onCreate.indexOf('dropHandledFile(savedInstanceState)');
+    expect(drop, isNonNegative);
+    expect(drop, lessThan(onCreate.indexOf('super.onCreate(')));
   });
 
   group('an unknown location', () {

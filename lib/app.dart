@@ -28,6 +28,7 @@ import 'data/providers.dart';
 import 'core/connector/connector_platform.dart';
 import 'core/connector/inbox/connector_inbox.dart' show PendingBackup;
 import 'core/platform/platform_features.dart';
+import 'features/categories/open_category_template.dart';
 import 'features/connector/ai_suggestion_card.dart' show aiSuggestionsProvider;
 import 'features/connector/connector_controller.dart';
 import 'features/connector/connector_inbox_runner.dart';
@@ -514,8 +515,8 @@ class _XpencAppState extends ConsumerState<XpencApp>
     }
   }
 
-  /// A JSON file the user opened with XPENC — normally a language pack
-  /// downloaded from xpenc.in/languages (GitHub #191).
+  /// A JSON file the user opened with XPENC, or ExoStore did for them — an
+  /// add-on: a language pack (GitHub #191), logos, a theme or a template.
   Future<void> _handleOpenedFile(String path) async {
     switch (await readOpenedFile(path)) {
       case OpenedLanguagePack(:final pack):
@@ -528,9 +529,28 @@ class _XpencAppState extends ConsumerState<XpencApp>
         if (result.message != null) showAppSnackBar(result.message!);
       case OpenedThemePack(:final pack):
         await _useThemePack(pack);
+      case OpenedTemplate(:final file):
+        final context = await _firstPage();
+        if (context == null || !context.mounted) return;
+        await openCategoryTemplate(
+          context,
+          file,
+          db: () => ref.read(dbProvider),
+        );
       case OpenedOtherFile(:final message):
         showAppSnackBar(message);
     }
+  }
+
+  /// The root context, once there's a page to show something over: when a
+  /// file is what opened the app, its pages come up a moment after.
+  Future<BuildContext?> _firstPage() async {
+    for (var i = 0; i < 100 && mounted; i++) {
+      final context = appRootContext;
+      if (context != null) return context;
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    }
+    return null;
   }
 
   /// Opening a theme (xpenc.in/themes, GitHub #258) is asking to wear it:

@@ -1,5 +1,6 @@
 package com.yash.xpenc
 
+import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
@@ -58,6 +59,12 @@ private const val SCREEN_SECURITY_CHANNEL = "xpenc/screen_security"
  * the friends list the Connector app shares and a backup it pulled from
  * another device, and tells Connector when that backup was taken in.
  *
+ * Opened files
+ * ------------
+ * A shared message or an opened add-on reaches Dart through the
+ * `receive_sharing_intent` plugin, which reads this activity's intent during
+ * `super.onCreate`. [dropHandledFile] keeps it from getting the same one twice.
+ *
  * Share targets
  * -------------
  * `xpenc/share_targets` lives in [ShareTargetsChannel]: Share → WhatsApp /
@@ -67,13 +74,32 @@ class MainActivity : FlutterFragmentActivity() {
     private val permissions = PermissionsChannel(this)
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        dropHandledFile(savedInstanceState)
         super.onCreate(savedInstanceState)
         requestHighRefreshRate()
         // Not when Android recreates the activity: that intent was handled.
         if (savedInstanceState == null) ConnectorChannel.takeAiLaunch(intent)
     }
 
-    override fun onNewIntent(intent: android.content.Intent) {
+    /**
+     * Android starts the activity with its old intent again when it brings
+     * XPENC back: from Recents, or after closing it for memory. A file or
+     * message in it was handled the first time, and XPENC may not be allowed
+     * to read the file any more, which would crash the plugin. So this start
+     * becomes a plain one.
+     */
+    private fun dropHandledFile(savedInstanceState: Bundle?) {
+        val again = savedInstanceState != null ||
+            intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
+        if (!again) return
+        when (intent.action) {
+            Intent.ACTION_VIEW, Intent.ACTION_SEND ->
+                intent = Intent(this, MainActivity::class.java)
+                    .setAction(Intent.ACTION_MAIN)
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         ConnectorChannel.takeAiLaunch(intent)
     }
